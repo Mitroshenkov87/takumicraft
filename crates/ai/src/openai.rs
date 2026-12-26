@@ -1,6 +1,6 @@
-//! OpenAI chat completions (and every OpenAI-compatible server: OpenRouter, Ollama, LM Studio,
-//! llama.cpp, vLLM…): streaming, function tools, and a ReAct text fallback for models without
-//! tool calling.
+//! OpenAI-compatible chat completions (OpenRouter, Gemini's compatible endpoint, Moonshot,
+//! DeepSeek, xAI, Ollama, LM Studio, llama.cpp, vLLM…): streaming, function tools, and a ReAct
+//! text fallback for models without tool calling.
 
 use crate::http::{self, SseEvent};
 use crate::model::{Block, ChatModel, Delta, Msg, Speaker, Stop, StopReason, ToolDef, TurnRequest, TurnResult, Usage};
@@ -10,16 +10,14 @@ use craft_anything_evidence::{ErrorCode, ToolError};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-pub const OPENAI_BASE: &str = "https://api.openai.com/v1";
 pub const OPENROUTER_BASE: &str = "https://openrouter.ai/api/v1";
 /// Gemini's OpenAI-compatible endpoint, for a Google AI Studio key.
 pub const GEMINI_BASE: &str = "https://generativelanguage.googleapis.com/v1beta/openai";
-pub const OPENAI_DEFAULT_MODEL: &str = "gpt-5";
-pub const OPENROUTER_DEFAULT_MODEL: &str = "anthropic/claude-opus-5-5";
 /// Kimi K3.1 Pro (Moonshot AI) on OpenRouter: 1M-token context, tool calls.
 pub const KIMI_K3_1: &str = "moonshotai/kimi-k3.1-pro";
+pub const OPENROUTER_DEFAULT_MODEL: &str = KIMI_K3_1;
 /// OpenRouter models offered when adding it.
-pub const OPENROUTER_MODELS: &[&str] = &[OPENROUTER_DEFAULT_MODEL, KIMI_K3_1];
+pub const OPENROUTER_MODELS: &[&str] = &[OPENROUTER_DEFAULT_MODEL, "google/gemini-2.5-pro", "deepseek/deepseek-r1"];
 /// Gemini models offered when adding a Google AI Studio key; the live list comes from the key.
 pub const GEMINI_DEFAULT_MODEL: &str = "gemini-3.8-flash";
 pub const GEMINI_MODELS: &[&str] = &[GEMINI_DEFAULT_MODEL, "gemini-4-argon"];
@@ -68,7 +66,7 @@ pub const LOCAL_SERVERS: &[(&str, &str)] = &[
 
 #[derive(Clone)]
 pub struct OpenAi {
-    /// For messages ("OpenAI", "OpenRouter", "Ollama"…).
+    /// For messages ("OpenRouter", "Gemini", "Ollama"…).
     pub label: String,
     pub base_url: String,
     pub api_key: Option<String>,
@@ -84,7 +82,7 @@ pub struct OpenAi {
     /// the defaults.
     pub stream_limit: Option<std::time::Duration>,
     /// Asked for its context window (see [`crate::window`]): OpenRouter and OpenAI-compatible
-    /// services are; OpenAI's and Gemini's own model lists don't say one, so they aren't.
+    /// services are; Gemini's own model list doesn't say one, so it isn't.
     pub asks_window: bool,
     /// The longest answer to ask for, once OpenRouter has said the key can't afford more (#1213)
     /// or the service has said the most it takes (R5.3).
@@ -110,7 +108,7 @@ pub struct OpenAi {
 const MIN_AFFORDABLE_ANSWER: u64 = 4096;
 
 /// Where an OpenAI-compatible request says how long its answer may be. Servers differ: most take
-/// `max_tokens`; OpenAI's newer models take only `max_completion_tokens` (R5.3).
+/// `max_tokens`; some newer models take only `max_completion_tokens` (R5.3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BoundField {
     MaxTokens,
@@ -200,17 +198,6 @@ impl std::fmt::Debug for OpenAi {
 }
 
 impl OpenAi {
-    pub fn official(base: Option<&str>, key: String, model: &str) -> Self {
-        let mut o = Self::compatible("OpenAI", base.unwrap_or(OPENAI_BASE), Some(key), if model.is_empty() { OPENAI_DEFAULT_MODEL } else { model });
-        // OpenAI's own API takes `max_completion_tokens` on every chat model and refuses `max_tokens`
-        // on its newer ones, so starting there saves each run a refused request. Another address
-        // behind this kind starts as any compatible service does.
-        if base.is_none() {
-            o.bound_field = Some(BoundField::MaxCompletionTokens);
-        }
-        o
-    }
-
     pub fn openrouter(base: Option<&str>, key: String, model: &str) -> Self {
         let mut o = Self::compatible("OpenRouter", base.unwrap_or(OPENROUTER_BASE), Some(key), if model.is_empty() { OPENROUTER_DEFAULT_MODEL } else { model });
         o.extra_headers = vec![("HTTP-Referer", APP_REFERER.to_string()), ("X-Title", APP_TITLE.to_string())];
@@ -527,7 +514,7 @@ fn bound_refusal(e: &ToolError, field: BoundField) -> Option<BoundRefusal> {
 }
 
 /// The largest number a refusal states that is below `sent`: the most the service says it takes.
-/// A number inside a word or a model's name ("gpt-4o-2024-08-06", "32k") isn't one; a thousands
+/// A number inside a word or a model's name ("deepseek-v3-0324", "32k") isn't one; a thousands
 /// comma ("16,384") is read through.
 fn stated_maximum(message: &str, sent: u64) -> Option<u64> {
     let chars: Vec<char> = message.chars().collect();
@@ -861,8 +848,8 @@ impl ChatStream {
             if let Some(c) = u.pointer("/prompt_tokens_details/cached_tokens").and_then(Value::as_u64) {
                 self.usage.cache_read_tokens = c;
             }
-            // prompt_tokens includes the cached ones; input_tokens is the rest, as Anthropic reports
-            // it, so the context budget and the cost count cached tokens once (#252).
+            // prompt_tokens includes the cached ones; input_tokens is the rest so the context
+            // budget and the cost count cached tokens once (#252).
             self.usage.input_tokens = self.prompt_tokens.unwrap_or(0).saturating_sub(self.usage.cache_read_tokens);
         }
         let Some(choice) = v.get("choices").and_then(Value::as_array).and_then(|a| a.first()) else { return Ok(()) };
@@ -909,7 +896,7 @@ impl ChatStream {
         let has_calls = !self.calls.is_empty();
         for (i, (_, c)) in self.calls.into_iter().enumerate() {
             let input =
-                if c.args.trim().is_empty() { json!({}) } else { serde_json::from_str(&c.args).unwrap_or_else(|_| crate::anthropic::invalid_input(&c.args)) };
+                if c.args.trim().is_empty() { json!({}) } else { serde_json::from_str(&c.args).unwrap_or_else(|_| crate::model::invalid_input(&c.args)) };
             let id = if c.id.is_empty() { format!("call_{i}") } else { c.id };
             blocks.push(Block::ToolUse { id: id.clone(), name: c.name, input });
             if let Some(extra) = c.extra {
@@ -1634,7 +1621,7 @@ mod tests {
     #[test]
     fn tool_call_accumulation() {
         let chunks = [
-            json!({"model":"gpt-x","choices":[{"delta":{"role":"assistant","content":"Let me look"}}]}),
+            json!({"model":"kimi-x","choices":[{"delta":{"role":"assistant","content":"Let me look"}}]}),
             json!({"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"core_session_","arguments":""}}]}}]}),
             json!({"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"show","arguments":"{\"x\""}}]}}]}),
             json!({"choices":[{"delta":{"tool_calls":[{"index":1,"id":"c2","function":{"name":"core_targets_list","arguments":"{}"}}]}}]}),
@@ -1777,7 +1764,7 @@ mod tests {
         assert_eq!(stated_maximum("the valid range of max_tokens is [1, 8192]", 64_000), Some(8192));
         assert_eq!(stated_maximum("the valid range of max_tokens is [1,512]", 64_000), Some(512), "a range's comma separates");
         assert_eq!(stated_maximum("the valid range of max_tokens is [ 1,512 ]", 64_000), Some(512), "with a space after the bracket too");
-        assert_eq!(stated_maximum("max_tokens: 64000 > 16,384, the most gpt-4o-2024-08-06 takes", 64_000), Some(16_384));
+        assert_eq!(stated_maximum("max_tokens: 64000 > 16,384, the most deepseek-v3-0324 takes", 64_000), Some(16_384));
         assert_eq!(stated_maximum("max_tokens is too large for llama3.1:8b or a 32k model", 64_000), None);
         assert_eq!(stated_maximum("max_tokens must be at most 128000.", 64_000), None, "not below what was sent");
     }
@@ -1816,7 +1803,7 @@ mod tests {
         let help = |e: ToolError| e.remediation.unwrap_or_default();
         let router = OpenAi::openrouter(None, "k".into(), "");
         assert!(help(router.explain_key(rejected())).contains("sk-or-"));
-        assert!(!help(OpenAi::official(None, "k".into(), "").explain_key(rejected())).contains("sk-or-"));
+        assert!(!help(OpenAi::gemini(None, "k".into(), "").explain_key(rejected())).contains("sk-or-"));
         assert!(!help(router.explain_key(http::status_error("OpenRouter", 429, "{}"))).contains("sk-or-"));
     }
 

@@ -534,7 +534,7 @@ fn interpreter_missing_error(name: &str, program: &OsStr, interpreter: &str, e: 
 fn spawn_error_kind(name: &str, program: &OsStr, e: std::io::Error, kind: std::io::ErrorKind, remediation: Option<&str>) -> ToolError {
     match kind {
         // A program given by its path (a saved setting, say) that isn't there: PATH has nothing to
-        // do with it, and an update may have moved it (Codex desktop does on every update, #721).
+        // do with it, and an update may have moved it (some desktop apps do on every update, #721).
         std::io::ErrorKind::NotFound if std::path::Path::new(program).parent().is_some_and(|p| !p.as_os_str().is_empty()) => {
             ToolError::new(ErrorCode::EngineMissing, format!("{name} should be at {}, but there's no file there.", program.to_string_lossy()))
                 .with_remediation(format!(
@@ -1917,7 +1917,7 @@ mod error_tests {
     #[test]
     fn a_shim_without_its_interpreter_says_so() {
         let e = std::io::Error::new(std::io::ErrorKind::InvalidInput, "batch file arguments are invalid");
-        let err = interpreter_missing_error("Claude Code", OsStr::new("claude"), "node", &e);
+        let err = interpreter_missing_error("Gemini CLI", OsStr::new("gemini"), "node", &e);
         assert_eq!(err.code, ErrorCode::EngineMissing);
         assert!(err.message.contains("needs `node`") && !err.message.contains("batch file"), "{}", err.message);
         assert!(err.remediation.as_deref().is_some_and(|r| r.contains("nvm use")), "{:?}", err.remediation);
@@ -2009,8 +2009,8 @@ mod error_tests {
     #[test]
     fn a_program_path_with_no_file_says_the_path_is_empty() {
         let dir = tempfile::tempdir().unwrap();
-        let gone = dir.path().join("bin").join("0.165.0").join(if cfg!(windows) { "codex.exe" } else { "codex" });
-        let err = Process::new(gone.as_os_str()).remediation("Install Codex, or choose its program in Settings → AI.").run().unwrap_err();
+        let gone = dir.path().join("bin").join("0.165.0").join(if cfg!(windows) { "agent.exe" } else { "agent" });
+        let err = Process::new(gone.as_os_str()).remediation("Install the agent, or choose its program in Settings → AI.").run().unwrap_err();
         assert_eq!(err.code, ErrorCode::EngineMissing, "still a missing program, so a builder turn isn't retried");
         assert!(err.message.contains(&*gone.to_string_lossy()) && err.message.contains("no file there"), "{}", err.message);
         assert!(!err.message.contains("PATH"), "{}", err.message);

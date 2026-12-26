@@ -1,6 +1,6 @@
 # Licences
 
-Takumi Anything is MIT OR Apache-2.0. This page says what we may depend on, how it is checked,
+Takumi Anything and its fork modifications are licensed under **Apache 2.0-NC** ([LICENSE](../LICENSE), <https://no-claude.com/>). Upstream Craft Anything by ArtCraft is MIT OR Apache-2.0 (see [NOTICE](../NOTICE), [LICENSE-MIT](../LICENSE-MIT), [LICENSE-APACHE](../LICENSE-APACHE)). This page says what we may depend on, how it is checked,
 and how the third-party licence bundle for a release is made.
 
 ## Policy

@@ -2,12 +2,12 @@
 //!
 //! ```toml
 //! [ai]
-//! fallback_chain = ["Claude", "OpenRouter", "Local Llama"]
+//! fallback_chain = ["Kimi", "OpenRouter", "Local Llama"]
 //!
 //! [[ai.backends]]
-//! name = "Claude"
-//! kind = "anthropic"
-//! model = "claude-opus-5-5"
+//! name = "Kimi"
+//! kind = "openai_compatible"
+//! model = "kimi-k3.1-pro"
 //! effort = "high"
 //! # Conversation trimming budget; does not set the server's context window.
 //! context_tokens = 120000
@@ -17,7 +17,7 @@
 //! tools = "auto"
 //!
 //! [ai.roles]
-//! lead = "Claude"
+//! lead = "Kimi"
 //! worker = "Local Llama"
 //!
 //! [ai.prices."my-model"]
@@ -104,15 +104,10 @@ impl ToolList {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BackendOptions {
-    /// Thinking depth (`low`/`medium`/`high`/`xhigh`/`max`) for the Claude API and Claude Code;
-    /// `high` unless set. A model without the level gets the nearest one below it. For an
-    /// OpenAI-style API, `none` to `xhigh` (Gemini: `minimal` to `high`), sent as its reasoning
-    /// level only when set.
+    /// Thinking depth for an API backend (`none` to `xhigh` for OpenAI-compatible APIs, `minimal`
+    /// to `high` for Gemini), sent as its reasoning level only when set.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub effort: Option<Effort>,
-    /// Anthropic server-side fallbacks (default on).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub fallbacks_enabled: Option<bool>,
     /// Force the ReAct text protocol (models without tool calling).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub react_fallback: Option<bool>,
@@ -163,9 +158,9 @@ pub struct BackendOptions {
     /// per conversation (on for Copilot and Grok Build, off for other agents unless set).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub acp: Option<bool>,
-    /// Agent CLIs that keep their sign-in, settings and sessions in a folder of their own (Claude
-    /// Code's `CLAUDE_CONFIG_DIR`): the folder to use instead of their usual one, so each AI can be
-    /// another account. `~/` is the home folder; over SSH it's a folder on that computer.
+    /// Agent CLIs that keep their sign-in, settings and sessions in a folder of their own: the
+    /// folder to use instead of their usual one, so each AI can be another account. `~/` is the
+    /// home folder; over SSH it's a folder on that computer.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub config_dir: Option<String>,
 }
@@ -426,11 +421,11 @@ mod tests {
         let b = |name: &str, kind, enabled| BackendConfig { name: name.into(), kind, model: String::new(), base_url: None, ssh_host: None, enabled };
         let cases: Vec<(Vec<BackendConfig>, Option<&str>)> = vec![
             (vec![], None),
-            (vec![b("Key", BackendKind::Anthropic, true), b("Claude Code", BackendKind::AgentCli, true)], None),
-            (vec![b("Key", BackendKind::Anthropic, true), b("Claude Code", BackendKind::AgentCli, false)], None),
-            (vec![b("Key", BackendKind::Anthropic, true), b("Claude Code", BackendKind::AgentCli, true)], Some("Key")),
-            (vec![b("Key", BackendKind::Anthropic, false), b("Claude Code", BackendKind::AgentCli, true)], Some("Key")),
-            (vec![b("Local", BackendKind::OpenaiCompatible, true), b("Key", BackendKind::Anthropic, true)], None),
+            (vec![b("Key", BackendKind::Openrouter, true), b("Kimi Code", BackendKind::AgentCli, true)], None),
+            (vec![b("Key", BackendKind::Openrouter, true), b("Kimi Code", BackendKind::AgentCli, false)], None),
+            (vec![b("Key", BackendKind::Openrouter, true), b("Kimi Code", BackendKind::AgentCli, true)], Some("Key")),
+            (vec![b("Key", BackendKind::Openrouter, false), b("Kimi Code", BackendKind::AgentCli, true)], Some("Key")),
+            (vec![b("Local", BackendKind::OpenaiCompatible, true), b("Key", BackendKind::Openrouter, true)], None),
         ];
         for (list, chosen) in cases {
             let mut cfg = AiConfig::default();
@@ -457,9 +452,8 @@ mod tests {
     #[test]
     fn round_trip_through_settings_toml() {
         let mut c = AiConfig::default();
-        let mut a = entry("Claude", BackendKind::Anthropic);
+        let mut a = entry("Kimi", BackendKind::Openrouter);
         a.options.effort = Some(Effort::High);
-        a.options.fallbacks_enabled = Some(false);
         a.options.context_tokens = Some(120_000);
         a.options.requests_per_minute = Some(60);
         c.upsert(a);
@@ -521,18 +515,18 @@ mod tests {
     #[test]
     fn roles_and_chains() {
         let mut c = AiConfig::default();
-        c.upsert(entry("Codex", BackendKind::AgentCli));
-        c.upsert(entry("Claude", BackendKind::Anthropic));
+        c.upsert(entry("KimiCode", BackendKind::AgentCli));
+        c.upsert(entry("Router", BackendKind::Openrouter));
         c.upsert(entry("Local", BackendKind::OpenaiCompatible));
-        assert_eq!(c.backend_for(Role::Lead).unwrap().config.name, "Claude");
+        assert_eq!(c.backend_for(Role::Lead).unwrap().config.name, "Router");
         assert_eq!(c.backend_for(Role::Worker).unwrap().config.name, "Local");
-        assert_eq!(c.backend_for(Role::Builder).unwrap().config.name, "Codex");
+        assert_eq!(c.backend_for(Role::Builder).unwrap().config.name, "KimiCode");
         assert!(c.backend_for(Role::Reviewer).is_none());
         assert!(c.backend_for(Role::Extractor).is_none(), "the extractor only runs when chosen");
         c.roles.insert("lead".into(), "Local".into());
         assert_eq!(c.backend_for(Role::Lead).unwrap().config.name, "Local");
-        c.fallback_chain = vec!["Claude".into(), "Local".into(), "Gone".into()];
-        assert_eq!(c.chain_from("Local"), vec!["Local".to_string(), "Claude".to_string()]);
+        c.fallback_chain = vec!["Router".into(), "Local".into(), "Gone".into()];
+        assert_eq!(c.chain_from("Local"), vec!["Local".to_string(), "Router".to_string()]);
         assert!(c.remove("Local"));
         assert!(c.roles.is_empty());
         assert!(!c.remove("Local"));
@@ -562,8 +556,8 @@ mod tests {
         assert_eq!(one("model = \"gemini\"\ncommand = \"gemini\""), ("gemini".into(), None));
         assert_eq!(one("model = \"x/y\"\ncommand = \"opencode\"\ncli_model = \"z\""), ("opencode".into(), Some("z".into())));
         assert_eq!(one("model = \"my-agent\"\ncommand = \"my-agent-cli\""), ("my-agent".into(), None));
-        assert_eq!(one("model = \"claude-code\""), ("claude-code".into(), None));
+        assert_eq!(one("model = \"kimi-code\""), ("kimi-code".into(), None));
         // Maki named by its program runs Maki's own adapter, not `maki <prompt>` (its terminal interface).
-        assert_eq!(one("model = \"anthropic/claude-sonnet-4-6\"\ncommand = \"maki\""), ("maki".into(), Some("anthropic/claude-sonnet-4-6".into())));
+        assert_eq!(one("model = \"deepseek/deepseek-r1\"\ncommand = \"maki\""), ("maki".into(), Some("deepseek/deepseek-r1".into())));
     }
 }

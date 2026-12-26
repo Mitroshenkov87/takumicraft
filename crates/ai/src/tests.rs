@@ -68,7 +68,7 @@ fn a_saved_opencode_go_backend_gets_one_stable_session_id_at_startup() {
         other_path.clone(),
         KeyStore::file_only(other_dir.path().join("ai-keys.toml")),
     );
-    add(&plain, "Claude", BackendKind::Anthropic, "https://api.anthropic.com", Some("sk-test"));
+    add(&plain, "Router", BackendKind::Openrouter, "https://openrouter.ai/api/v1", Some("sk-test"));
     assert!(!plain.ensure_session_id().unwrap());
     assert!(AiConfig::from_table(&craft_anything_engine::Settings::load_from(&other_path).ai).unwrap().install_id.is_none());
 }
@@ -178,14 +178,14 @@ fn an_ssh_agent_is_checked_before_it_is_added() {
     let config = |name: &str| BackendConfig {
         name: name.into(),
         kind: BackendKind::AgentCli,
-        model: "claude-code".into(),
+        model: "gemini-cli".into(),
         base_url: None,
         ssh_host: Some("pi5".into()),
         enabled: true,
     };
     let mut asked = Vec::new();
     let refused = h.add_backend_with_check(
-        BackendEntry { config: config("Claude on pi5"), options: BackendOptions::default() },
+        BackendEntry { config: config("Gemini on pi5"), options: BackendOptions::default() },
         None,
         &CancelToken::default(),
         |host, program, _| {
@@ -194,15 +194,15 @@ fn an_ssh_agent_is_checked_before_it_is_added() {
         },
     );
     assert!(refused.is_err());
-    assert_eq!(asked, [("pi5".to_string(), "claude".to_string())], "the host and its program are checked");
+    assert_eq!(asked, [("pi5".to_string(), "gemini".to_string())], "the host and its program are checked");
     assert!(h.config().backends.is_empty(), "a refused agent saves nothing");
     // A command given for that host is the one checked, so the default name need not be there;
     // surrounding spaces on the host are not saved as another name for it.
     let mut custom = None;
     let mut seen_host = None;
-    let mut custom_config = config("Claude on pi5");
+    let mut custom_config = config("Gemini on pi5");
     custom_config.ssh_host = Some(" pi5 ".into());
-    let with_command = BackendOptions { command: Some("/opt/claude/bin/claude".into()), ..Default::default() };
+    let with_command = BackendOptions { command: Some("/opt/gemini/bin/gemini".into()), ..Default::default() };
     let added = h.add_backend_with_check(BackendEntry { config: custom_config, options: with_command }, None, &CancelToken::default(), |host, program, _| {
         seen_host = Some(host.to_string());
         custom = Some(program.to_string());
@@ -210,11 +210,11 @@ fn an_ssh_agent_is_checked_before_it_is_added() {
     });
     assert!(added.is_ok());
     assert_eq!(seen_host.as_deref(), Some("pi5"), "the host is checked as saved");
-    assert_eq!(custom.as_deref(), Some("/opt/claude/bin/claude"));
-    let saved = h.config().backends.into_iter().find(|b| b.config.name == "Claude on pi5").expect("the added agent");
+    assert_eq!(custom.as_deref(), Some("/opt/gemini/bin/gemini"));
+    let saved = h.config().backends.into_iter().find(|b| b.config.name == "Gemini on pi5").expect("the added agent");
     assert_eq!(saved.config.ssh_host.as_deref(), Some("pi5"), "the trimmed host is saved");
     // An agent on this computer is not checked on a host.
-    let local = BackendConfig { name: "Local".into(), kind: BackendKind::AgentCli, model: "claude-code".into(), base_url: None, ssh_host: None, enabled: true };
+    let local = BackendConfig { name: "Local".into(), kind: BackendKind::AgentCli, model: "gemini-cli".into(), base_url: None, ssh_host: None, enabled: true };
     let mut checked = false;
     h.add_backend_with_check(BackendEntry { config: local, options: BackendOptions::default() }, None, &CancelToken::default(), |_, _, _| {
         checked = true;
@@ -232,7 +232,7 @@ fn an_ssh_host_that_looks_like_an_option_or_names_a_git_server_is_refused() {
     let config = |name: &str, host: &str| BackendConfig {
         name: name.into(),
         kind: BackendKind::AgentCli,
-        model: "claude-code".into(),
+        model: "gemini-cli".into(),
         base_url: None,
         ssh_host: Some(host.into()),
         enabled: true,
@@ -272,9 +272,9 @@ fn an_ssh_host_that_looks_like_an_option_or_names_a_git_server_is_refused() {
 fn a_cancelled_connect_does_not_save_an_ssh_agent() {
     let (h, _d) = hub();
     let config = BackendConfig {
-        name: "Claude on pi5".into(),
+        name: "Gemini on pi5".into(),
         kind: BackendKind::AgentCli,
-        model: "claude-code".into(),
+        model: "gemini-cli".into(),
         base_url: None,
         ssh_host: Some("pi5".into()),
         enabled: true,
@@ -287,7 +287,7 @@ fn a_cancelled_connect_does_not_save_an_ssh_agent() {
     });
     assert_eq!(result.unwrap_err().code, ErrorCode::Cancelled);
     assert!(h.config().backends.is_empty(), "a cancelled check saves nothing");
-    assert!(h.keys.get("Claude on pi5").is_none(), "a cancelled check stores no key");
+    assert!(h.keys.get("Gemini on pi5").is_none(), "a cancelled check stores no key");
 }
 
 /// The remote check's exit status becomes a message a person can act on, with the exact command.
@@ -304,51 +304,51 @@ fn an_ssh_agent_check_names_the_command_to_run() {
         stderr_truncated: false,
         duration: Duration::ZERO,
     };
-    assert!(remote_check_outcome("pi5", "claude", Ok(out(Some(0)))).is_ok());
-    let missing = remote_check_outcome("pi5", "claude", Ok(out(Some(127)))).unwrap_err();
+    assert!(remote_check_outcome("pi5", "gemini", Ok(out(Some(0)))).is_ok());
+    let missing = remote_check_outcome("pi5", "gemini", Ok(out(Some(127)))).unwrap_err();
     assert_eq!(missing.code, ErrorCode::EngineMissing);
-    assert!(missing.message.contains("claude wasn't found on pi5"), "{}", missing.message);
+    assert!(missing.message.contains("gemini wasn't found on pi5"), "{}", missing.message);
     assert!(missing.remediation.unwrap().contains("Install it there"));
     // A program that ran and exited non-zero is installed: a `--version` may exit 1 or 126.
     for code in [1, 126] {
-        assert!(remote_check_outcome("pi5", "claude", Ok(out(Some(code)))).is_ok(), "exit {code} without a launch failure isn't a missing agent");
+        assert!(remote_check_outcome("pi5", "gemini", Ok(out(Some(code)))).is_ok(), "exit {code} without a launch failure isn't a missing agent");
     }
     // A shell's 126 for a file it found but couldn't execute is a launch failure, not the
     // program's own exit status.
     let not_executable = craft_anything_platform::Output {
-        stderr: b"/opt/claude: Permission denied\n".to_vec(),
-        stderr_tail: b"/opt/claude: Permission denied\n".to_vec(),
+        stderr: b"/opt/gemini: Permission denied\n".to_vec(),
+        stderr_tail: b"/opt/gemini: Permission denied\n".to_vec(),
         ..out(Some(126))
     };
-    let not_executable = remote_check_outcome("pi5", "/opt/claude", Ok(not_executable)).unwrap_err();
+    let not_executable = remote_check_outcome("pi5", "/opt/gemini", Ok(not_executable)).unwrap_err();
     assert!(not_executable.message.contains("couldn't be run"), "{}", not_executable.message);
     assert!(not_executable.remediation.unwrap().contains("executable"));
     let wrong_format = craft_anything_platform::Output {
-        stderr: b"/bin/sh: 1: /opt/claude: Exec format error\n".to_vec(),
-        stderr_tail: b"/bin/sh: 1: /opt/claude: Exec format error\n".to_vec(),
+        stderr: b"/bin/sh: 1: /opt/gemini: Exec format error\n".to_vec(),
+        stderr_tail: b"/bin/sh: 1: /opt/gemini: Exec format error\n".to_vec(),
         ..out(Some(126))
     };
-    let wrong_format = remote_check_outcome("pi5", "/opt/claude", Ok(wrong_format)).unwrap_err();
+    let wrong_format = remote_check_outcome("pi5", "/opt/gemini", Ok(wrong_format)).unwrap_err();
     assert!(wrong_format.message.contains("couldn't be run"), "{}", wrong_format.message);
-    let own_126 = craft_anything_platform::Output { stderr: b"claude: bad option\n".to_vec(), stderr_tail: b"claude: bad option\n".to_vec(), ..out(Some(126)) };
-    assert!(remote_check_outcome("pi5", "claude", Ok(own_126)).is_ok(), "the program itself exited 126");
+    let own_126 = craft_anything_platform::Output { stderr: b"gemini: bad option\n".to_vec(), stderr_tail: b"gemini: bad option\n".to_vec(), ..out(Some(126)) };
+    assert!(remote_check_outcome("pi5", "gemini", Ok(own_126)).is_ok(), "the program itself exited 126");
     // ssh's own failures say what to fix, and show ssh's message rather than guessing.
     let refused = craft_anything_platform::Output {
         stderr: b"me@pi5: Permission denied (publickey).\n".to_vec(),
         stderr_tail: b"me@pi5: Permission denied (publickey).\n".to_vec(),
         ..out(Some(255))
     };
-    let refused = remote_check_outcome("pi5", "claude", Ok(refused)).unwrap_err();
+    let refused = remote_check_outcome("pi5", "gemini", Ok(refused)).unwrap_err();
     assert!(refused.message.contains("login was refused"), "{}", refused.message);
     assert!(refused.remediation.unwrap().contains("ssh key"));
-    let unreachable = remote_check_outcome("pi5", "claude", Ok(out(Some(255)))).unwrap_err();
+    let unreachable = remote_check_outcome("pi5", "gemini", Ok(out(Some(255)))).unwrap_err();
     assert!(unreachable.message.contains("Couldn't reach pi5"), "a connection failure isn't read as a missing agent: {}", unreachable.message);
-    let timed_out = remote_check_outcome("pi5", "claude", Err(ToolError::new(ErrorCode::TimedOut, "timed out"))).unwrap_err();
+    let timed_out = remote_check_outcome("pi5", "gemini", Err(ToolError::new(ErrorCode::TimedOut, "timed out"))).unwrap_err();
     assert!(timed_out.remediation.unwrap().contains("didn't answer within 15 seconds"));
     // A missing local ssh keeps the platform's own remediation; the remote host isn't the fault.
     let missing_ssh = remote_check_outcome(
         "pi5",
-        "claude",
+        "gemini",
         Err(ToolError::new(ErrorCode::EngineMissing, "ssh isn't installed or isn't on your PATH.").with_remediation("Install OpenSSH.")),
     )
     .unwrap_err();
@@ -368,16 +368,16 @@ fn the_remote_check_runs_the_ssh_program_and_reads_its_exit() {
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
         path
     };
-    assert!(crate::verify_remote_agent_with(&ssh("ok", 0, ""), "pi5", "claude", &CancelToken::default()).is_ok());
-    let missing = crate::verify_remote_agent_with(&ssh("missing", 127, "sh: claude: command not found"), "pi5", "claude", &CancelToken::default()).unwrap_err();
-    assert!(missing.message.contains("claude wasn't found on pi5"), "{}", missing.message);
+    assert!(crate::verify_remote_agent_with(&ssh("ok", 0, ""), "pi5", "gemini", &CancelToken::default()).is_ok());
+    let missing = crate::verify_remote_agent_with(&ssh("missing", 127, "sh: gemini: command not found"), "pi5", "gemini", &CancelToken::default()).unwrap_err();
+    assert!(missing.message.contains("gemini wasn't found on pi5"), "{}", missing.message);
     let refused =
-        crate::verify_remote_agent_with(&ssh("refused", 255, "me@pi5: Permission denied (publickey)."), "pi5", "claude", &CancelToken::default()).unwrap_err();
+        crate::verify_remote_agent_with(&ssh("refused", 255, "me@pi5: Permission denied (publickey)."), "pi5", "gemini", &CancelToken::default()).unwrap_err();
     assert!(refused.message.contains("login was refused"), "{}", refused.message);
-    let installed = crate::verify_remote_agent_with(&ssh("version-failed", 1, "claude: unknown option"), "pi5", "claude", &CancelToken::default());
+    let installed = crate::verify_remote_agent_with(&ssh("version-failed", 1, "gemini: unknown option"), "pi5", "gemini", &CancelToken::default());
     assert!(installed.is_ok(), "a program that ran and exited 1 is installed");
     // A missing program on this computer isn't blamed on the remote host.
-    let no_ssh = crate::verify_remote_agent_with(std::path::Path::new("definitely-not-ssh-xyz"), "pi5", "claude", &CancelToken::default()).unwrap_err();
+    let no_ssh = crate::verify_remote_agent_with(std::path::Path::new("definitely-not-ssh-xyz"), "pi5", "gemini", &CancelToken::default()).unwrap_err();
     assert_eq!(no_ssh.code, ErrorCode::EngineMissing);
     assert!(no_ssh.message.contains("definitely-not-ssh-xyz"), "{}", no_ssh.message);
     assert!(!no_ssh.remediation.unwrap_or_default().contains("remote host"), "the local install remediation is kept");
@@ -395,73 +395,6 @@ fn a_coding_agent_test_says_it_only_checked_the_version() {
     assert!(r.version_only && r.reply.starts_with("cargo "), "{r:?}");
     assert_eq!(serde_json::to_value(&r).unwrap()["version_only"], true, "the CLI's ai test prints it");
     assert_eq!((r.program.as_deref(), r.saved_program_replaced), (Some("cargo"), None), "the saved program ran");
-}
-
-#[cfg(unix)]
-#[test]
-/// The selected Codex CLI checks sign-in without a prompt or exposing raw status output.
-fn codex_connection_test_checks_login_without_sending_a_prompt() {
-    use std::os::unix::fs::PermissionsExt;
-    let (h, _d) = hub();
-    let dir = tempfile::tempdir().unwrap();
-    let program = dir.path().join("codex");
-    let signed_in = dir.path().join("connected");
-    let script = format!(
-        "#!/bin/sh\nif [ \"$1\" = --version ]; then echo codex-test; exit 0; fi\nif [ \"$1\" = login ] && [ \"$2\" = status ]; then\n if [ -f '{}' ]; then echo 'Logged in using ChatGPT LOGIN_STATUS_TEST_ONLY' >&2; exit 0; fi\n echo 'Not logged in' >&2; exit 1\nfi\nexit 99\n",
-        signed_in.display()
-    );
-    std::fs::write(&program, script).unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let config = BackendConfig { name: "Codex test".into(), kind: BackendKind::AgentCli, model: "codex".into(), base_url: None, ssh_host: None, enabled: true };
-    let options = BackendOptions { command: Some(program.display().to_string()), ..Default::default() };
-    h.add_backend_with(BackendEntry { config, options }, None).unwrap();
-    let error = h.test_backend("Codex test").unwrap_err();
-    assert!(error.message.contains("not signed in"));
-    assert!(error.remediation.unwrap().contains("Sign in with ChatGPT"));
-    std::fs::write(signed_in, b"test marker, not a credential").unwrap();
-    let result = h.test_backend("Codex test").unwrap();
-    assert!(result.version_only, "login is not a model/quota test");
-    assert!(result.reply.contains("signed in"));
-    assert!(!serde_json::to_string(&result).unwrap().contains("LOGIN_STATUS_TEST_ONLY"), "raw login-status output never enters the report");
-}
-
-/// A second adapter supplies sign-in results through the same API, respecting its config folder.
-#[cfg(unix)]
-#[test]
-fn local_agent_connection_checks_use_the_adapter_and_its_selected_folder() {
-    use std::os::unix::fs::PermissionsExt;
-    let (h, _d) = hub();
-    let dir = tempfile::tempdir().unwrap();
-    let program = dir.path().join("agent");
-    std::fs::write(
-        &program,
-        r#"#!/bin/sh
-if [ "$1" = --version ]; then echo agent-test; exit 0; fi
-if [ "$1" = auth ] && [ "$2" = status ] && [ "$3" = --json ]; then
- cat "$CLAUDE_CONFIG_DIR/status.json"; exit 0
-fi
-exit 99
-"#,
-    )
-    .unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let config =
-        BackendConfig { name: "Other agent".into(), kind: BackendKind::AgentCli, model: "claude-code".into(), base_url: None, ssh_host: None, enabled: true };
-    let options = BackendOptions { command: Some(program.display().to_string()), config_dir: Some(dir.path().display().to_string()), ..Default::default() };
-    h.add_backend_with(BackendEntry { config, options }, None).unwrap();
-    let status = dir.path().join("status.json");
-    std::fs::write(&status, r#"{"loggedIn":false}"#).unwrap();
-    let error = h.test_backend("Other agent").unwrap_err();
-    assert_eq!(error.message, "Other agent is installed but is not signed in.");
-    assert!(error.remediation.is_some());
-    std::fs::write(&status, r#"{"loggedIn":true,"private":"LOGIN_STATUS_TEST_ONLY"}"#).unwrap();
-    let result = h.test_backend("Other agent").unwrap();
-    assert!(result.version_only && result.reply.contains("signed in"));
-    assert!(!serde_json::to_string(&result).unwrap().contains("LOGIN_STATUS_TEST_ONLY"));
-    for unknown in ["not json", "{}"] {
-        std::fs::write(&status, unknown).unwrap();
-        assert_eq!(h.test_backend("Other agent").unwrap().reply, "agent-test", "unknown sign-in leaves the version reply unchanged");
-    }
 }
 
 /// #721: a saved path an update removed. A test that passes through the usual program says so, and
@@ -527,10 +460,6 @@ fn a_local_server_is_reachable_only_when_it_lists_models() {
 
 mod cancellation;
 pub(crate) mod requests;
-
-fn sse(events: &[Value]) -> String {
-    events.iter().map(|e| format!("event: {}\r\ndata: {}\r\n\r\n", e["type"].as_str().unwrap_or("message"), e)).collect()
-}
 
 pub(crate) fn chat_sse(chunks: &[Value]) -> String {
     let mut s: String = chunks.iter().map(|c| format!("data: {c}\n\n")).collect();
@@ -649,7 +578,7 @@ fn opencode_selection_is_validated_saved_and_run_natively_with_our_mcp_server() 
     );
     std::fs::write(&program, script).unwrap();
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let model = json!({"id":"alias","providerID":"test","name":"Test","enabled":true,"type":"chat","variants":[{"id":"high"},{"id":"max"}]});
+    let model = json!({"id":"alias","providerID":"test","name":"Test","enabled":true,"type":"chat","variants":[{"id":"high"},{"id":"xhigh"}]});
     std::fs::write(&catalogue, json!({"data":[model]}).to_string()).unwrap();
     let cfg = BackendConfig { name: "OpenCode".into(), kind: BackendKind::AgentCli, model: "opencode".into(), base_url: None, ssh_host: None, enabled: true };
     h.add_backend_with(
@@ -658,9 +587,9 @@ fn opencode_selection_is_validated_saved_and_run_natively_with_our_mcp_server() 
     )
     .unwrap();
     assert_eq!(h.model_choices("OpenCode").unwrap(), ["test/alias"]);
-    assert!(h.set_agent_model("OpenCode", Some("test/alias"), Some(Effort::Max)).unwrap());
+    assert!(h.set_agent_model("OpenCode", Some("test/alias"), Some(Effort::Xhigh)).unwrap());
     let saved = AiConfig::from_settings(&Settings::load_from(&dir.path().join("config.toml")));
-    assert_eq!(saved.get("OpenCode").unwrap().options.cli_thinking, Some(Effort::Max));
+    assert_eq!(saved.get("OpenCode").unwrap().options.cli_thinking, Some(Effort::Xhigh));
     assert_eq!(saved.get("OpenCode").unwrap().config.model, "opencode");
     let mut conversation = h.start(Some("OpenCode"), false).unwrap();
     conversation.send("test prompt");
@@ -676,11 +605,11 @@ fn opencode_selection_is_validated_saved_and_run_natively_with_our_mcp_server() 
     // The arguments, one per line, then the config file the run was handed.
     let ran = std::fs::read_to_string(&seen).unwrap();
     let args: Vec<&str> = ran.lines().collect();
-    assert_eq!(args.get(..4), Some(["run", "--standalone", "--model", "test/alias#max"].as_slice()), "{ran}");
+    assert_eq!(args.get(..4), Some(["run", "--standalone", "--model", "test/alias#xhigh"].as_slice()), "{ran}");
     let config: Value = serde_json::from_str(ran.lines().find(|l| l.starts_with("{\"mcp\"")).unwrap()).unwrap();
     assert_eq!(config["mcp"][cli_agents::MCP_NAME]["type"], "local", "the run gets our MCP server: {ran}");
-    assert!(h.set_agent_model("OpenCode", Some("test/alias"), Some(Effort::Xhigh)).is_err());
-    assert_eq!(h.options()["OpenCode"].cli_thinking, Some(Effort::Max), "a failed validation changes nothing");
+    assert!(h.set_agent_model("OpenCode", Some("test/alias"), Some(Effort::Minimal)).is_err());
+    assert_eq!(h.options()["OpenCode"].cli_thinking, Some(Effort::Xhigh), "a failed validation changes nothing");
     let stale = h.model_context("OpenCode").unwrap();
     h.set_enabled("OpenCode", false).unwrap();
     assert!(h.set_agent_selection(&stale, None, None).is_err(), "a late picker cannot overwrite newer settings");
@@ -781,7 +710,7 @@ fn an_unreadable_settings_file_does_not_clear_the_running_ai_config() {
 #[test]
 fn ai_settings_that_cant_be_read_are_never_saved_over() {
     let (h, d) = hub();
-    add(&h, "Claude Code", BackendKind::AgentCli, "http://127.0.0.1:9", None);
+    add(&h, "OpenCode", BackendKind::AgentCli, "http://127.0.0.1:9", None);
     add(&h, "Kimi K3.1 Pro (OpenRouter)", BackendKind::Openrouter, "http://127.0.0.1:9", None);
     h.set_role(Role::Builder, Some("Kimi K3.1 Pro (OpenRouter)")).unwrap();
     let file = d.path().join("config.toml");
@@ -800,9 +729,9 @@ input_per_mtok = 1.0
     let e = h.add_backend(cfg, Some("sk-test".into())).unwrap_err();
     assert_eq!(e.code, ErrorCode::BadSettings, "{e:?}");
     assert!(h.set_role(Role::Builder, None).is_err());
-    assert!(h.set_enabled("Claude Code", false).is_err());
-    assert!(h.remove_backend("Claude Code").is_err());
-    let options = crate::model_options::SetModelOptions { backend: "Claude Code".into(), expected_cli_model: None, context: None };
+    assert!(h.set_enabled("OpenCode", false).is_err());
+    assert!(h.remove_backend("OpenCode").is_err());
+    let options = crate::model_options::SetModelOptions { backend: "OpenCode".into(), expected_cli_model: None, context: None };
     assert_eq!(h.set_model_options(&options).unwrap_err().code, ErrorCode::BadSettings);
     assert_eq!(std::fs::read(&file).unwrap(), before, "the settings file was changed");
     assert!(h.keys.get("Other").is_none(), "a refused add stored its key");
@@ -811,7 +740,7 @@ input_per_mtok = 1.0
 #[test]
 fn the_person_chooses_who_builds() {
     let (h, _d) = hub();
-    add(&h, "Claude Code", BackendKind::AgentCli, "http://127.0.0.1:9", None);
+    add(&h, "OpenCode", BackendKind::AgentCli, "http://127.0.0.1:9", None);
     add(&h, "Kimi K3.1 Pro (OpenRouter)", BackendKind::Openrouter, "http://127.0.0.1:9", Some("sk-test"));
     assert_eq!(h.chosen(Role::Builder), None, "automatic until chosen");
     assert!(h.set_role(Role::Builder, Some("Nobody")).is_err(), "only a configured backend");
@@ -824,7 +753,7 @@ fn the_person_chooses_who_builds() {
     // A removed backend can't stay the builder.
     h.remove_backend("Kimi K3.1 Pro (OpenRouter)").unwrap();
     assert_eq!((h.chosen(Role::Builder), h.chosen(Role::Extractor)), (None, None));
-    h.set_role(Role::Builder, Some("Claude Code")).unwrap();
+    h.set_role(Role::Builder, Some("OpenCode")).unwrap();
     h.set_role(Role::Builder, None).unwrap();
     assert_eq!(h.chosen(Role::Builder), None, "back to automatic");
 }
@@ -878,7 +807,7 @@ fn off_on_and_no_key_backends() -> (AiHub, tempfile::TempDir, std::path::PathBuf
         p
     };
     let agent = |name: &str, enabled: bool| BackendEntry {
-        config: BackendConfig { name: name.into(), kind: BackendKind::AgentCli, model: "claude".into(), base_url: None, ssh_host: None, enabled },
+        config: BackendConfig { name: name.into(), kind: BackendKind::AgentCli, model: "gemini-cli".into(), base_url: None, ssh_host: None, enabled },
         options: BackendOptions { command: Some(program(name).display().to_string()), ..Default::default() },
     };
     h.add_backend_with(agent("Off", false), None).unwrap();
@@ -961,7 +890,7 @@ fn a_turned_off_api_backend_is_refused_before_its_key() {
 #[test]
 fn a_switched_off_agent_is_found_again() {
     let (h, _d) = hub();
-    add(&h, "Claude Code", BackendKind::AgentCli, "http://127.0.0.1:9", None);
+    add(&h, "AgentA", BackendKind::AgentCli, "http://127.0.0.1:9", None);
     let saved = h.backends().into_iter().next().unwrap();
     let found = |name: &str| Detected {
         suggestion: BackendConfig { name: name.into(), ..saved.clone() },
@@ -970,55 +899,13 @@ fn a_switched_off_agent_is_found_again() {
         reason_parts: None,
     };
     let offered =
-        |h: &AiHub| leave_out_set_up(vec![found("Claude Code"), found("Codex")], &h.backends()).into_iter().map(|d| d.suggestion.name).collect::<Vec<_>>();
-    assert_eq!(offered(&h), ["Codex"], "on: Claude Code is set up, so it isn't offered");
-    h.set_enabled("Claude Code", false).unwrap();
-    assert_eq!(offered(&h), ["Claude Code", "Codex"], "off: it's found again, to be turned on");
-    assert!(!is_on(&h.backends(), "Claude Code") && !is_on(&h.backends(), "Codex"));
+        |h: &AiHub| leave_out_set_up(vec![found("AgentA"), found("AgentB")], &h.backends()).into_iter().map(|d| d.suggestion.name).collect::<Vec<_>>();
+    assert_eq!(offered(&h), ["AgentB"], "on: AgentA is set up, so it isn't offered");
+    h.set_enabled("AgentA", false).unwrap();
+    assert_eq!(offered(&h), ["AgentA", "AgentB"], "off: it's found again, to be turned on");
+    assert!(!is_on(&h.backends(), "AgentA") && !is_on(&h.backends(), "AgentB"));
 }
 
-/// Claude Code's folder (`CLAUDE_CONFIG_DIR`) is chosen per AI, so two can be two accounts; only
-/// a full path, and only for an agent app that keeps one.
-#[test]
-fn claude_codes_folder_is_set_per_ai() {
-    let (h, _d) = hub();
-    let claude = |name: &str, ssh: Option<&str>| BackendConfig {
-        name: name.into(),
-        kind: BackendKind::AgentCli,
-        model: "claude-code".into(),
-        base_url: None,
-        ssh_host: ssh.map(str::to_string),
-        enabled: true,
-    };
-    h.add_backend(claude("Claude Code", None), None).unwrap();
-    h.add_backend(claude("Claude Code 2", None), None).unwrap();
-    // An SSH host is checked on adding; this test is about config folders, so the check stands in.
-    h.add_backend_with_check(
-        BackendEntry { config: claude("Claude on box", Some("box")), options: BackendOptions::default() },
-        None,
-        &CancelToken::default(),
-        |_, _, _| Ok(()),
-    )
-    .unwrap();
-    h.add_backend(BackendConfig { model: "codex".into(), ..claude("Codex", None) }, None).unwrap();
-    let folder = |h: &AiHub, name: &str| h.options().get(name).and_then(|o| o.config_dir.clone());
-    assert!(h.set_config_dir("Claude Code 2", Some(" ~/.claude-work ")).unwrap());
-    assert_eq!((folder(&h, "Claude Code"), folder(&h, "Claude Code 2").as_deref()), (None, Some("~/.claude-work")));
-    let here = if cfg!(windows) { r"C:\Claude\work" } else { "/Users/someone/Claude work" };
-    assert!(h.set_config_dir("Claude Code", Some(here)).unwrap());
-    assert_eq!(folder(&h, "Claude Code").as_deref(), Some(here));
-    assert!(h.set_config_dir("Claude on box", Some("/home/someone/.claude-b")).unwrap(), "a path on that computer");
-    assert!(h.set_config_dir("Claude Code", Some("claude-work")).unwrap_err().message.contains("isn't a full path"));
-    assert!(h.set_config_dir("Codex", Some("/x")).unwrap_err().message.contains("doesn't keep a folder"));
-    assert!(h.set_config_dir("Codex", None).unwrap(), "clearing is always fine");
-    assert!(!h.set_config_dir("Nobody", Some("/x")).unwrap(), "only a configured backend");
-    assert!(h.set_config_dir("Claude Code 2", Some(" ")).unwrap());
-    assert_eq!(folder(&h, "Claude Code 2"), None, "blank is its usual folder again");
-    assert_eq!(folder(&h, "Claude Code").as_deref(), Some(here), "each AI keeps its own");
-    assert_eq!(crate::folder_var(&claude("x", None)), Some("CLAUDE_CONFIG_DIR"));
-}
-
-/// #123, #127: the model an AI uses is changed; Claude Code is offered Claude's models.
 #[test]
 fn an_ais_model_is_changed() {
     let (h, _d) = hub();
@@ -1027,68 +914,42 @@ fn an_ais_model_is_changed() {
     assert_eq!(h.model_choices("Box").unwrap(), ["nomic-embed-text", "qwen3:8b"], "the server's own list");
     assert!(h.set_model("Box", " qwen3:8b ").unwrap());
     assert_eq!(h.backends().into_iter().find(|b| b.name == "Box").unwrap().model, "qwen3:8b");
-    let claude =
-        BackendConfig { name: "Claude Code".into(), kind: BackendKind::AgentCli, model: "claude-code".into(), base_url: None, ssh_host: None, enabled: true };
-    h.add_backend(claude, None).unwrap();
-    assert_eq!(
-        h.model_choices("Claude Code").unwrap(),
-        [crate::anthropic::CLAUDE_CODE_DEFAULT, "claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-1"]
-    );
-    assert!(h.set_model("Claude Code", "claude-sonnet-5-5").unwrap());
-    let claude = h.options().get("Claude Code").and_then(|o| o.cli_model.clone());
-    assert_eq!(claude.as_deref(), Some("claude-sonnet-5-5"), "the CLI is asked for it; the agent stays Claude Code");
-    assert_eq!(h.backends().into_iter().find(|b| b.name == "Claude Code").unwrap().model, "claude-code");
-    // A custom model id the catalogue doesn't list, as a person's Claude Code settings may name.
-    assert!(h.set_model("Claude Code", "my-custom-model").unwrap());
-    assert_eq!(h.options().get("Claude Code").and_then(|o| o.cli_model.clone()).as_deref(), Some("my-custom-model"));
-    // "default" clears the choice: no --model is passed, so Claude Code uses its own settings.
-    assert!(h.set_model("Claude Code", crate::anthropic::CLAUDE_CODE_DEFAULT).unwrap());
-    assert_eq!(h.options().get("Claude Code").and_then(|o| o.cli_model.clone()), None);
+
+    let hermes = BackendConfig { name: "Hermes".into(), kind: BackendKind::AgentCli, model: "hermes".into(), base_url: None, ssh_host: None, enabled: true };
+    h.add_backend(hermes, None).unwrap();
+    assert!(h.set_model("Hermes", "my-custom-model").unwrap());
+    assert_eq!(h.options().get("Hermes").and_then(|o| o.cli_model.as_deref()), Some("my-custom-model"));
+    assert_eq!(h.backends().into_iter().find(|b| b.name == "Hermes").unwrap().model, "hermes");
+
+    let dsh = BackendConfig { name: "Dsh".into(), kind: BackendKind::AgentCli, model: "dsh".into(), base_url: None, ssh_host: None, enabled: true };
+    h.add_backend(dsh, None).unwrap();
+    assert!(h.set_model("Dsh", "deepseek-official/deepseek-flash").unwrap());
+    assert_eq!(h.options().get("Dsh").and_then(|o| o.cli_model.as_deref()), Some("deepseek-official/deepseek-flash"));
+    assert!(h.set_model("Dsh", "default").unwrap());
+    assert_eq!(h.options().get("Dsh").and_then(|o| o.cli_model.clone()), None, "the adapter's own default clears the override");
     assert!(!h.set_model("Nobody", "m").unwrap());
     assert!(h.set_model("Box", " ").is_err());
-    // #2109: Codex takes a model the same way, and its default clears it, so no -m is passed.
-    let codex = BackendConfig { name: "Codex".into(), kind: BackendKind::AgentCli, model: "codex".into(), base_url: None, ssh_host: None, enabled: true };
-    h.add_backend(codex, None).unwrap();
-    assert!(h.set_model("Codex", "first").unwrap());
-    assert_eq!(h.options().get("Codex").and_then(|o| o.cli_model.clone()).as_deref(), Some("first"));
-    assert!(h.set_model("Codex", crate::anthropic::CLAUDE_CODE_DEFAULT).unwrap());
-    assert_eq!(h.options().get("Codex").and_then(|o| o.cli_model.clone()), None);
-
-    // The Claude Code adapter is also registered as `claude`; the default must clear for that id
-    // too, or a run would pass `--model default` (#470 review).
-    let alias = BackendConfig { name: "Claude".into(), kind: BackendKind::AgentCli, model: "claude".into(), base_url: None, ssh_host: None, enabled: true };
-    h.add_backend(alias, None).unwrap();
-    assert!(h.set_model("Claude", "my-custom-model").unwrap());
-    assert_eq!(h.options().get("Claude").and_then(|o| o.cli_model.as_deref()), Some("my-custom-model"));
-    assert!(h.set_model("Claude", crate::anthropic::CLAUDE_CODE_DEFAULT).unwrap());
-    assert_eq!(h.options().get("Claude").and_then(|o| o.cli_model.clone()), None);
 }
 
-/// Every Claude effort level can be chosen for the Claude API and Claude Code, and only for them.
 #[test]
-fn a_claude_ais_effort_is_changed() {
+fn an_agent_cli_takes_no_effort_setting() {
     let (h, _d) = hub();
-    let b = |name: &str, kind, model: &str| BackendConfig { name: name.into(), kind, model: model.into(), base_url: None, ssh_host: None, enabled: true };
-    h.add_backend(b("Claude Code", BackendKind::AgentCli, "claude-code"), None).unwrap();
-    h.add_backend(b("Codex", BackendKind::AgentCli, "codex"), None).unwrap();
-    let effort = |h: &AiHub, name: &str| {
-        let config = h.backends().into_iter().find(|b| b.name == name).unwrap();
-        crate::effort_in_use(&config, h.options().get(name))
+    let b = |name: &str, model: &str| BackendConfig {
+        name: name.into(),
+        kind: BackendKind::AgentCli,
+        model: model.into(),
+        base_url: None,
+        ssh_host: None,
+        enabled: true,
     };
-    assert_eq!(effort(&h, "Claude Code"), Some(Effort::High), "high until it's chosen");
-    for level in Effort::ALL {
-        assert!(h.set_effort("Claude Code", Some(level)).unwrap());
-        assert_eq!(effort(&h, "Claude Code"), Some(level));
-    }
-    assert!(h.set_effort("Claude Code", None).unwrap());
-    assert_eq!(effort(&h, "Claude Code"), Some(Effort::High), "back to the usual level");
-    assert_eq!(effort(&h, "Codex"), None, "an agent that doesn't take Claude's levels");
-    assert!(h.set_effort("Codex", Some(Effort::Max)).is_err());
+    h.add_backend(b("OpenCode", "opencode"), None).unwrap();
+    assert_eq!(crate::effort_in_use(&h.entry("OpenCode").unwrap().config, None), None);
+    assert!(h.set_effort("OpenCode", Some(Effort::Low)).is_err());
     assert!(!h.set_effort("Nobody", Some(Effort::Low)).unwrap());
 }
 
 /// #1813: an OpenAI-style API is sent a reasoning level only once the person chooses one, and
-/// only one of OpenAI's levels; OpenRouter gets it in its own field.
+/// only one of its levels; OpenRouter gets it in its own field.
 #[test]
 fn an_openai_style_ais_effort_is_sent_only_once_chosen() {
     use crate::model::{Msg, Stop, TurnRequest};
@@ -1114,7 +975,6 @@ fn an_openai_style_ais_effort_is_sent_only_once_chosen() {
         let effort = |h: &AiHub| crate::effort_in_use(&h.entry("Box").unwrap().config, h.options().get("Box"));
         assert_eq!(effort(&h), None, "nothing is sent until it's chosen");
         ask(&h);
-        assert!(h.set_effort("Box", Some(Effort::Max)).is_err(), "max isn't one of OpenAI's levels");
         assert!(h.set_effort("Box", Some(Effort::Minimal)).unwrap());
         assert_eq!(effort(&h), Some(Effort::Minimal));
         ask(&h);
@@ -1164,7 +1024,7 @@ fn copilot_context_is_saved_without_changing_shared_thinking() {
     hub.add_backend_with(
         BackendEntry {
             config: config.clone(),
-            options: BackendOptions { cli_model: Some("test-model".into()), cli_thinking: Some(Effort::Max), ..Default::default() },
+            options: BackendOptions { cli_model: Some("test-model".into()), cli_thinking: Some(Effort::Xhigh), ..Default::default() },
         },
         None,
     )
@@ -1173,7 +1033,7 @@ fn copilot_context_is_saved_without_changing_shared_thinking() {
         crate::model_options::SetModelOptions { backend: "Copilot".into(), expected_cli_model: Some("test-model".into()), context: Some(CliContext::Long) };
     hub.set_model_options(&params).unwrap();
     assert_eq!(hub.options()["Copilot"].cli_context, Some(CliContext::Long));
-    assert_eq!(hub.options()["Copilot"].cli_thinking, Some(Effort::Max));
+    assert_eq!(hub.options()["Copilot"].cli_thinking, Some(Effort::Xhigh));
     hub.add_backend_with(BackendEntry { config, options: BackendOptions { cli_model: Some("another-model".into()), ..Default::default() } }, None).unwrap();
     assert_eq!(hub.options()["Copilot"].cli_context, None);
     assert_eq!(hub.options()["Copilot"].cli_reasoning_effort, None);
@@ -1437,7 +1297,8 @@ fn models_are_listed_and_tried_without_saving_anything() {
 
     let reply = chat_sse(&[json!({"model":"m1","choices":[{"delta":{"content":"ready"},"finish_reason":"stop"}]})]);
     let (url, seen) = mock(vec![(200, "text/event-stream", reply)]);
-    let config = BackendConfig { name: "Tryout".into(), kind: BackendKind::Openai, model: "m1".into(), base_url: Some(url), ssh_host: None, enabled: true };
+    let config =
+        BackendConfig { name: "Tryout".into(), kind: BackendKind::OpenaiCompatible, model: "m1".into(), base_url: Some(url), ssh_host: None, enabled: true };
     let report = h.test_config(&config, Some("sk-typed".into())).unwrap();
     assert_eq!((report.reply.as_str(), report.backend.as_str(), report.version_only), ("ready", "Tryout", false));
     assert_eq!(seen.lock().unwrap()[0].header("authorization"), Some("Bearer sk-typed"), "the typed key is the one sent");
@@ -1497,27 +1358,22 @@ fn an_unsaved_test_never_sends_a_saved_key_by_its_name() {
     assert_eq!(seen.lock().unwrap()[0].header("authorization"), None, "the saved key stayed home");
     // An API kind at another address: no key given, none stored by name is read, none from the
     // environment for an address that isn't the service's own. Refused before any request.
-    let api = BackendConfig { kind: BackendKind::Openai, base_url: Some("http://127.0.0.1:9/v1".into()), ..own };
+    let api = BackendConfig { kind: BackendKind::Gemini, base_url: Some("http://127.0.0.1:9/v1".into()), ..own };
     let e = h.test_config(&api, None).unwrap_err();
     assert_eq!(e.code, ErrorCode::BadSettings, "{e:?}");
 }
 
-/// A kind's own environment key is only for the service's own address.
 #[test]
 fn a_kinds_environment_key_never_goes_to_another_address() {
-    let env = |v: &str| (v == "OPENAI_API_KEY").then(|| "sk-env".to_string());
-    assert_eq!(kind_env_key_with(BackendKind::Openai, None, env).as_deref(), Some("sk-env"));
-    assert_eq!(kind_env_key_with(BackendKind::Openai, Some(" "), env).as_deref(), Some("sk-env"), "a blank address is the default");
-    assert_eq!(kind_env_key_with(BackendKind::Openai, Some("http://other-host/v1"), env), None);
-    assert_eq!(kind_env_key_with(BackendKind::Openrouter, None, env), None, "another kind's variable");
-    // A service's own address, typed in full, is still its own.
-    let env = |v: &str| (v == "ANTHROPIC_API_KEY").then(|| "sk-ant-env".to_string());
-    assert_eq!(kind_env_key_with(BackendKind::Anthropic, Some("https://api.anthropic.com"), env).as_deref(), Some("sk-ant-env"));
-    assert_eq!(kind_env_key_with(BackendKind::Anthropic, Some("https://other-host/v1"), env), None);
-    // A request goes to the host before any `?`, `#` or `\`: an `@` after them names no host.
-    for tricked in ["https://other-host?@api.anthropic.com/v1", "https://other-host#@api.anthropic.com", "https://other-host\\@api.anthropic.com"] {
-        assert_eq!(kind_env_key_with(BackendKind::Anthropic, Some(tricked), env), None, "{tricked}");
-        assert!(!openai::is_opencode_go(&tricked.replace("api.anthropic.com", "opencode.ai/inference/go")), "{tricked}");
+    let env = |v: &str| (v == "OPENROUTER_API_KEY").then(|| "sk-env".to_string());
+    assert_eq!(kind_env_key_with(BackendKind::Openrouter, None, env).as_deref(), Some("sk-env"));
+    assert_eq!(kind_env_key_with(BackendKind::Openrouter, Some(" "), env).as_deref(), Some("sk-env"), "a blank address is the default");
+    assert_eq!(kind_env_key_with(BackendKind::Openrouter, Some("http://other-host/v1"), env), None);
+    assert_eq!(kind_env_key_with(BackendKind::Openrouter, Some("https://openrouter.ai/api/v1"), env), None, "an explicit address is not the kind's own slot");
+    for tricked in
+        ["https://other-host?@opencode.ai/inference/go", "https://other-host#@opencode.ai/inference/go", "https://other-host\\@opencode.ai/inference/go"]
+    {
+        assert!(!openai::is_opencode_go(tricked), "{tricked}");
     }
     assert!(openai::is_opencode_go("https://opencode.ai/inference/go?x=1"), "a query after the path is still the service");
 }
@@ -1574,8 +1430,8 @@ fn only_an_openai_compatible_server_nearby_is_local() {
     )
     .unwrap();
     assert!(h.build_model(&h.entry("Default").unwrap()).unwrap().local, "no address means Ollama on this computer");
-    add(&h, "OpenAI", BackendKind::Openai, "http://127.0.0.1:9/v1", Some("sk-test"));
-    assert!(!h.build_model(&h.entry("OpenAI").unwrap()).unwrap().local, "only OpenAI-compatible servers can be local");
+    add(&h, "Router", BackendKind::Openrouter, "http://127.0.0.1:9/v1", Some("sk-test"));
+    assert!(!h.build_model(&h.entry("Router").unwrap()).unwrap().local, "only OpenAI-compatible servers can be local");
 }
 
 fn add(h: &AiHub, name: &str, kind: BackendKind, base: &str, key: Option<&str>) {
@@ -1604,145 +1460,38 @@ fn run(c: &mut Box<dyn Conversation>, text: &str) -> Vec<AgentEvent> {
 }
 
 #[test]
-fn anthropic_streaming_tool_loop_through_the_engine() {
-    let turn1 = sse(&[
-        json!({"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"input_tokens":100,"output_tokens":1}}}),
-        json!({"type":"ping"}),
-        json!({"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}),
-        json!({"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"plan"}}),
-        json!({"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"SIG"}}),
-        json!({"type":"content_block_stop","index":0}),
-        json!({"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}),
-        json!({"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Checking"}}),
-        json!({"type":"content_block_stop","index":1}),
-        json!({"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"tu_1","name":"core_session_show","input":{}}}),
-        json!({"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"{"}}),
-        json!({"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"}"}}),
-        json!({"type":"content_block_stop","index":2}),
-        json!({"type":"content_block_start","index":3,"content_block":{"type":"tool_use","id":"tu_2","name":"core_targets_list","input":{}}}),
-        json!({"type":"content_block_stop","index":3}),
-        json!({"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":40}}),
-        json!({"type":"message_stop"}),
-    ]);
-    let turn2 = sse(&[
-        json!({"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"input_tokens":200,"cache_read_input_tokens":90}}}),
-        json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}),
-        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" Nothing is open."}}),
-        json!({"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":10}}),
-        json!({"type":"message_stop"}),
-    ]);
-    let (url, seen) = mock(vec![(200, "text/event-stream", turn1), (200, "text/event-stream", turn2)]);
-    let (h, _d) = hub();
-    add(&h, "Claude", BackendKind::Anthropic, &url, Some("sk-test-123"));
-    let mut c = h.start(None, true).unwrap();
-    let ev = run(&mut c, "How does the session look?");
-    let text: String = ev.iter().filter_map(|e| if let AgentEvent::TextDelta { text } = e { Some(text.as_str()) } else { None }).collect();
-    assert_eq!(text, "Checking Nothing is open.");
-    assert!(ev.iter().any(|e| matches!(e, AgentEvent::ToolFinished { tool, ok: true, .. } if tool == "core_session_show")));
-    assert!(ev.iter().any(|e| matches!(e, AgentEvent::ToolFinished { tool, ok: true, .. } if tool == "core_targets_list")));
-    let AgentEvent::TurnDone { backend, input_tokens, output_tokens, cost_usd, .. } = ev.last().unwrap().clone() else { panic!() };
-    // The 90 cached tokens count as input, as agent apps report them.
-    assert_eq!((backend.as_str(), input_tokens, output_tokens), ("Claude", 390, 50));
-    assert!(cost_usd.unwrap() > 0.0);
-
-    let seen = seen.lock().unwrap();
-    assert_eq!(seen.len(), 2);
-    let r1 = &seen[0];
-    assert_eq!(r1.path, "/v1/messages");
-    assert_eq!(r1.header("x-api-key"), Some("sk-test-123"));
-    assert_eq!(r1.header("anthropic-version"), Some("2023-06-01"));
-    assert_eq!(r1.header("anthropic-beta"), Some("thinking-binding-controls-2026-08-01,server-side-fallback-2026-07-01"));
-    assert_eq!(r1.header("user-agent"), Some("CraftAnything-dev"));
-    let b = &r1.body;
-    assert_eq!(b["model"], "claude-opus-5-5");
-    assert_eq!(b["stream"], true);
-    assert_eq!(b["max_tokens"], 64000);
-    assert_eq!(b["thinking"]["type"], "adaptive");
-    assert_eq!(b["output_config"]["effort"], "high");
-    assert_eq!(b["fallbacks"], "default");
-    assert_eq!(b["tool_choice"]["type"], "auto");
-    assert_eq!(b["system"][0]["cache_control"]["type"], "ephemeral");
-    assert!(b["system"][0]["text"].as_str().unwrap().contains("Investigation so far"));
-    let tools = b["tools"].as_array().unwrap();
-    let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
-    let mut sorted = names.clone();
-    sorted.sort();
-    assert_eq!(names, sorted, "tool order is deterministic");
-    assert!(names.contains(&"core_session_show") && names.contains(&"enable_toolset") && names.contains(&"core_handoff_write"));
-    assert!(!names.contains(&"native_cursor_show"), "non-Core tools wait for enable_toolset");
-    assert_eq!(tools.last().unwrap()["cache_control"]["type"], "ephemeral");
-    assert!(tools.iter().all(|t| t["input_schema"]["type"] == "object"));
-    // Turn 2 replays thinking (with signature) and returns BOTH results in ONE user message.
-    let msgs = seen[1].body["messages"].as_array().unwrap();
-    assert_eq!(msgs.len(), 3);
-    assert_eq!(msgs[1]["content"][0], json!({"type":"thinking","thinking":"plan","signature":"SIG"}));
-    let results = msgs[2]["content"].as_array().unwrap();
-    assert_eq!(msgs[2]["role"], "user");
-    assert_eq!(results.len(), 2);
-    assert_eq!(results[0]["tool_use_id"], "tu_1");
-    assert_eq!(results[1]["tool_use_id"], "tu_2");
-    assert_eq!(results[0]["is_error"], false);
-    assert!(results[0]["content"].as_str().unwrap().contains("deep"), "test sessions are in Deep mode");
-    // the key is never stored in settings
-    let saved = std::fs::read_to_string(_d.path().join("config.toml")).unwrap();
-    assert!(!saved.contains("sk-test-123"));
-}
-
-#[test]
-fn anthropic_refusal_and_http_errors() {
-    let refusal = sse(&[
-        json!({"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"input_tokens":5}}}),
-        json!({"type":"message_delta","delta":{"stop_reason":"refusal"},"usage":{"output_tokens":0}}),
-        json!({"type":"message_stop"}),
-    ]);
-    let (url, _seen) = mock(vec![
-        (200, "text/event-stream", refusal),
-        (401, "application/json", r#"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#.into()),
-    ]);
-    let (h, _d) = hub();
-    add(&h, "Claude", BackendKind::Anthropic, &url, Some("k"));
-    let mut c = h.start(Some("Claude"), false).unwrap();
-    let ev = run(&mut c, "q");
-    assert!(ev.iter().any(|e| matches!(e, AgentEvent::Error { message, .. } if message.contains("declined"))));
-    let ev = run(&mut c, "q2");
-    assert!(
-        ev.iter().any(|e| matches!(e, AgentEvent::Error { message, remediation: Some(r), .. } if message.contains("invalid x-api-key") && r.contains("key"))),
-        "{ev:?}"
-    );
-}
-
-/// A service, or a proxy in front of it, can repeat the key or words from the request in its
-/// error: in a JSON error's message, type or code, in a plain-text body, or in a stream's error
-/// event. None of it reaches the failure log, in the error, the service's code or the advice. The
-/// marker is written like an error code (lower-case letters and an underscore), so only a list of
-/// known codes keeps it out; a known code is still kept (R5.5).
-#[test]
 fn a_failure_log_leaves_out_what_the_service_repeats_of_the_key_and_the_request() {
     let key = "sk-test-reflected-key";
     let marker = "quokka_umbrella";
     let reflected = format!("key {key} may not ask about the {marker}");
-    let stream_error = |kind: &str| {
-        sse(&[
-            json!({"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"input_tokens":5}}}),
-            json!({"type":"error","error":{"type":kind,"message":reflected}}),
-        ])
-    };
+    let stream_error = |kind: &str| chat_sse(&[json!({"error":{"type":kind,"message":reflected}})]);
     let (url, _seen) = mock(vec![
-        (401, "application/json", json!({"type":"error","error":{"type":marker,"message":reflected}}).to_string()),
+        (401, "application/json", json!({"error":{"code":marker,"message":reflected}}).to_string()),
         (400, "application/json", json!({"error":{"code":marker,"message":reflected}}).to_string()),
         (400, "text/plain", format!("Rejected by the proxy: {reflected}")),
         (200, "text/event-stream", stream_error(marker)),
         (200, "text/event-stream", stream_error("invalid_request_error")),
     ]);
     let (h, _d) = hub();
-    add(&h, "Claude", BackendKind::Anthropic, &url, Some(key));
-    let mut c = h.start(Some("Claude"), false).unwrap();
+    h.add_backend(
+        BackendConfig {
+            name: "Compat".into(),
+            kind: BackendKind::OpenaiCompatible,
+            model: "test-model".into(),
+            base_url: Some(url),
+            ssh_host: None,
+            enabled: true,
+        },
+        Some(key.into()),
+    )
+    .unwrap();
+    let mut c = h.start(Some("Compat"), false).unwrap();
     let unknown = "The service's error code: not a known one";
     let expected: [&[&str]; 5] = [
         &["Error: NoPermission", "HTTP status: 401", unknown, "Diagnosis: The API key was rejected"],
         &["Error: BadInput", "HTTP status: 400", unknown],
         &["Error: BadInput", "HTTP status: 400"],
-        &["Error: ProgramFailed", unknown, "Diagnosis: Try again"],
+        &["Error: ProgramFailed", unknown],
         &["Error: ProgramFailed", "The service's error code: invalid_request_error"],
     ];
     for (n, parts) in expected.iter().enumerate() {
@@ -1759,9 +1508,9 @@ fn a_failure_log_leaves_out_what_the_service_repeats_of_the_key_and_the_request(
 }
 
 #[test]
-fn openai_streaming_tool_loop() {
+fn openai_compatible_streaming_tool_loop() {
     let t1 = chat_sse(&[
-        json!({"model":"gpt-x","choices":[{"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_a","type":"function","function":{"name":"core_session_show","arguments":""}}]}}]}),
+        json!({"model":"kimi-x","choices":[{"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_a","type":"function","function":{"name":"core_session_show","arguments":""}}]}}]}),
         json!({"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{}"}}]}}]}),
         json!({"choices":[{"delta":{},"finish_reason":"tool_calls"}]}),
         json!({"choices":[],"usage":{"prompt_tokens":20,"completion_tokens":3}}),
@@ -1769,8 +1518,8 @@ fn openai_streaming_tool_loop() {
     let t2 = chat_sse(&[json!({"choices":[{"delta":{"content":"Nothing open."},"finish_reason":"stop"}]})]);
     let (url, seen) = mock(vec![(200, "text/event-stream", t1), (200, "text/event-stream", t2)]);
     let (h, _d) = hub();
-    add(&h, "GPT", BackendKind::Openai, &url, Some("sk-o"));
-    let mut c = h.start(Some("GPT"), true).unwrap();
+    add(&h, "Compat", BackendKind::OpenaiCompatible, &url, Some("sk-o"));
+    let mut c = h.start(Some("Compat"), true).unwrap();
     let ev = run(&mut c, "status?");
     assert!(ev.iter().any(|e| matches!(e, AgentEvent::TextDelta { text } if text == "Nothing open.")));
     let seen = seen.lock().unwrap();
@@ -1800,8 +1549,8 @@ fn native_tool_stop_reasons_are_respected_before_execution() {
         }
         let (url, seen) = mock(responses);
         let (h, _dir) = hub();
-        add(&h, "GPT", BackendKind::Openai, &url, Some("sk-test"));
-        let mut conversation = h.start(Some("GPT"), false).unwrap();
+        add(&h, "Compat", BackendKind::OpenaiCompatible, &url, Some("sk-test"));
+        let mut conversation = h.start(Some("Compat"), false).unwrap();
         let events = run(&mut conversation, "status?");
         let started = events.iter().filter(|event| matches!(event, AgentEvent::ToolStarted { .. })).count();
         let completed = events.iter().filter(|event| matches!(event, AgentEvent::ToolFinished { tool, ok: true, .. } if tool == "core_session_show")).count();
@@ -1834,8 +1583,8 @@ fn assert_unexecuted_native_tool_calls_are_paired(finish: &str) {
     let last = chat_sse(&[json!({"choices":[{"delta":{"content":"Done."},"finish_reason":"stop"}]})]);
     let (url, seen) = mock(vec![(200, "text/event-stream", first), (200, "text/event-stream", last)]);
     let (h, _dir) = hub();
-    add(&h, "GPT", BackendKind::Openai, &url, Some("sk-test"));
-    let mut conversation = h.start(Some("GPT"), false).unwrap();
+    add(&h, "Compat", BackendKind::OpenaiCompatible, &url, Some("sk-test"));
+    let mut conversation = h.start(Some("Compat"), false).unwrap();
     let mut events = run(&mut conversation, "status?");
     if finish != "pause_turn" {
         assert_eq!(seen.lock().unwrap().len(), 1, "{finish} must wait for the next user turn");
@@ -2087,7 +1836,7 @@ fn a_qwen_markup_call_to_a_missing_tool_is_answered_and_the_build_goes_on() {
 }
 
 #[test]
-fn a_picture_reaches_each_api_the_way_it_expects() {
+fn a_picture_reaches_an_openai_compatible_api_the_way_it_expects() {
     use crate::model::{Block, Effort, Msg, Speaker, Stop, TurnRequest};
     let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
     let data = "iVBORw0KGgoAAAANSUhEUg==";
@@ -2123,24 +1872,6 @@ fn a_picture_reaches_each_api_the_way_it_expects() {
         // Once its bytes are gone, the note goes in its place, and the content is a string again.
         assert_eq!(sent(1), json!({"role": "user", "content": format!("Here's how it looks now. {note}Close the gap.")}), "react={react}");
     }
-
-    // Anthropic: an image block with a base64 source.
-    let reply = sse(&[
-        json!({"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"input_tokens":10,"output_tokens":1}}}),
-        json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}),
-        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Done."}}),
-        json!({"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}),
-        json!({"type":"message_stop"}),
-    ]);
-    let (url, seen) = mock(vec![(200, "text/event-stream", reply.clone()), (200, "text/event-stream", reply)]);
-    let mut model = anthropic::Anthropic::new(Some(&url), "sk-test-123".into(), "claude-opus-5-5");
-    for messages in [std::slice::from_ref(&shown), std::slice::from_ref(&resumed)] {
-        let request = TurnRequest { system: "S", messages, tools: &[], effort: Effort::Low, max_tokens: 100, tag: Default::default() };
-        model.turn(&request, &mut |_| {}, &Stop::default()).unwrap();
-    }
-    let seen = seen.lock().unwrap();
-    assert_eq!(seen[0].body["messages"][0]["content"][1], json!({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": data}}));
-    assert_eq!(seen[1].body["messages"][0]["content"][1], json!({"type": "text", "text": note}));
 }
 
 /// Real pictures of every kind a model is shown, each of one colour, so what an API is sent can be
@@ -2226,21 +1957,6 @@ fn real_pictures_reach_each_api_whole_and_in_their_place() {
     for (i, (message, expected)) in messages.iter().enumerate() {
         model.turn(&request(message), &mut |_| {}, &Stop::default()).unwrap();
         assert_eq!(parts(&seen.lock().unwrap()[i].body["messages"].as_array().unwrap().last().unwrap()["content"]), *expected);
-    }
-
-    let reply = sse(&[
-        json!({"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"input_tokens":10,"output_tokens":1}}}),
-        json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}),
-        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Done."}}),
-        json!({"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}),
-        json!({"type":"message_stop"}),
-    ]);
-    let reply = (200, "text/event-stream", reply);
-    let (url, seen) = mock(vec![reply.clone(), reply]);
-    let mut model = anthropic::Anthropic::new(Some(&url), "sk-test-123".into(), "claude-opus-5-5");
-    for (i, (message, expected)) in messages.iter().enumerate() {
-        model.turn(&request(message), &mut |_| {}, &Stop::default()).unwrap();
-        assert_eq!(parts(&seen.lock().unwrap()[i].body["messages"][0]["content"]), *expected);
     }
 }
 
@@ -2330,37 +2046,41 @@ fn native_tool_calls_are_not_duplicated_by_json_text() {
 
 #[test]
 fn hub_config_keys_and_test_backend() {
-    let t = sse(&[
-        json!({"type":"message_start","message":{"model":"claude-haiku-5-5","usage":{"input_tokens":3}}}),
-        json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":"ready"}}),
-        json!({"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}),
-        json!({"type":"message_stop"}),
-    ]);
-    let models = json!({"data":[{"id":"claude-opus-5-5"},{"id":"claude-haiku-5-5"}]}).to_string();
+    let t = chat_sse(&[json!({"choices":[{"delta":{"content":"ready"},"finish_reason":"stop"}]})]);
+    let models = json!({"data":[{"id":"moonshotai/kimi-k3.1-pro"},{"id":"deepseek/deepseek-r1"}]}).to_string();
     let (url, seen) = mock(vec![(200, "text/event-stream", t), (200, "application/json", models.clone()), (200, "application/json", models)]);
     let (h, d) = hub();
     assert!(h.backends().is_empty());
     assert!(h.start(None, true).is_err());
-    add(&h, "Claude", BackendKind::Anthropic, &url, Some("k1"));
+    h.add_backend(
+        BackendConfig {
+            name: "Router".into(),
+            kind: BackendKind::Openrouter,
+            model: "moonshotai/kimi-k3.1-pro".into(),
+            base_url: Some(url),
+            ssh_host: None,
+            enabled: true,
+        },
+        Some("k1".into()),
+    )
+    .unwrap();
     add(&h, "Local", BackendKind::OpenaiCompatible, "http://127.0.0.1:9/v1", None);
     assert_eq!(h.backends().len(), 2);
-    assert!(h.has_key("Claude") && h.has_key("Local"));
-    let r = h.test_backend("Claude").unwrap();
+    assert!(h.has_key("Router") && h.has_key("Local"));
+    let r = h.test_backend("Router").unwrap();
     assert_eq!((r.reply.as_str(), r.version_only), ("ready", false));
-    assert_eq!(r.model, "claude-haiku-5-5");
-    assert_eq!(seen.lock().unwrap()[0].body["output_config"]["effort"], "high");
-    assert_eq!(h.list_models("Claude").unwrap(), vec!["claude-opus-5-5", "claude-haiku-5-5"]);
+    assert_eq!(r.model, "moonshotai/kimi-k3.1-pro");
+    assert_eq!(seen.lock().unwrap()[0].header("authorization"), Some("Bearer k1"));
+    assert_eq!(h.list_models("Router").unwrap(), vec!["moonshotai/kimi-k3.1-pro", "deepseek/deepseek-r1"]);
     let reach = h.check_reachability();
     assert_eq!(reach.len(), 2);
-    assert!(reach[0].1.is_ok(), "{reach:?}");
-    assert!(reach[1].1.is_err());
-    // settings persisted to the file; reload shows both
+    assert!(reach.iter().find(|(n, _)| n == "Router").unwrap().1.is_ok(), "{reach:?}");
+    assert!(reach.iter().find(|(n, _)| n == "Local").unwrap().1.is_err());
     let s = Settings::load_from(&d.path().join("config.toml"));
     assert_eq!(AiConfig::from_settings(&s).backends.len(), 2);
-    assert!(h.remove_backend("Claude").unwrap());
-    assert!(!h.remove_backend("Claude").unwrap());
-    assert!(h.test_backend("Claude").is_err());
-    // missing key is a clear error
+    assert!(h.remove_backend("Router").unwrap());
+    assert!(!h.remove_backend("Router").unwrap());
+    assert!(h.test_backend("Router").is_err());
     h.add_backend(
         BackendConfig {
             name: "NoKey".into(),
@@ -2385,17 +2105,17 @@ fn hub_config_keys_and_test_backend() {
 #[test]
 fn a_saved_api_key_can_be_replaced_or_forgotten() {
     let (h, _d) = hub();
-    add(&h, "OpenAI", BackendKind::Openai, "https://api.openai.com/v1", Some("sk-old"));
-    assert_eq!(h.stored_backend_keys().get("OpenAI"), Some(&true));
-    assert!(h.saved_backend_key("OpenAI").unwrap());
-    h.set_backend_key("OpenAI", " sk-new ").unwrap();
-    assert_eq!(h.keys.get("OpenAI").as_deref(), Some("sk-new"));
-    assert_eq!(h.key_for(&h.entry("OpenAI").unwrap(), None, true).unwrap(), "sk-new", "the replacement is the key a request uses");
-    h.remove_backend_key("OpenAI").unwrap();
-    assert_eq!(h.stored_backend_keys().get("OpenAI"), Some(&false));
-    assert!(!h.saved_backend_key("OpenAI").unwrap());
-    assert!(h.backends().iter().any(|b| b.name == "OpenAI"), "the backend stays");
-    assert!(h.set_backend_key("OpenAI", "   ").is_err(), "an empty key is refused");
+    add(&h, "Router", BackendKind::Openrouter, "https://openrouter.ai/api/v1", Some("sk-old"));
+    assert_eq!(h.stored_backend_keys().get("Router"), Some(&true));
+    assert!(h.saved_backend_key("Router").unwrap());
+    h.set_backend_key("Router", " sk-new ").unwrap();
+    assert_eq!(h.keys.get("Router").as_deref(), Some("sk-new"));
+    assert_eq!(h.key_for(&h.entry("Router").unwrap(), None, true).unwrap(), "sk-new", "the replacement is the key a request uses");
+    h.remove_backend_key("Router").unwrap();
+    assert_eq!(h.stored_backend_keys().get("Router"), Some(&false));
+    assert!(!h.saved_backend_key("Router").unwrap());
+    assert!(h.backends().iter().any(|b| b.name == "Router"), "the backend stays");
+    assert!(h.set_backend_key("Router", "   ").is_err(), "an empty key is refused");
     assert!(h.set_backend_key("No such backend", "sk-new").is_err());
     assert!(h.remove_backend_key("No such backend").is_err());
     add(&h, "Agent", BackendKind::AgentCli, "", None);
@@ -2410,7 +2130,7 @@ fn a_saved_api_key_can_be_replaced_or_forgotten() {
 #[test]
 fn a_key_save_waits_for_another_backend_change() {
     let (h, _d) = hub();
-    add(&h, "OpenAI", BackendKind::Openai, "https://api.openai.com/v1", None);
+    add(&h, "Router", BackendKind::Openrouter, "https://openrouter.ai/api/v1", None);
     let h = Arc::new(h);
     let edit = h.backend_edits.lock().unwrap();
     let (started, started_rx) = std::sync::mpsc::channel();
@@ -2418,7 +2138,7 @@ fn a_key_save_waits_for_another_backend_change() {
         let h = h.clone();
         std::thread::spawn(move || {
             started.send(()).unwrap();
-            h.set_backend_key("OpenAI", "sk-new")
+            h.set_backend_key("Router", "sk-new")
         })
     };
     started_rx.recv().unwrap();
@@ -2427,7 +2147,7 @@ fn a_key_save_waits_for_another_backend_change() {
     assert!(!worker.is_finished(), "the save waits for the other backend change");
     drop(edit);
     worker.join().unwrap().unwrap();
-    assert_eq!(h.keys.get("OpenAI").as_deref(), Some("sk-new"));
+    assert_eq!(h.keys.get("Router").as_deref(), Some("sk-new"));
 }
 
 /// A catalogue that names its API as text keeps its chat models and drops the others; an id with
@@ -2435,16 +2155,16 @@ fn a_key_save_waits_for_another_backend_change() {
 #[test]
 fn a_model_list_with_a_text_api_keeps_chat_models() {
     let models = json!({"data":[
-        {"id":"openai/gpt-4o-mini","api":"chat"},
-        {"id":"openai/text-embedding-3-small","api":"embedding"},
+        {"id":"deepseek/deepseek-r1","api":"chat"},
+        {"id":"qwen/qwen3-embedding-8b","api":"embedding"},
         {"id":"bad\u{1b}[31m","api":"chat"},
-        {"id":"gpt-5.4","api":{"chat-completions":{}}},
+        {"id":"moonshotai/kimi-k3.1-pro","api":{"chat-completions":{}}},
         {"id":"other","api":{"responses":{}}},
     ]})
     .to_string();
     let (url, _) = mock(vec![(200, "application/json", models)]);
     let list = openai::OpenAi::compatible("Router", &url, None, "").list_models(Duration::from_secs(5)).unwrap();
-    assert_eq!(list, vec!["openai/gpt-4o-mini", "gpt-5.4"]);
+    assert_eq!(list, vec!["deepseek/deepseek-r1", "moonshotai/kimi-k3.1-pro"]);
 }
 
 /// An entry that says nothing about its API (no "api", or null) is listed; an unknown API text or
@@ -2452,18 +2172,18 @@ fn a_model_list_with_a_text_api_keeps_chat_models() {
 #[test]
 fn a_model_list_handles_missing_api_and_padded_ids() {
     let models = json!({"data":[
-        {"id":"openai/gpt-4o-mini"},
-        {"id":"anthropic/claude-sonnet-4-5","api":null},
+        {"id":"deepseek/deepseek-r1"},
+        {"id":"google/gemini-2.5-pro","api":null},
         {"id":"made/up","api":"responses"},
         {"id":"odd/shape","api":42},
         {"id":"   ","api":"chat"},
         {"id":null,"api":"chat"},
-        {"id":" openai/gpt-4o-mini ","api":"chat"},
+        {"id":" google/gemini-2.5-pro ","api":"chat"},
     ]})
     .to_string();
     let (url, _) = mock(vec![(200, "application/json", models)]);
     let list = openai::OpenAi::compatible("Router", &url, None, "").list_models(Duration::from_secs(5)).unwrap();
-    assert_eq!(list, vec!["openai/gpt-4o-mini", "anthropic/claude-sonnet-4-5"]);
+    assert_eq!(list, vec!["deepseek/deepseek-r1", "google/gemini-2.5-pro"]);
 }
 
 /// #2504: OpenRouter's list says which models are free (both prices zero, written as decimal text),

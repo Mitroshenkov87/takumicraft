@@ -322,26 +322,26 @@ mod tests {
     #[test]
     fn failures_are_explained_in_plain_words() {
         // Reproduced against GitHub: it logs you in, then refuses to start anything.
-        let git = diagnose("github.com-work", "claude", true, Some(255), "exec request failed on channel 0").unwrap();
+        let git = diagnose("github.com-work", "kimi", true, Some(255), "exec request failed on channel 0").unwrap();
         assert!(git.what.contains("github.com-work is a git server"), "{}", git.what);
         assert!(git.fix.contains("Settings → AI"));
         // So does its other answer, which exits 1.
-        assert!(diagnose("g", "claude", true, Some(1), "Invalid command: claude").is_some());
+        assert!(diagnose("g", "kimi", true, Some(1), "Invalid command: kimi").is_some());
 
-        let refused = diagnose("gpu", "claude", false, Some(255), "exec request failed on channel 0\n").unwrap();
+        let refused = diagnose("gpu", "kimi", false, Some(255), "exec request failed on channel 0\n").unwrap();
         assert!(refused.what.contains("wouldn't start the program"));
-        assert!(diagnose("gpu", "claude", false, Some(255), "me@gpu: Permission denied (publickey).").unwrap().fix.contains("ssh key"));
-        assert!(diagnose("gpu", "claude", false, Some(127), "sh: claude: command not found").unwrap().what.contains("wasn't found on gpu"));
-        let not_executable = diagnose("gpu", "/opt/claude", false, Some(126), "/opt/claude: Permission denied").unwrap();
+        assert!(diagnose("gpu", "kimi", false, Some(255), "me@gpu: Permission denied (publickey).").unwrap().fix.contains("ssh key"));
+        assert!(diagnose("gpu", "kimi", false, Some(127), "sh: kimi: command not found").unwrap().what.contains("wasn't found on gpu"));
+        let not_executable = diagnose("gpu", "/opt/kimi", false, Some(126), "/opt/kimi: Permission denied").unwrap();
         assert!(not_executable.what.contains("couldn't be run"), "{}", not_executable.what);
         assert!(not_executable.fix.contains("executable"));
-        let wrong_format = diagnose("gpu", "/opt/claude", false, Some(126), "/bin/sh: 1: /opt/claude: Exec format error").unwrap();
+        let wrong_format = diagnose("gpu", "/opt/kimi", false, Some(126), "/bin/sh: 1: /opt/kimi: Exec format error").unwrap();
         assert!(wrong_format.what.contains("couldn't be run"), "{}", wrong_format.what);
         // The remote program's own 126 failure, or ssh's unknown one, isn't guessed at.
-        assert!(diagnose("gpu", "claude", false, Some(126), "claude: bad option").is_none());
-        assert!(diagnose("gpu", "claude", false, Some(1), "Permission denied").is_none());
-        assert!(diagnose("gpu", "claude", false, Some(255), "something new").is_none());
-        assert_eq!(check_command("gpu", "claude"), "ssh -o BatchMode=yes -T gpu -- claude --version");
+        assert!(diagnose("gpu", "kimi", false, Some(126), "kimi: bad option").is_none());
+        assert!(diagnose("gpu", "kimi", false, Some(1), "Permission denied").is_none());
+        assert!(diagnose("gpu", "kimi", false, Some(255), "something new").is_none());
+        assert_eq!(check_command("gpu", "kimi"), "ssh -o BatchMode=yes -T gpu -- kimi --version");
     }
 
     #[test]
@@ -355,9 +355,9 @@ mod tests {
 
     #[test]
     fn args_are_batch_mode_and_quoted() {
-        let a = ssh_args("box", &["claude".into(), "-p".into(), "it's a test".into()]);
+        let a = ssh_args("box", &["kimi".into(), "-p".into(), "it's a test".into()]);
         assert!(a.windows(2).any(|w| w[0] == "-o" && w[1] == "BatchMode=yes"));
         assert!(a.iter().any(|s| s == "ConnectTimeout=10"));
-        assert_eq!(a.last().unwrap(), "claude -p 'it'\\''s a test'");
+        assert_eq!(a.last().unwrap(), "kimi -p 'it'\\''s a test'");
     }
 }

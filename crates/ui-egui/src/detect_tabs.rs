@@ -30,7 +30,7 @@ impl DetectTab {
     }
 
     /// One line under the tabs saying what the shown kind needs, so nobody goes looking for a key
-    /// they don't need (#186). Not every coding agent runs without a key (Aider and Codex can use
+    /// they don't need (#186). Not every coding agent runs without a key (Aider and some others can use
     /// one), so the line says "many". The form's tab explains itself.
     pub fn blurb(self) -> Option<String> {
         use crate::i18n::tr;
@@ -51,7 +51,7 @@ pub fn tab_of(d: &Detected) -> DetectTab {
 /// Whether a detected backend accepts a pasted API key before it is added (#1358).
 ///
 /// Allows pasting a custom key even when a key was already found in the environment (such as
-/// `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or a known hosted provider's variable), so a person can
+/// `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, or a known hosted provider's variable), so a person can
 /// override a stale environment key without adding the provider manually by address. Local servers
 /// and coding agent harnesses do not take a pasted key here.
 pub(crate) fn can_paste_key(d: &Detected) -> bool {
@@ -199,16 +199,16 @@ mod tests {
     #[test]
     fn reasons_use_structured_parts_and_keep_unknown_text() {
         let mut agent = detected(BackendKind::AgentCli);
-        agent.reason = "Found Codex at /opt/AI at work/codex".into();
-        agent.reason_parts = Some(DetectReason::FoundAgent { name: "Codex".into(), path: "/opt/AI at work/codex".into() });
-        assert_eq!(reason_words(&agent), "Found Codex at /opt/AI at work/codex");
+        agent.reason = "Found Hermes at /opt/AI at work/hermes".into();
+        agent.reason_parts = Some(DetectReason::FoundAgent { name: "Hermes".into(), path: "/opt/AI at work/hermes".into() });
+        assert_eq!(reason_words(&agent), "Found Hermes at /opt/AI at work/hermes");
 
         let mut server = detected(BackendKind::OpenaiCompatible);
         server.reason = "Found Ollama running at http://127.0.0.1:11434/v1".into();
         server.reason_parts = Some(DetectReason::FoundServerAt { name: "Ollama".into(), address: "http://127.0.0.1:11434/v1".into() });
         assert_eq!(reason_words(&server), "Found Ollama running at http://127.0.0.1:11434/v1");
 
-        let mut plain = detected(BackendKind::Openai);
+        let mut plain = detected(BackendKind::Openrouter);
         plain.reason = "Fixture reason".into();
         assert_eq!(reason_words(&plain), "Fixture reason");
     }
@@ -217,9 +217,9 @@ mod tests {
     #[test]
     fn the_two_kinds_land_on_their_own_tab() {
         assert_eq!(tab_of(&detected(BackendKind::AgentCli)), DetectTab::Harnesses);
-        assert_eq!(tab_of(&detected(BackendKind::Openai)), DetectTab::Providers);
+        assert_eq!(tab_of(&detected(BackendKind::Openrouter)), DetectTab::Providers);
         assert_eq!(tab_of(&detected(BackendKind::OpenaiCompatible)), DetectTab::Providers);
-        let all = [detected(BackendKind::AgentCli), detected(BackendKind::Anthropic), detected(BackendKind::Gemini)];
+        let all = [detected(BackendKind::AgentCli), detected(BackendKind::Openrouter), detected(BackendKind::Gemini)];
         assert_eq!(counts(&all), (2, 1));
     }
 
@@ -246,7 +246,7 @@ mod tests {
             needs_key,
             reason_parts: None,
         };
-        for kind in [BackendKind::Openai, BackendKind::Anthropic, BackendKind::Openrouter, BackendKind::Gemini] {
+        for kind in [BackendKind::Openrouter, BackendKind::Gemini] {
             assert!(can_paste_key(&with_url(kind, None, false)), "{kind:?} with env key must be pastable");
             assert!(can_paste_key(&with_url(kind, None, true)), "{kind:?} without env key must be pastable");
         }
@@ -261,7 +261,7 @@ mod tests {
         assert!(!can_paste_key(&with_url(BackendKind::AgentCli, None, false)));
     }
 
-    /// The coding agents' line doesn't promise every agent runs without a key: Aider and Codex can
+    /// The coding agents' line doesn't promise every agent runs without a key: Aider can
     /// run on one (#186 review).
     #[test]
     fn the_coding_agents_line_does_not_promise_no_key_for_all() {
@@ -274,7 +274,7 @@ mod tests {
     /// The form's tab holds nothing Detect found and is never chosen for the person, but a click stays.
     #[test]
     fn the_custom_tab_is_only_ever_clicked() {
-        for kind in [BackendKind::AgentCli, BackendKind::Openai, BackendKind::OpenaiCompatible, BackendKind::Openrouter] {
+        for kind in [BackendKind::AgentCli, BackendKind::Openrouter, BackendKind::OpenaiCompatible] {
             assert_ne!(tab_of(&detected(kind)), DetectTab::Custom);
         }
         for (p, h) in [(0, 0), (0, 3), (2, 0), (2, 3)] {

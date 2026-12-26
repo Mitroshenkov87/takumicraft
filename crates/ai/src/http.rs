@@ -218,7 +218,7 @@ fn invalid_key(parsed: Option<&Value>, lower_message: &str) -> bool {
     reason || lower_message.contains("api key not valid")
 }
 
-/// Whether a service says one request is larger than its per-minute token limit. OpenAI answers that
+/// Whether a service says one request is larger than its per-minute token limit. Some services answer that
 /// with the status and code of a rate limit, and Groq with its code, but it never fits (#2379).
 pub(crate) fn request_too_large(message: &str) -> bool {
     message.to_ascii_lowercase().contains("request too large")
@@ -689,7 +689,7 @@ mod tests {
             assert!(is_this_computer(url), "{url}");
         }
         for url in [
-            "https://api.openai.com/v1",
+            "https://api.deepseek.com/v1",
             "http://192.168.1.20:11434/v1",
             "http://localhost.example.com/v1",
             "http://[::2]:11434",
@@ -715,9 +715,9 @@ mod tests {
     fn a_full_context_window_is_read_from_the_servers_words() {
         let ollama = "request (69944 tokens) exceeds the available context size (65536 tokens), try increasing it";
         assert_eq!(context_overflow(ollama), Some((65536, Some(69944))));
-        // OpenAI's "requested" counts the answer's room too: only the part in the messages is the prompt.
-        let openai = "This model's maximum context length is 8192 tokens. However, you requested 9000 tokens (8000 in the messages, 1000 in the completion).";
-        assert_eq!(context_overflow(openai), Some((8192, Some(8000))));
+        // Some services' "requested" counts the answer's room too: only the part in the messages is the prompt.
+        let msg = "This model's maximum context length is 8192 tokens. However, you requested 9000 tokens (8000 in the messages, 1000 in the completion).";
+        assert_eq!(context_overflow(msg), Some((8192, Some(8000))));
         assert_eq!(context_overflow("maximum context length is 8192 tokens. However, you requested 9000 tokens."), Some((8192, None)));
         assert_eq!(context_overflow("maximum context length is 4096 tokens"), Some((4096, None)));
         for other in ["Invalid request: the message at position 64 must not be empty", "context size (abc tokens)", "", "available context size ("] {
@@ -915,7 +915,7 @@ mod tests {
     fn status_errors_are_plain() {
         let e = status_error("Gemini", 400, r#"[{"error":{"code":400,"message":"Function call is missing a thought_signature"}}]"#);
         assert_eq!(e.message, "Gemini answered 400: Function call is missing a thought_signature");
-        let e = status_error("Anthropic", 401, r#"{"error":{"message":"invalid x-api-key"}}"#);
+        let e = status_error("OpenRouter", 401, r#"{"error":{"message":"invalid x-api-key"}}"#);
         assert_eq!(e.code, ErrorCode::NoPermission);
         assert!(e.message.contains("invalid x-api-key"));
         assert_eq!(status_error("x", 429, "slow down").code, ErrorCode::OverLimit);
@@ -928,7 +928,7 @@ mod tests {
     fn a_400_that_says_the_key_is_invalid_is_a_rejected_key() {
         let gemini = r#"[{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"API_KEY_INVALID","domain":"googleapis.com","metadata":{"service":"generativelanguage.googleapis.com"}}]}}]"#;
         let by_reason = r#"{"error":{"code":400,"message":"Bad key","status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}"#;
-        let key_rejected = status_error("Anthropic", 401, "{}");
+        let key_rejected = status_error("OpenRouter", 401, "{}");
         for body in [gemini, by_reason] {
             let e = status_error("Gemini", 400, body);
             assert_eq!(e.code, ErrorCode::NoPermission, "{body}");

@@ -1,5 +1,5 @@
 //! Live end-to-end rebuild with a real coding agent. Opt-in: it needs network access, a
-//! signed-in Claude Code (`claude auth login`) and spends the person's usage, so it only runs
+//! signed-in coding agent (for example Gemini CLI after `gemini` sign-in) and spends the person's usage, so it only runs
 //! with `CRAFT_E2E=1`:
 //!
 //! ```sh

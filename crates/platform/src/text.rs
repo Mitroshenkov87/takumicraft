@@ -38,7 +38,7 @@ mod tests {
     #[test]
     fn inserted_values_stay_literal() {
         let two = "Saved {saved}, using {used}.";
-        assert_eq!(fill(two, &[("saved", "{used}"), ("used", "Claude")]), "Saved {used}, using Claude.");
+        assert_eq!(fill(two, &[("saved", "{used}"), ("used", "Kimi")]), "Saved {used}, using Kimi.");
         assert_eq!(fill(two, &[("used", "{saved}"), ("saved", "Off")]), "Saved Off, using {saved}.");
         assert_eq!(fill(two, &[("saved", "{saved}"), ("used", "{used}")]), two);
         assert_eq!(fill("{a}{a} {b}", &[("a", "{b}"), ("b", "x")]), "{b}{b} x");

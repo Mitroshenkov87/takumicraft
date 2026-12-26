@@ -682,7 +682,7 @@ fn run_paid_build(ws: &mut Workspace, auto_mode: bool, priced: bool, cards: Vec<
     let entry = crate::BackendEntry {
         config: crate::BackendConfig {
             name: "Paid".into(),
-            kind: BackendKind::Openai,
+            kind: BackendKind::Openrouter,
             model: "scripted".into(),
             base_url: None,
             ssh_host: None,
@@ -846,7 +846,7 @@ fn run_limits_build(mut worker: Worker, ws: &mut Workspace, key_billed: bool, an
         tools: Default::default(),
     };
     let api = ApiConversation::start(Arc::new(EngineHost(worker.engine.clone())), vec![slot], LoopConfig::default()).unwrap();
-    let kind = if key_billed { BackendKind::Openai } else { BackendKind::OpenaiCompatible };
+    let kind = if key_billed { BackendKind::Openrouter } else { BackendKind::OpenaiCompatible };
     let entry = crate::BackendEntry {
         config: crate::BackendConfig { name: "Builder".into(), kind, model: "scripted".into(), base_url: None, ssh_host: None, enabled: true },
         options: Default::default(),
@@ -1077,13 +1077,13 @@ fn run_held_build(ws: &mut Workspace, auto_mode: bool, first_input: u64, cards: 
         tools: Default::default(),
     };
     let dollar = crate::config::Price { input_per_mtok: 1.0, output_per_mtok: 1.0, cache_read_per_mtok: None, cache_write_per_mtok: Some(1.0) };
-    let prices = std::collections::BTreeMap::from([("scripted".to_string(), dollar), ("claude-opus-5-5".to_string(), dollar)]);
+    let prices = std::collections::BTreeMap::from([("scripted".to_string(), dollar), ("kimi-k3.1-pro".to_string(), dollar)]);
     let cfg = LoopConfig { prices, spend_gate: Some(gate), ..LoopConfig::default() };
     let api = ApiConversation::start(Arc::new(EngineHost(worker.engine.clone())), vec![slot], cfg).unwrap();
     let entry = crate::BackendEntry {
         config: crate::BackendConfig {
             name: "Paid".into(),
-            kind: BackendKind::Openai,
+            kind: BackendKind::Openrouter,
             model: "scripted".into(),
             base_url: None,
             ssh_host: None,

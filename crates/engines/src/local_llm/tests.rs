@@ -5,7 +5,7 @@ fn the_catalog_has_both_tabs_by_video_memory_with_files_it_can_check() {
     let all = catalog();
     for category in [Category::Uncensored, Category::Classic] {
         let tiers: Vec<u32> = all.iter().filter(|m| m.category == category).map(|m| m.tier_gb).collect();
-        assert_eq!(tiers.len(), 5, "{category:?}");
+        assert_eq!(tiers.len(), 4, "{category:?}");
         assert!(tiers.windows(2).all(|w| w[0] < w[1]), "{category:?} tiers go up: {tiers:?}");
     }
     for m in all {

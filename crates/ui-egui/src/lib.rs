@@ -372,7 +372,7 @@ pub enum Done {
 }
 
 /// An AI server added by its address (Settings → AI): another computer's Ollama or LM Studio, or a
-/// service that speaks the OpenAI API.
+/// service that speaks an OpenAI-compatible API.
 #[derive(Debug, Clone, Default)]
 pub struct ServerForm {
     /// Which of `providers::services()` is chosen (0: your own server).
@@ -588,7 +588,7 @@ pub struct CraftApp {
     model_save_jobs: std::collections::BTreeMap<String, u64>,
     /// The agent app whose program the file dialog is choosing.
     pub picking_program_for: Option<String>,
-    /// Claude Code folders being typed in Settings → AI, by AI, until they're saved.
+    /// Agent folders being typed in Settings → AI, by AI, until they're saved.
     pub folder_inputs: std::collections::BTreeMap<String, String>,
     /// The backend the person chose to build with (Settings → AI), if any.
     pub builder: Option<String>,
@@ -2476,7 +2476,7 @@ impl CraftApp {
             }
             Done::Backends(snapshot) => {
                 // An agent app found by an earlier look isn't saved: with nothing set up that can
-                // build, look again, or "Automatic (Claude Code)" from setup is gone after a restart.
+                // build, look again, or "Automatic (OpenCode)" from setup is gone after a restart.
                 // Not when an agent app is saved: one the person turned off stays off.
                 if self.apply_backends(snapshot, job, roles_saved)
                     && self.detected.is_none()
@@ -3309,7 +3309,7 @@ mod backend_snapshot_tests {
     #[test]
     fn a_deep_only_builder_keeps_the_run_deep() {
         let app = demo::app(demo::engine(Mode::Experienced, true));
-        for (name, model) in [("Kimi Code CLI", "kimi-code"), ("Claude Code", "claude-code")] {
+        for (name, model) in [("Kimi Code CLI", "kimi-code"), ("OpenCode", "opencode")] {
             let config = BackendConfig {
                 name: name.into(),
                 kind: craft_anything_ai::BackendKind::AgentCli,
@@ -3324,7 +3324,7 @@ mod backend_snapshot_tests {
         app.handle_done(jobs::Finished { job: 0, result: Ok(backends(&app.hub)) });
         let choices = app.builder_choices();
         assert!(choices.iter().any(|c| c.name == "Kimi Code CLI" && !c.clean_room));
-        assert!(choices.iter().any(|c| c.name == "Claude Code" && c.clean_room));
+        assert!(choices.iter().any(|c| c.name == "OpenCode" && c.clean_room));
         app.settings.deep_mode = false;
         app.state.make.ai = Some("Kimi Code CLI".into());
         app.keep_deep_for_builder();
@@ -3333,10 +3333,10 @@ mod backend_snapshot_tests {
         assert!(app.clean_room_locked().is_some_and(|why| why.contains("Kimi Code CLI")));
         app.set_deep(false);
         assert!(app.settings.deep_mode, "Clean room stays off while Kimi builds");
-        app.state.make.ai = Some("Claude Code".into());
+        app.state.make.ai = Some("OpenCode".into());
         assert_eq!(app.clean_room_locked(), None);
         app.set_deep(false);
-        assert!(!app.settings.deep_mode, "Claude Code can build in a Clean room");
+        assert!(!app.settings.deep_mode, "OpenCode can build in a Clean room");
     }
 
     /// A Clean room the builder can't hold offers the AIs that can, and one press builds with it
@@ -3344,7 +3344,7 @@ mod backend_snapshot_tests {
     #[test]
     fn a_clean_room_the_builder_cant_hold_offers_one_that_can() {
         let app = demo::app(demo::engine(Mode::Experienced, true));
-        for (name, model) in [("Kimi Code CLI", "kimi-code"), ("Claude Code", "claude-code")] {
+        for (name, model) in [("Kimi Code CLI", "kimi-code"), ("OpenCode", "opencode")] {
             let config = BackendConfig {
                 name: name.into(),
                 kind: craft_anything_ai::BackendKind::AgentCli,
@@ -3361,10 +3361,10 @@ mod backend_snapshot_tests {
         app.keep_deep_for_builder();
         assert!(app.clean_room_locked().is_some());
         let offers = app.clean_room_builders();
-        assert!(offers.contains(&"Claude Code".to_string()), "{offers:?}");
+        assert!(offers.contains(&"OpenCode".to_string()), "{offers:?}");
         assert!(!offers.contains(&"Kimi Code CLI".to_string()), "a Deep-only AI isn't offered");
-        app.clean_room_with("Claude Code");
-        assert_eq!(app.state.make.ai.as_deref(), Some("Claude Code"));
+        app.clean_room_with("OpenCode");
+        assert_eq!(app.state.make.ai.as_deref(), Some("OpenCode"));
         assert!(!app.settings.deep_mode, "the switch builds in a Clean room");
         assert_eq!(app.clean_room_locked(), None);
     }
@@ -3625,7 +3625,7 @@ mod backend_snapshot_tests {
             let backend = BackendConfig {
                 name: name.into(),
                 kind: craft_anything_ai::BackendKind::AgentCli,
-                model: "claude-code".into(),
+                model: "opencode".into(),
                 base_url: None,
                 ssh_host: None,
                 enabled: true,
@@ -3730,7 +3730,7 @@ mod backend_snapshot_tests {
         let agent = BackendConfig {
             name: "Fixture agent".into(),
             kind: craft_anything_ai::BackendKind::AgentCli,
-            model: "claude-code".into(),
+            model: "opencode".into(),
             base_url: None,
             ssh_host: None,
             enabled: true,

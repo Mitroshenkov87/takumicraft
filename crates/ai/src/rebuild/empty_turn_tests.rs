@@ -1,36 +1,34 @@
-//! #2431: a builder turn that did nothing (Claude Code's own count of zero tokens both ways, no
+//! #2431: a builder turn that did nothing (the agent's own count of zero tokens both ways, no
 //! text, no tool call, no file change) is sent once more, and a second one ends the run with a
 //! problem instead of checking an untouched build as if the request had been carried out.
 
 use super::*;
 use std::os::unix::fs::PermissionsExt;
 
-/// Claude Code's result for a turn that read and wrote nothing.
-const EMPTY: &str =
-    r#"{"type":"result","subtype":"success","is_error":false,"num_turns":1,"result":"","session_id":"s1","usage":{"input_tokens":0,"output_tokens":0}}"#;
+/// A result for a turn that read and wrote nothing.
+const EMPTY: &str = r#"{"type":"result","status":"success","session_id":"s1","stats":{"input_tokens":0,"output_tokens":0}}"#;
 /// A turn that worked: a reply and a result with real usage.
 const WORKED: &str = concat!(
-    r#"{"type":"assistant","session_id":"s1","message":{"content":[{"type":"text","text":"Built it."}]}}"#,
+    r#"{"type":"message","role":"assistant","content":"Built it.","session_id":"s1"}"#,
     "\n",
-    r#"{"type":"result","subtype":"success","is_error":false,"num_turns":2,"result":"Built it.","session_id":"s1","usage":{"input_tokens":120,"output_tokens":30}}"#,
+    r#"{"type":"result","status":"success","session_id":"s1","stats":{"input_tokens":120,"output_tokens":30}}"#,
 );
 
-/// A stand-in Claude Code: every run appends its prompt (stdin) to `prompts` and a line to
+/// A stand-in Gemini CLI: every run appends its prompt (stdin) to `prompts` and a line to
 /// `attempts`, then runs `body`, a shell fragment in which `$n` is this run's number from 1.
 pub(super) fn stand_in(ws: &Workspace, body: &str) -> crate::cli_agents::CliConversation {
+    stand_in_for(ws, "gemini-cli", body)
+}
+
+fn stand_in_for(ws: &Workspace, model: &str, body: &str) -> crate::cli_agents::CliConversation {
     let program = ws.root.join("agent-stand-in.sh");
-    let script =
-        format!("#!/bin/sh\ncat >> prompts\nprintf '\\n===\\n' >> prompts\nprintf 'attempt\\n' >> attempts\nn=$(wc -l < attempts | tr -d ' ')\n{body}\n");
+    let script = format!(
+        "#!/bin/sh\nif [ \"$1\" = \"--help\" ] || [ \"$2\" = \"--help\" ]; then echo \"--output-format stream-json --format --standalone\"; exit 0; fi\ncat >> prompts\nprintf '\\n===\\n' >> prompts\nprintf 'attempt\\n' >> attempts\nn=$(wc -l < attempts | tr -d ' ')\n{body}\n"
+    );
     std::fs::write(&program, script).unwrap();
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let config = crate::BackendConfig {
-        name: "Scripted CLI".into(),
-        kind: BackendKind::AgentCli,
-        model: "claude-code".into(),
-        base_url: None,
-        ssh_host: None,
-        enabled: true,
-    };
+    let config =
+        crate::BackendConfig { name: "Scripted CLI".into(), kind: BackendKind::AgentCli, model: model.into(), base_url: None, ssh_host: None, enabled: true };
     let options = crate::BackendOptions { command: Some(program.display().to_string()), timeout_secs: Some(20), ..Default::default() };
     let mut spec = CliSpec::new(config, options, false, None);
     spec.project = Some(ws.root.clone());
@@ -39,7 +37,6 @@ pub(super) fn stand_in(ws: &Workspace, body: &str) -> crate::cli_agents::CliConv
     crate::cli_agents::CliConversation::new(spec)
 }
 
-/// Print `line` (one JSON line each) from the script.
 pub(super) fn say(lines: &str) -> String {
     lines.lines().map(|l| format!("printf '%s\\n' '{l}'\n")).collect()
 }
@@ -116,12 +113,12 @@ fn a_builder_turn_empty_twice_is_retried_once_and_then_reported() {
 #[test]
 fn a_turn_that_did_something_or_reports_no_count_is_never_sent_again() {
     let tool = concat!(
-        r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"app/x"}}]}}"#,
+        r#"{"type":"tool_use","tool_name":"takumi-anything__Read","tool_id":"t1","parameters":{"file_path":"app/x"}}"#,
         "\n",
-        r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"x"}]}}"#,
+        r#"{"type":"tool_result","tool_id":"t1","status":"success","output":"x"}"#,
     );
-    let text = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Nothing to change."}]}}"#;
-    let no_count = r#"{"type":"result","subtype":"success","is_error":false,"num_turns":1,"result":""}"#;
+    let text = r#"{"type":"message","role":"assistant","content":"Nothing to change."}"#;
+    let no_count = r#"{"type":"result","status":"success"}"#;
     let cases = [
         ("a reply", format!("{}{}", say(text), say(EMPTY))),
         ("a tool call", format!("{}{}", say(tool), say(EMPTY))),
@@ -145,22 +142,11 @@ fn a_turn_that_did_something_or_reports_no_count_is_never_sent_again() {
 /// though its count is zero too.
 #[test]
 fn a_failed_turn_with_no_tokens_is_not_taken_for_an_empty_one() {
-    let sign_in = concat!(
-        r#"{"type":"assistant","error":"authentication_failed","message":{"content":[{"type":"text","text":"Not logged in"}]}}"#,
-        "\n",
-        r#"{"type":"result","subtype":"success","is_error":true,"num_turns":1,"result":"Not logged in","usage":{"input_tokens":0,"output_tokens":0}}"#,
-    );
-    let limit = concat!(
-        r#"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","rateLimitType":"five_hour","resetsAt":4102444800}}"#,
-        "\n",
-        r#"{"type":"assistant","error":"rate_limit","message":{"content":[{"type":"text","text":"You have hit your limit"}]}}"#,
-        "\n",
-        r#"{"type":"result","subtype":"success","is_error":true,"num_turns":1,"result":"You have hit your limit","usage":{"input_tokens":0,"output_tokens":0}}"#,
-    );
-    let lost = r#"{"type":"result","subtype":"error_during_execution","is_error":true,"num_turns":0,"errors":["No conversation found with session ID: s0"],"usage":{"input_tokens":0,"output_tokens":0}}"#;
-    for (what, body) in [("sign-in", say(sign_in)), ("plan limit", say(limit)), ("lost session", format!("{}exit 1", say(lost)))] {
+    let sign_in = r#"{"type":"error","error":{"name":"ProviderAuthError","data":{"message":"Not logged in"}}}"#;
+    let refused = r#"{"type":"error","error":{"name":"APIError","data":{"statusCode":401,"message":"bad key","isRetryable":false}}}"#;
+    for (what, body) in [("sign-in", format!("{}exit 1", say(sign_in))), ("refused key", format!("{}exit 1", say(refused)))] {
         let (_dir, mut ws) = project();
-        let mut cli = stand_in(&ws, &body);
+        let mut cli = stand_in_for(&ws, "opencode", &body);
         let (result, events) = builder_turn(&mut ws, &mut cli);
         let e = result.expect_err(what);
         assert_ne!(e.message, EMPTY_TURN, "{what}");

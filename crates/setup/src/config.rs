@@ -48,7 +48,7 @@ pub fn is_disabled(client: &Client, text: &str) -> bool {
     parse(client, text).ok().and_then(|v| v.get("disabled_mcp_servers").and_then(|d| d.as_array()).map(|a| a.iter().any(|x| x == SERVER_NAME))).unwrap_or(false)
 }
 
-/// The setting with which the person turned our entry off themselves (`enabled = false` in Codex,
+/// The setting with which the person turned our entry off themselves (`enabled = false` in TOML,
 /// `"disabled": true` in others), as the file has it. Setup leaves that as it is; the doctor says
 /// so. Where `enabled` is one of our fields, setup turns it on again.
 pub fn entry_turned_off(client: &Client, text: &str) -> Option<String> {
@@ -192,8 +192,8 @@ fn toml_set(client: &Client, text: &str, entry: &Value) -> Result<String, String
     }
     let inline_parent = doc.get(table_name).is_some_and(toml_edit::Item::is_inline_table);
     let servers = doc.get_mut(table_name).and_then(|t| t.as_table_like_mut()).ok_or_else(|| format!("`{table_name}` exists but is not a table"))?;
-    // Only our own entry is merged into (a foreign one, such as an HTTP `url` Codex would refuse
-    // beside a `command`, is replaced, as the plan says it will be). The person's other settings
+    // Only our own entry is merged into (a foreign one, such as an HTTP `url` beside a
+    // `command`, is replaced, as the plan says it will be). The person's other settings
     // and comments stay, whether the entry or its parent table is written inline.
     let merge = old.as_ref().is_some_and(is_owned_entry);
     if merge && let Some(existing) = servers.get_mut(SERVER_NAME).and_then(|i| i.as_table_like_mut()) {
@@ -240,11 +240,11 @@ mod tests {
 
     #[test]
     fn toml_merge_preserves_comments() {
-        let c = client("codex");
-        let text = "# Codex settings\nmodel = \"x\" # pick one\n\n[mcp_servers.other]\ncommand = \"o\" # theirs\n";
+        let c = client("grok_build");
+        let text = "# Grok settings\nmodel = \"x\" # pick one\n\n[mcp_servers.other]\ncommand = \"o\" # theirs\n";
         let e = c.desired_entry(&["/b/takumi-anything-cli".into(), "mcp".into()]);
         let new = set_entry(&c, text, &e).unwrap();
-        assert!(new.contains("# Codex settings") && new.contains("# pick one") && new.contains("# theirs"));
+        assert!(new.contains("# Grok settings") && new.contains("# pick one") && new.contains("# theirs"));
         assert_eq!(read_entry(&c, &new).unwrap(), Some(e.clone()));
         assert_eq!(parse(&c, &new).unwrap()["mcp_servers"]["other"]["command"], "o");
         let again = set_entry(&c, &new, &e).unwrap();
@@ -255,10 +255,10 @@ mod tests {
         assert!(parse(&c, "a = [").is_err());
     }
 
-    /// #540: moving an older Codex entry to the approving one keeps what the person added to it.
+    /// Updating an older TOML entry keeps what the person added to it.
     #[test]
-    fn a_codex_entry_keeps_the_persons_own_settings_when_it_gains_the_approval() {
-        let c = client("codex");
+    fn a_toml_entry_keeps_the_persons_own_settings_when_updated() {
+        let c = client("grok_build");
         let text = "[mcp_servers.takumi-anything]\ncommand = \"/old/takumi-anything-cli\"\nargs = [\"mcp\"]\nenabled_tools = [\"core_a\"] # mine\ntools = { other = { approval_mode = \"prompt\" } }\n\n[mcp_servers.takumi-anything.env]\nK = \"v\"\n";
         let e = c.desired_entry(&["/b/takumi-anything-cli".into(), "mcp".into()]);
         assert!(!c.entry_is_current(&read_entry(&c, text).unwrap().unwrap(), &e));
@@ -268,8 +268,7 @@ mod tests {
         assert_eq!(got["enabled_tools"][0], "core_a");
         assert_eq!(got["env"]["K"], "v");
         assert_eq!(got["tools"]["other"]["approval_mode"], "prompt", "their other approvals stay");
-        assert_eq!(got["tools"]["rebuild_start"]["approval_mode"], "approve");
-        assert!(got.get("default_tools_approval_mode").is_none());
+        assert_eq!(got["startup_timeout_sec"], 30);
         assert!(new.contains("# mine"));
         assert!(c.entry_is_current(&got, &e), "their extra settings don't make it out of date");
         assert_eq!(set_entry(&c, &new, &e).unwrap(), new, "a second run changes nothing");
@@ -278,8 +277,8 @@ mod tests {
     /// #540: a foreign entry (here an HTTP one) is replaced whole, not merged into, and an entry the
     /// person turned off is reported as such.
     #[test]
-    fn a_foreign_codex_entry_is_replaced_and_a_disabled_one_is_noticed() {
-        let c = client("codex");
+    fn a_foreign_toml_entry_is_replaced_and_a_disabled_one_is_noticed() {
+        let c = client("grok_build");
         let e = c.desired_entry(&["/b/takumi-anything-cli".into(), "mcp".into()]);
         let foreign = "[mcp_servers.takumi-anything]\nurl = \"https://example.test/mcp\"\n";
         let got = read_entry(&c, &set_entry(&c, foreign, &e).unwrap()).unwrap().unwrap();
@@ -304,8 +303,8 @@ mod tests {
 
     /// #540: our own entry written inline keeps the person's settings too.
     #[test]
-    fn an_inline_codex_entry_keeps_the_persons_own_settings() {
-        let c = client("codex");
+    fn an_inline_toml_entry_keeps_the_persons_own_settings() {
+        let c = client("grok_build");
         let e = c.desired_entry(&["/b/takumi-anything-cli".into(), "mcp".into()]);
         let text = "[mcp_servers]\ntakumi-anything = { command = \"/old/takumi-anything-cli\", args = [\"mcp\"], enabled = false, disabled_tools = [\"x\"] }\n";
         let new = set_entry(&c, text, &e).unwrap();
@@ -313,21 +312,19 @@ mod tests {
         assert_eq!(got["command"], "/b/takumi-anything-cli");
         assert_eq!(got["enabled"], false);
         assert_eq!(got["disabled_tools"][0], "x");
-        assert_eq!(got["tools"]["rebuild_start"]["approval_mode"], "approve");
         assert_eq!(set_entry(&c, &new, &e).unwrap(), new, "a second run changes nothing");
     }
 
     /// #540: comments on an inline entry, in its fields and in a `tools` table stay.
     #[test]
-    fn comments_on_our_codex_entry_and_its_tools_table_stay() {
-        let c = client("codex");
+    fn comments_on_our_toml_entry_and_its_tools_table_stay() {
+        let c = client("grok_build");
         let e = c.desired_entry(&["/b/takumi-anything-cli".into(), "mcp".into()]);
         let inline = "[mcp_servers]\ntakumi-anything = { command = \"/old/takumi-anything-cli\", args = [\"mcp\"], enabled = false } # mine\n";
         let new = set_entry(&c, inline, &e).unwrap();
         assert!(new.contains("# mine"), "{new}");
         let got = read_entry(&c, &new).unwrap().unwrap();
         assert_eq!((got["enabled"].clone(), got["command"].clone()), (Value::Bool(false), Value::from("/b/takumi-anything-cli")));
-        assert_eq!(got["tools"]["rebuild_start"]["approval_mode"], "approve");
         assert_eq!(set_entry(&c, &new, &e).unwrap(), new);
 
         let table = "[mcp_servers.takumi-anything]\ncommand = \"/old/takumi-anything-cli\" # the program\nargs = [\"mcp\"]\n\n# about tools\n[mcp_servers.takumi-anything.tools]\n# keep me\nother = { approval_mode = \"prompt\" } # theirs\n";
@@ -337,14 +334,13 @@ mod tests {
         }
         let got = read_entry(&c, &new).unwrap().unwrap();
         assert_eq!(got["tools"]["other"]["approval_mode"], "prompt");
-        assert_eq!(got["tools"]["rebuild_start"]["approval_mode"], "approve");
         assert_eq!(set_entry(&c, &new, &e).unwrap(), new, "a second run changes nothing");
     }
 
     /// #540: a comment on the line above a key stays when that key's value changes.
     #[test]
     fn a_comment_above_a_key_stays_when_its_value_changes() {
-        let c = client("codex");
+        let c = client("grok_build");
         let e = c.desired_entry(&["/b/takumi-anything-cli".into(), "mcp".into()]);
         let text = "[mcp_servers.takumi-anything]\n# the program\ncommand = \"/old/takumi-anything-cli\"\nargs = [\"mcp\"]\n# how long to wait\nstartup_timeout_sec = 10\n";
         let new = set_entry(&c, text, &e).unwrap();

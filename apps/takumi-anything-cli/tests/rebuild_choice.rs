@@ -26,10 +26,10 @@ fn cli(args: &[&str], config: &Path, home: &Path, bin: &Path) -> Output {
         .unwrap()
 }
 
-/// A stand-in `claude` that Detect can find; it is never asked to build in these tests.
-fn fake_claude(bin: &Path) -> PathBuf {
+/// A stand-in `gemini` that Detect can find; it is never asked to build in these tests.
+fn fake_gemini(bin: &Path) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
-    let program = bin.join("claude");
+    let program = bin.join("gemini");
     std::fs::write(&program, "#!/bin/sh\nexit 0\n").unwrap();
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
     program
@@ -38,12 +38,8 @@ fn fake_claude(bin: &Path) -> PathBuf {
 /// A stand-in builder that answers one turn and exits, so a run that really starts finishes.
 fn fake_builder(bin: &Path) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
-    let program = bin.join("claude");
-    std::fs::write(
-        &program,
-        "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'fake-claude 1.0'; exit 0; fi\nif [ \"$1\" = \"--help\" ]; then echo '--output-format stream-json'; exit 0; fi\ncat >/dev/null\nprintf '%s\\n' '{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"fake\"}'\nprintf '%s\\n' '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Built it.\"}]}}'\nprintf '%s\\n' '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"num_turns\":1}'\n",
-    )
-    .unwrap();
+    let program = bin.join("hermes");
+    std::fs::write(&program, "#!/bin/sh\nif [ \"$1\" = \"--help\" ]; then echo '--oneshot'; exit 0; fi\necho 'Built it.'\n").unwrap();
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
     program
 }
@@ -60,7 +56,7 @@ fn api_config(config: &Path) {
 fn disabled_config(config: &Path) {
     std::fs::write(
         config.join("config.toml"),
-        "[[ai.backends]]\nname = \"Off\"\nkind = \"anthropic\"\nmodel = \"claude-test\"\nenabled = false\n\n[[ai.backends]]\nname = \"API\"\nkind = \"openai_compatible\"\nmodel = \"test-model\"\nbase_url = \"http://127.0.0.1:0/v1\"\nenabled = true\n",
+        "[[ai.backends]]\nname = \"Off\"\nkind = \"openrouter\"\nmodel = \"moonshotai/kimi-k3.1-pro\"\nenabled = false\n\n[[ai.backends]]\nname = \"API\"\nkind = \"openai_compatible\"\nmodel = \"test-model\"\nbase_url = \"http://127.0.0.1:0/v1\"\nenabled = true\n",
     )
     .unwrap();
 }
@@ -90,7 +86,7 @@ fn an_api_backend_build_does_not_add_a_coding_agent() {
     let bin = tempfile::tempdir().unwrap();
     let project = tempfile::tempdir().unwrap();
     api_config(config.path());
-    fake_claude(bin.path());
+    fake_gemini(bin.path());
 
     let args = stopped_run(project.path(), Some("API"));
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -112,7 +108,7 @@ fn an_enabled_api_backend_is_enough_without_being_named() {
     let bin = tempfile::tempdir().unwrap();
     let project = tempfile::tempdir().unwrap();
     api_config(config.path());
-    fake_claude(bin.path());
+    fake_gemini(bin.path());
 
     let args = stopped_run(project.path(), None);
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -133,17 +129,17 @@ fn a_named_installed_agent_is_added_when_missing() {
     let bin = tempfile::tempdir().unwrap();
     let project = tempfile::tempdir().unwrap();
     api_config(config.path());
-    fake_claude(bin.path());
+    fake_gemini(bin.path());
 
-    let args = stopped_run(project.path(), Some("Claude Code"));
+    let args = stopped_run(project.path(), Some("Gemini CLI"));
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let out = cli(&refs, config.path(), home.path(), bin.path());
     let log = out.stderr_text();
     assert!(!out.success, "the empty project folder must stop the run:\n{log}");
     assert!(log.contains("craft.json"), "the run must stop at the missing project, before any build:\n{log}");
-    assert!(log.contains("Using Claude Code"), "the named agent must still be registered:\n{log}");
+    assert!(log.contains("Using Gemini CLI"), "the named agent must still be registered:\n{log}");
     let saved = std::fs::read_to_string(config.path().join("config.toml")).unwrap();
-    assert!(saved.contains("agent_cli") && saved.contains("name = \"Claude Code\""), "the named agent must be saved:\n{saved}");
+    assert!(saved.contains("agent_cli") && saved.contains("name = \"Gemini CLI\""), "the named agent must be saved:\n{saved}");
 }
 
 /// An unknown name is named in the error, and must not add a different agent that happens to be
@@ -154,7 +150,7 @@ fn an_unknown_backend_is_named_and_does_not_add_an_agent() {
     let home = tempfile::tempdir().unwrap();
     let bin = tempfile::tempdir().unwrap();
     let project = tempfile::tempdir().unwrap();
-    fake_claude(bin.path());
+    fake_gemini(bin.path());
 
     let args = stopped_run(project.path(), Some("No Such AI"));
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -177,7 +173,7 @@ fn a_disabled_backend_is_refused_before_a_project_is_opened_or_created() {
     let bin = tempfile::tempdir().unwrap();
     let parent = tempfile::tempdir().unwrap();
     disabled_config(config.path());
-    fake_claude(bin.path());
+    fake_gemini(bin.path());
 
     let project = parent.path().join("new-project");
     let out = cli(
@@ -214,7 +210,7 @@ fn an_invalid_command_does_not_add_an_agent() {
     let home = tempfile::tempdir().unwrap();
     let bin = tempfile::tempdir().unwrap();
     let project = tempfile::tempdir().unwrap();
-    fake_claude(bin.path());
+    fake_gemini(bin.path());
 
     let out = cli(
         &["rebuild", "-", "make a small page", "--continue-in", project.path().to_str().unwrap(), "--build-with", "rust", "--rounds", "0", "--unattended"],
@@ -238,11 +234,11 @@ fn a_new_project_option_is_refused_at_an_attached_project() {
     let config = tempfile::tempdir().unwrap();
     let home = tempfile::tempdir().unwrap();
     let bin = tempfile::tempdir().unwrap();
-    fake_claude(bin.path());
+    fake_gemini(bin.path());
     let parent = tempfile::tempdir().unwrap();
     let mut ws = Workspace::create(parent.path(), "Notes", "A notes app", TargetRef::None).unwrap();
     ws.set_person(|m| {
-        m.builder = Some("Claude".into());
+        m.builder = Some("Kimi".into());
         m.asset_budget_usd = 42.0;
         m.generate_assets = true;
     })
@@ -270,7 +266,7 @@ fn a_new_project_option_is_refused_at_an_attached_project() {
         assert!(log.contains(said), "{said}: {log}");
     }
     let saved = Workspace::open(&ws.root).unwrap().manifest;
-    assert_eq!(saved.builder.as_deref(), Some("Claude"), "the saved builder is kept");
+    assert_eq!(saved.builder.as_deref(), Some("Kimi"), "the saved builder is kept");
     assert_eq!(saved.asset_budget_usd, 42.0, "the saved budget is kept");
     assert!(saved.generate_assets, "the saved asset setting is kept");
     assert_eq!(saved.stack, "Godot", "the saved stack is kept");
@@ -288,7 +284,7 @@ fn an_attached_project_sends_the_request_as_a_follow_up() {
     let parent = tempfile::tempdir().unwrap();
     let mut ws = Workspace::create(parent.path(), "Notes", "A notes app", TargetRef::None).unwrap();
     ws.set_person(|m| {
-        m.builder = Some("Claude".into());
+        m.builder = Some("Kimi".into());
         m.asset_budget_usd = 42.0;
         m.generate_assets = true;
     })
@@ -308,7 +304,7 @@ fn an_attached_project_sends_the_request_as_a_follow_up() {
         out.stderr_text()
     );
     let saved = Workspace::open(&ws.root).unwrap().manifest;
-    assert_eq!(saved.builder.as_deref(), Some("Claude"), "the saved builder is kept");
+    assert_eq!(saved.builder.as_deref(), Some("Kimi"), "the saved builder is kept");
     assert_eq!(saved.asset_budget_usd, 42.0, "the saved budget is kept");
     assert!(saved.generate_assets, "the saved asset setting is kept");
     assert_eq!(saved.stack, "Godot", "the saved stack is kept");
@@ -321,7 +317,7 @@ fn a_computer_with_no_ai_still_finds_an_agent() {
     let home = tempfile::tempdir().unwrap();
     let bin = tempfile::tempdir().unwrap();
     let project = tempfile::tempdir().unwrap();
-    fake_claude(bin.path());
+    fake_gemini(bin.path());
 
     let args = stopped_run(project.path(), None);
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -329,7 +325,7 @@ fn a_computer_with_no_ai_still_finds_an_agent() {
     let log = out.stderr_text();
     assert!(!out.success, "the empty project folder must stop the run:\n{log}");
     assert!(log.contains("craft.json"), "the run must stop at the missing project, before any build:\n{log}");
-    assert!(log.contains("Using Claude Code"), "an agent must still be found when no AI is set up:\n{log}");
+    assert!(log.contains("Using Gemini CLI"), "an agent must still be found when no AI is set up:\n{log}");
     let saved = std::fs::read_to_string(config.path().join("config.toml")).unwrap();
     assert!(saved.contains("agent_cli"), "the found agent must still be saved:\n{saved}");
 }
@@ -347,7 +343,7 @@ fn a_replaced_saved_builder_is_named_once_the_run_starts() {
     std::fs::write(
         config.path().join("config.toml"),
         format!(
-            "[[ai.backends]]\nname = \"Off\"\nkind = \"anthropic\"\nmodel = \"claude-test\"\nenabled = false\n\n[[ai.backends]]\nname = \"Claude\"\nkind = \"agent_cli\"\nmodel = \"claude-code\"\ncommand = \"{}\"\nenabled = true\n",
+            "[[ai.backends]]\nname = \"Off\"\nkind = \"openrouter\"\nmodel = \"moonshotai/kimi-k3.1-pro\"\nenabled = false\n\n[[ai.backends]]\nname = \"Hermes\"\nkind = \"agent_cli\"\nmodel = \"hermes\"\ncommand = \"{}\"\nenabled = true\n",
             script.display()
         ),
     )
@@ -360,6 +356,6 @@ fn a_replaced_saved_builder_is_named_once_the_run_starts() {
     let out = cli(&refs, config.path(), home.path(), bin.path());
     let log = out.stderr_text();
     assert!(!out.success, "the run must stop at the empty app:\n{log}");
-    assert!(log.contains("Off") && log.contains("Claude") && log.contains("instead"), "the saved builder and its replacement must be named:\n{log}");
+    assert!(log.contains("Off") && log.contains("Hermes") && log.contains("instead"), "the saved builder and its replacement must be named:\n{log}");
     assert!(!log.contains("Using "), "a replacement is not an added agent:\n{log}");
 }

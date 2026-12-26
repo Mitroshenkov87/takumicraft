@@ -466,7 +466,7 @@ pub struct CompareParams {
 /// A bare evidence id or the inline evidence object, as `resolve_evidence_input` reads it.
 ///
 /// The schema says so: a client that meets a boolean property schema can drop the whole
-/// `tools/list` (Claude Code does), and a bare `serde_json::Value` renders as one.
+/// `tools/list` (some clients do), and a bare `serde_json::Value` renders as one.
 fn evidence_input_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
     schemars::json_schema!({
         "anyOf": [

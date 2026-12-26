@@ -1629,7 +1629,7 @@ printf '{"jsonrpc":"2.0","id":%s,"result":{"stopReason":"end_turn"}}\n' "$prompt
     #[test]
     fn maki_starts_in_acp_mode_with_the_backends_model() {
         assert_eq!(acp_args("maki"), Some(&["acp"][..]));
-        assert_eq!(model_args("maki", Some(" anthropic/claude-sonnet-4-6 ")), ["-m", "anthropic/claude-sonnet-4-6"]);
+        assert_eq!(model_args("maki", Some(" deepseek/deepseek-r1 ")), ["-m", "deepseek/deepseek-r1"]);
         assert!(model_args("maki", None).is_empty() && model_args("maki", Some(" ")).is_empty());
         // An agent whose ACP mode isn't known to take a model keeps its own, as before.
         assert!(model_args("opencode", Some("x/y")).is_empty());
@@ -1646,14 +1646,10 @@ printf '{"jsonrpc":"2.0","id":%s,"result":{"stopReason":"end_turn"}}\n' "$prompt
             ssh_host: None,
             enabled: true,
         };
-        let options = crate::BackendOptions {
-            acp: Some(true),
-            cli_model: Some("anthropic/claude-sonnet-4-6".into()),
-            args: vec!["--no-plugins".into()],
-            ..Default::default()
-        };
+        let options =
+            crate::BackendOptions { acp: Some(true), cli_model: Some("deepseek/deepseek-r1".into()), args: vec!["--no-plugins".into()], ..Default::default() };
         let Some(c) = super::super::acp_for(&super::super::CliSpec::new(config, options, false, None)) else { panic!("Maki speaks ACP") };
-        assert_eq!((c.program.as_str(), c.args.as_slice()), ("maki", &["--no-plugins", "acp", "-m", "anthropic/claude-sonnet-4-6"].map(String::from)[..]));
+        assert_eq!((c.program.as_str(), c.args.as_slice()), ("maki", &["--no-plugins", "acp", "-m", "deepseek/deepseek-r1"].map(String::from)[..]));
         assert!(!c.adapter.acp_mcp_stdio_type());
     }
 

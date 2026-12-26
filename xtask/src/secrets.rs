@@ -8,8 +8,6 @@ use std::process::Command;
 
 /// Token prefixes and the shortest run of key characters that follows a real one.
 const PREFIXES: &[(&str, usize)] = &[
-    ("sk-ant-", 20),
-    ("sk-proj-", 20),
     ("sk-or-v1-", 20),
     ("AKIA", 16),
     ("ASIA", 16),
@@ -210,9 +208,9 @@ mod tests {
     #[test]
     fn finds_keys_and_lets_fakes_through() {
         let env = vec![("MY_TOKEN".to_string(), "abcdefghijklmnop".to_string())];
-        let key = format!("{}{}", "sk-ant-", "a".repeat(30));
+        let key = format!("{}{}", "sk-or-v1-", "a".repeat(30));
         assert!(!line_problems(&format!("let k = \"{key}\";"), &[]).is_empty());
-        assert!(line_problems("s.set(\"Claude\", \"sk-test-123\")", &[]).is_empty());
+        assert!(line_problems("s.set(\"Kimi\", \"sk-test-123\")", &[]).is_empty());
         assert!(line_problems("name = \"phf_shared\"", &[]).is_empty());
         assert!(!line_problems(&format!("{}{}", "-----BEGIN RSA ", "PRIVATE KEY-----"), &[]).is_empty());
         let fal = format!("{}:{}", "12345678-1234-1234-1234-123456789abc", "0".repeat(32));
@@ -220,7 +218,7 @@ mod tests {
         assert!(!line_problems("x = abcdefghijklmnop", &env).is_empty(), "an env secret's value");
         assert!(line_problems(&format!("{key} // {ALLOW}"), &[]).is_empty());
         assert!(path_problem(".env").is_some() && path_problem("a/.env.local").is_some() && path_problem("log/devlog.md").is_some());
-        assert!(path_problem("certs/server.pem").is_some() && path_problem(".claude/settings.local.json").is_some());
+        assert!(path_problem("certs/server.pem").is_some() && path_problem("local/settings.local.json").is_some());
         assert!(path_problem("crates/ai/src/keys.rs").is_none() && path_problem("docs/environment.md").is_none());
     }
 

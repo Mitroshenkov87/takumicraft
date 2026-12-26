@@ -395,31 +395,6 @@ fn a_stop_while_the_server_is_silent_ends_the_delay_and_records_a_stop() {
 }
 
 #[test]
-fn a_cut_off_anthropic_reply_has_no_output_count() {
-    let _alone = one_at_a_time();
-    let events = |all: &[Value]| all.iter().map(|e| format!("data: {e}\n\n")).collect::<String>();
-    let start = json!({"type":"message_start","message":{"model":"m","usage":{"input_tokens":100,"output_tokens":1}}});
-    let text = [
-        json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}),
-        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":REPLY}}),
-    ];
-    let end = [json!({"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":42}}), json!({"type":"message_stop"})];
-    let cut = events(&[start.clone(), text[0].clone(), text[1].clone()]);
-    let whole = events(&[start, text[0].clone(), text[1].clone(), end[0].clone(), end[1].clone()]);
-    let (url, _) = mock(vec![(200, "text/event-stream", cut), (200, "text/event-stream", whole)]);
-    let (h, _config, _dir) = hub_with_project();
-    add(&h, "Requests-cut", BackendKind::Anthropic, &url, Some(KEY));
-    ask(&h, "Requests-cut");
-    ask(&h, "Requests-cut");
-
-    let made = replies(&show(&h, json!({})));
-    let (whole, cut) = (&made[0], &made[1]);
-    assert_eq!((&cut["result"], &cut["input_tokens"]), (&json!("failed"), &json!(100)), "{cut}");
-    assert!(cut["output_tokens"].is_null(), "the opening count isn't the reply's: {cut}");
-    assert_eq!(whole["output_tokens"], 42, "{whole}");
-}
-
-#[test]
 fn testing_an_unsaved_server_with_no_model_counts_every_call_of_the_test() {
     let _alone = one_at_a_time();
     let (url, seen) = mock(vec![(200, "application/json", model_list()), (200, "text/event-stream", reply(true))]);

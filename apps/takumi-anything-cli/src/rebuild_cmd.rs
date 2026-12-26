@@ -40,7 +40,7 @@ pub struct RebuildArgs {
     #[arg(long, requires = "continue_in")]
     pub resume: bool,
     /// The coding agent to use (an enabled backend name from `ai list`, or an installed agent
-    /// such as `Claude Code`).
+    /// such as `Gemini CLI`).
     #[arg(long)]
     pub backend: Option<String>,
     /// Refinement rounds after the first build.
@@ -336,7 +336,7 @@ fn clean_room_preflight(hub: &AiHub, clean_room: bool, named: Option<&str>) -> R
 fn clean_room_refusal(builder: &str, mut offers: Vec<String>) -> ToolError {
     offers.sort_by_key(|n| !n.starts_with(craft_anything_ai::local_model_tools::NAME_PREFIX));
     let fix = if offers.is_empty() {
-        "Turn on Deep mode (--deep), or set up an AI that can build in a Clean room (Claude Code, Codex, an API model or the local model) in Settings → AI."
+        "Turn on Deep mode (--deep), or set up an AI that can build in a Clean room (Gemini CLI, OpenCode, an API model or the local model) in Settings → AI."
             .to_string()
     } else {
         let shown: Vec<String> = offers.iter().take(3).map(|n| format!("--backend \"{n}\" --clean-room")).collect();
@@ -556,11 +556,11 @@ mod tests {
 
     #[test]
     fn a_clean_room_the_builder_cannot_hold_offers_the_ais_that_can() {
-        let e = clean_room_refusal("Kimi Code CLI", vec!["Claude Code".into(), "Local: Inkling".into()]);
+        let e = clean_room_refusal("Kimi Code CLI", vec!["Gemini CLI".into(), "Local: Inkling".into()]);
         assert!(e.message.contains("Kimi Code CLI works only in Deep mode"), "{}", e.message);
         let fix = e.remediation.unwrap();
         // The local model comes first (nothing leaves the computer), and the fix is a command.
-        assert!(fix.contains("--deep") && fix.find("Local: Inkling") < fix.find("Claude Code"), "{fix}");
+        assert!(fix.contains("--deep") && fix.find("Local: Inkling") < fix.find("Gemini CLI"), "{fix}");
         assert!(fix.contains("--backend \"Local: Inkling\" --clean-room"), "{fix}");
         let none = clean_room_refusal("Kimi Code CLI", Vec::new());
         assert!(none.remediation.unwrap().contains("Settings → AI"));

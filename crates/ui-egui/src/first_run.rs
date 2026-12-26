@@ -164,7 +164,7 @@ fn brain(app: &mut CraftApp, ui: &mut Ui) {
     header(
         ui,
         "Who builds what you make",
-        "A coding agent such as Claude Code builds it, and an AI answers your questions in plain words. Change this any time in Settings → AI.",
+        "A coding agent such as Gemini CLI builds it, and an AI answers your questions in plain words. Change this any time in Settings → AI.",
     );
     // Use the same builder rule as Make and Start. An answering backend is not necessarily a builder.
     widgets::card(&t).show(ui, |ui| {
@@ -177,7 +177,7 @@ fn brain(app: &mut CraftApp, ui: &mut Ui) {
             None => {
                 icons::show(ui, "triangle-alert", theme::icon::MD, t.warning);
                 ui.label(
-                    RichText::new(tr("Nothing can build yet: install a coding agent such as Claude Code, Codex or Gemini CLI and sign in to it once (many sign in with your own subscription, so no API key is needed), or add an API key below."))
+                    RichText::new(tr("Nothing can build yet: install a coding agent such as Gemini CLI or OpenCode and sign in to it once (many sign in with your own subscription, so no API key is needed), or add an API key below."))
                         .color(t.text_dim),
                 );
             }
@@ -226,7 +226,7 @@ fn brain(app: &mut CraftApp, ui: &mut Ui) {
                     ui.vertical(|ui| {
                         ui.label(RichText::new(tr("We didn't find an AI on this computer yet")).font(theme::medium(theme::BODY)));
                         ui.label(
-                            RichText::new(tr("Install a coding agent such as Claude Code, Codex or Gemini CLI and sign in to it once, then press Look again. Many sign in with your own subscription, so no API key is needed. Or add any engine that speaks the OpenAI API, such as llama.cpp, or a hosted service with its key."))
+                            RichText::new(tr("Install a coding agent such as Gemini CLI or OpenCode and sign in to it once, then press Look again. Many sign in with your own subscription, so no API key is needed. Or add any engine that speaks an OpenAI-compatible API, such as llama.cpp, or a hosted service with its key."))
                                 .color(t.text_dim),
                         );
                     });
@@ -334,7 +334,7 @@ fn limit_note(ui: &mut Ui, words: String) {
 
 fn kind_icon(k: BackendKind) -> &'static str {
     match k {
-        BackendKind::Anthropic | BackendKind::Openai | BackendKind::Openrouter | BackendKind::Gemini => "key-round",
+        BackendKind::Openrouter | BackendKind::Gemini => "key-round",
         BackendKind::OpenaiCompatible => "server",
         BackendKind::AgentCli => "terminal",
     }
@@ -520,7 +520,7 @@ mod tests {
             suggestion: BackendConfig {
                 name: name.to_owned(),
                 kind: BackendKind::AgentCli,
-                model: "claude-code".to_owned(),
+                model: "gemini-cli".to_owned(),
                 base_url: None,
                 ssh_host: None,
                 enabled: true,
@@ -600,11 +600,9 @@ mod tests {
             enabled: true,
         };
         let local = Some("http://127.0.0.1:11434/v1");
-        for (config, keyed) in [
-            (builder(BackendKind::AgentCli, None), true),
-            (builder(BackendKind::Anthropic, None), true),
-            (builder(BackendKind::OpenaiCompatible, local), false),
-        ] {
+        for (config, keyed) in
+            [(builder(BackendKind::AgentCli, None), true), (builder(BackendKind::Gemini, None), true), (builder(BackendKind::OpenaiCompatible, local), false)]
+        {
             let kind = config.kind;
             let app = h.state_mut();
             app.detected = Some(Vec::new());
@@ -672,7 +670,7 @@ mod tests {
         for (size, scale) in [(egui::vec2(2048.0, 1300.0), 1.0), (egui::vec2(520.0, 720.0), 1.5)] {
             let mut h = guide(FirstRunStep::Brain, size, scale);
             let keyed = provider("Gemini", BackendKind::Gemini, true);
-            let ready = provider("Fixture ready provider", BackendKind::Openai, false);
+            let ready = provider("Fixture ready provider", BackendKind::Openrouter, false);
             let app = h.state_mut();
             app.state.detect_tab = Some(crate::detect_tabs::DetectTab::Providers);
             app.state.backend = None;

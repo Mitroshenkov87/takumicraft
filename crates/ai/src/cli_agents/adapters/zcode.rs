@@ -187,7 +187,7 @@ fn fits(launch: &Launch, args: &[String], limit: usize) -> Result<(), ToolError>
         ),
     )
     .with_remediation(
-        "Ask in fewer words, or use a coding agent that reads its message on stdin (Claude Code or Codex). A build's brief is usually longer than ZCode can take this way.",
+        "Ask in fewer words, or use a coding agent that reads its message on stdin (Gemini CLI or OpenCode). A build's brief is usually longer than ZCode can take this way.",
     ))
 }
 

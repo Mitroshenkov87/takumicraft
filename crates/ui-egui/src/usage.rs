@@ -1,6 +1,6 @@
 //! What the AI has used: each project's building time, tokens and reported cost (saved by its
 //! runs in `usage.json`, so they add up across restarts), and the session's total since the app
-//! opened. An API key's cost comes from what it was charged; Claude Code gives its own estimate
+//! opened. An API key's cost comes from what it was charged; an agent CLI gives its own estimate
 //! at API prices, which isn't a bill (a subscription may cover it); other agents give tokens only.
 
 use std::path::Path;
@@ -265,7 +265,7 @@ pub fn token_total(u: &ProjectUsage, units: bool) -> String {
 }
 
 /// What one run's turns used, for the line beside Try again. Its cost is shown only when every
-/// turn reported its own: a resumed agent's turn may not have one (`claude_cost`), and a total
+/// turn reported its own: a resumed agent's turn may not have one (the adapter's cost field), and a total
 /// missing some turns would read as the whole run's.
 #[derive(Debug, Clone, Default)]
 pub struct RunTally {
@@ -514,7 +514,7 @@ mod tests {
             w("seven_day_opus", LimitStatus::Allowed, None, Some(500)),
             w("new_window", LimitStatus::Unknown, None, None),
         ];
-        ProjectUsage::update(dir.path(), |u| u.plan = Some(PlanUsage::record(None, "Claude Code", &windows, 1_000 - 125))).unwrap();
+        ProjectUsage::update(dir.path(), |u| u.plan = Some(PlanUsage::record(None, "Kimi Code CLI", &windows, 1_000 - 125))).unwrap();
         let Some(PlanLimits::Rows { rows, reported }) = ProjectClock::load(dir.path()).limits(1_000) else { panic!() };
         let shown: Vec<(&str, &str)> = rows.iter().map(|r| (r.label.as_str(), r.value.as_str())).collect();
         assert_eq!(
@@ -526,11 +526,11 @@ mod tests {
                 ("Limit (new_window)", "Unknown"),
             ]
         );
-        assert_eq!(reported.as_deref(), Some("Reported by Claude Code 2m 05s ago."));
+        assert_eq!(reported.as_deref(), Some("Reported by Kimi Code CLI 2m 05s ago."));
 
-        ProjectUsage::update(dir.path(), |u| u.plan = Some(PlanUsage::record(u.plan.take(), "Codex", &[], 1_000))).unwrap();
+        ProjectUsage::update(dir.path(), |u| u.plan = Some(PlanUsage::record(u.plan.take(), "OpenCode", &[], 1_000))).unwrap();
         let said = ProjectClock::load(dir.path()).limits(1_000);
-        assert!(matches!(&said, Some(PlanLimits::NotReported(words)) if words.starts_with("Codex hasn't reported")), "{said:?}");
+        assert!(matches!(&said, Some(PlanLimits::NotReported(words)) if words.starts_with("OpenCode hasn't reported")), "{said:?}");
 
         std::fs::write(dir.path().join(craft_anything_engine::workspace::USAGE_FILE), b"{ not json").unwrap();
         assert_eq!(ProjectClock::load(dir.path()).limits(1_000), None);

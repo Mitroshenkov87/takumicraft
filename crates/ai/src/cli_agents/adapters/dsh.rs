@@ -27,7 +27,7 @@ use super::*;
 /// shared `default` marker every agent without a model of its own uses, because Settings and the
 /// CLI compare against that one; this names what it means here rather than borrowing another
 /// agent's constant.
-const OWN_DEFAULT: &str = crate::anthropic::CLAUDE_CODE_DEFAULT;
+const OWN_DEFAULT: &str = "default";
 
 /// The tool server's id inside the overlay. Distinct from the one a person may have added to their
 /// own profile by hand, so the two never replace each other.
@@ -502,16 +502,16 @@ mod tests {
 
     const DESKTOP: &str = "# comment\n\
         - id: web\n  config:\n    searchProvider: tavily\n\
-        - id: llm-pi-ai\n  name: \"@deepseek-ai/dsh-llm-pi-ai\"\n  config:\n    providers:\n      openrouter:\n        models:\n          - id: meta/muse\n        api: openai-completions\n      claude:\n        # note\n        models:\n          - id: claude-x\n\
+        - id: llm-pi-ai\n  name: \"@deepseek-ai/dsh-llm-pi-ai\"\n  config:\n    providers:\n      openrouter:\n        models:\n          - id: meta/muse\n        api: openai-completions\n      moonshot:\n        # note\n        models:\n          - id: kimi-x\n\
         # between\n\
-        - id: agent-default-model\n  config:\n    provider: claude\n    model: claude-x\n\
+        - id: agent-default-model\n  config:\n    provider: moonshot\n    model: kimi-x\n\
         - id: subagent-model-selection-settings\n  config:\n    allowedModels:\n      - provider: buddy\n        model: flash\n";
 
     /// Every model the desktop profile names is offered, with its provider.
     #[test]
     fn desktop_models_are_listed_with_their_provider() {
         let models = desktop_models(DESKTOP);
-        for m in ["openrouter/meta/muse", "claude/claude-x", "buddy/flash"] {
+        for m in ["openrouter/meta/muse", "moonshot/kimi-x", "buddy/flash"] {
             assert!(models.iter().any(|x| x == m), "{m} missing from {models:?}");
         }
         assert!(desktop_models("not: [yaml").is_empty());
@@ -538,7 +538,7 @@ mod tests {
     fn the_overlay_lives_in_the_runs_folder_and_dies_with_it() {
         let d = tempfile::tempdir().unwrap();
         let dir = run_dir(&d);
-        let options = BackendOptions { cli_model: Some("claude/claude-x".into()), ..Default::default() };
+        let options = BackendOptions { cli_model: Some("moonshot/kimi-x".into()), ..Default::default() };
         let (a, _) = args_in(&options, false, Some(&dir));
         let i = a.iter().position(|x| x == "--patch").expect("a --patch overlay");
         let path = std::path::PathBuf::from(&a[i + 1]);
@@ -556,7 +556,7 @@ mod tests {
     /// A run that was given no folder writes no file, rather than writing one somewhere it would stay.
     #[test]
     fn without_a_run_folder_no_overlay_is_written() {
-        let options = BackendOptions { cli_model: Some("claude/claude-x".into()), ..Default::default() };
+        let options = BackendOptions { cli_model: Some("moonshot/kimi-x".into()), ..Default::default() };
         let (a, _) = args_in(&options, false, None);
         let path = std::path::PathBuf::from(&a[a.iter().position(|x| x == "--patch").expect("--patch") + 1]);
         assert!(!path.exists(), "nothing written, and the harness is told where to look: {path:?}");
@@ -577,7 +577,7 @@ mod tests {
         // The same layer indented as a whole, as a person (or an editor) may leave it.
         let indented: String = DESKTOP.lines().map(|l| format!("  {l}\n")).collect();
         for patch in [DESKTOP.to_string(), indented] {
-            let y = overlay_yaml(None, Some("claude/claude-x"), &patch);
+            let y = overlay_yaml(None, Some("moonshot/kimi-x"), &patch);
             let docs = yaml_rust2::YamlLoader::load_from_str(&y).unwrap_or_else(|e| panic!("overlay parses: {e}\n{patch:?}"));
             let ids: Vec<&str> = docs[0].as_vec().expect("a list").iter().filter_map(|e| e["id"].as_str()).collect();
             assert!(ids.contains(&"llm-pi-ai"), "the provider entry is copied: {y}");
@@ -592,16 +592,16 @@ mod tests {
     fn provider_entries_are_chosen_by_their_id_key_not_the_line_order() {
         for provider in [
             // `id` first, sharing the dash, as the desktop app writes it.
-            "- id: llm-pi-ai\n  config:\n    providers:\n      claude:\n        models:\n          - id: claude-x\n",
+            "- id: llm-pi-ai\n  config:\n    providers:\n      moonshot:\n        models:\n          - id: kimi-x\n",
             // `name` before `id`, the order this repo's own patch uses.
-            "- name: \"@deepseek-ai/dsh-llm-pi-ai\"\n  id: llm-pi-ai\n  config:\n    providers:\n      claude:\n        models:\n          - id: claude-x\n",
+            "- name: \"@deepseek-ai/dsh-llm-pi-ai\"\n  id: llm-pi-ai\n  config:\n    providers:\n      moonshot:\n        models:\n          - id: kimi-x\n",
             // The dash alone, so the mapping starts on the next line.
-            "-\n  id: llm-pi-ai\n  config:\n    providers:\n      claude:\n        models:\n          - id: claude-x\n",
+            "-\n  id: llm-pi-ai\n  config:\n    providers:\n      moonshot:\n        models:\n          - id: kimi-x\n",
         ] {
             let patch = format!("{provider}- id: web\n  config:\n    searchProvider: tavily\n");
             let models = desktop_models(&patch);
-            assert!(models.iter().any(|m| m == "claude/claude-x"), "listed: {models:?} from {patch:?}");
-            let y = overlay_yaml(None, Some("claude/claude-x"), &patch);
+            assert!(models.iter().any(|m| m == "moonshot/kimi-x"), "listed: {models:?} from {patch:?}");
+            let y = overlay_yaml(None, Some("moonshot/kimi-x"), &patch);
             let docs = yaml_rust2::YamlLoader::load_from_str(&y).unwrap_or_else(|e| panic!("overlay parses: {e}\n{y}"));
             let ids: Vec<&str> = docs[0].as_vec().expect("a list").iter().filter_map(|e| e["id"].as_str()).collect();
             assert!(ids.contains(&"llm-pi-ai"), "the provider its models came from is copied too: {y}");

@@ -84,9 +84,8 @@ mod tests {
     #[test]
     fn the_message_goes_on_stdin_not_in_argv() {
         assert_eq!(args(true, &BackendOptions::default()), ["-p"]);
-        let options =
-            BackendOptions { cli_model: Some("anthropic/claude-sonnet-4-6".into()), args: vec!["--max-turns".into(), "40".into()], ..Default::default() };
-        assert_eq!(args(true, &options), ["-m", "anthropic/claude-sonnet-4-6", "--max-turns", "40", "-p"]);
+        let options = BackendOptions { cli_model: Some("deepseek/deepseek-r1".into()), args: vec!["--max-turns".into(), "40".into()], ..Default::default() };
+        assert_eq!(args(true, &options), ["-m", "deepseek/deepseek-r1", "--max-turns", "40", "-p"]);
         assert!(Maki.prompt_on_stdin());
         assert_eq!(Maki.stdin_text("PRE ", "make a game"), "PRE make a game");
     }

@@ -612,9 +612,9 @@ mod tests {
     /// The service's own model wins when listed; otherwise the first that can chat.
     #[test]
     fn the_likeliest_model_is_preselected() {
-        let mut c = ModelChoice { default_model: "gpt-5".into(), ..Default::default() };
-        c.apply(models(&["text-embedding-3", "gpt-5", "gpt-4"]));
-        assert_eq!(c.picked, "gpt-5");
+        let mut c = ModelChoice { default_model: "llama-4".into(), ..Default::default() };
+        c.apply(models(&["text-embedding-3", "llama-4", "llama-3"]));
+        assert_eq!(c.picked, "llama-4");
         let mut c = ModelChoice { default_model: "gone".into(), ..Default::default() };
         c.apply(models(&["nomic-embed-text", "qwen3:8b"]));
         assert_eq!(c.picked, "qwen3:8b");

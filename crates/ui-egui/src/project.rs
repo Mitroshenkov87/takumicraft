@@ -1509,7 +1509,7 @@ fn limits_card(app: &mut CraftApp, ui: &mut Ui, ws: &Workspace) {
             ))
         }
         craft_anything_ai::Billing::AgentSignIn => Some(trf(
-            "If {builder} uses an API key, the spending it reports counts against this limit. It is checked between the builder's turns, so one turn may go over the limit; Claude Code also stops itself at what is left. Builds on a plan don't count.",
+            "If {builder} uses an API key, the spending it reports counts against this limit. It is checked between the builder's turns, so one turn may go over the limit. Builds on a plan don't count.",
             &[("builder", &b.name)],
         )),
         craft_anything_ai::Billing::OwnServer => {
@@ -2989,7 +2989,7 @@ fn cannot_answer(app: &CraftApp) -> Option<String> {
         return None;
     }
     Some(trf(
-        "{name} can't be kept to only reading, so it isn't asked questions. Ask with Claude Code, or with an AI that has an API key.",
+        "{name} can't be kept to only reading, so it isn't asked questions. Ask with Kimi Code CLI, or with an AI that has an API key.",
         &[("name", &b.name)],
     ))
 }
@@ -3319,10 +3319,11 @@ mod tests {
             ssh_host: None,
             enabled: true,
         };
-        assert!(command_limit_note(&agent("claude-code")).is_none(), "a builder we hold to the limit has no note");
-        let with_tools = command_limit_note(&agent("codex")).expect("Codex's own shell isn't limited by us");
+        let api = craft_anything_ai::BackendConfig { kind: craft_anything_ai::BackendKind::OpenaiCompatible, ..agent("test") };
+        assert!(command_limit_note(&api).is_none(), "a builder we hold to the limit has no note");
+        let with_tools = command_limit_note(&agent("opencode")).expect("OpenCode's own shell isn't limited by us");
         let without = command_limit_note(&agent("gemini-cli")).expect("nor is Gemini CLI's");
-        assert!(with_tools.contains("through Craft Anything"), "Codex's build_command_run commands keep the limit (#2973): {with_tools}");
+        assert!(with_tools.contains("through Craft Anything"), "OpenCode's build_command_run commands keep the limit (#2973): {with_tools}");
         assert!(!without.contains("through Craft Anything"), "a builder without our tools has no such commands: {without}");
     }
 
@@ -3360,7 +3361,7 @@ mod tests {
         use craft_anything_ai::{AiConfig, BackendConfig, BackendEntry, BackendKind};
         let mut app = crate::demo::app(crate::demo::engine(craft_anything_engine::Mode::Beginner, true));
         let backend =
-            BackendConfig { name: "Agent".into(), kind: BackendKind::AgentCli, model: "claude-code".into(), base_url: None, ssh_host: None, enabled: true };
+            BackendConfig { name: "Agent".into(), kind: BackendKind::AgentCli, model: "opencode".into(), base_url: None, ssh_host: None, enabled: true };
         let mut cfg = AiConfig::default();
         cfg.upsert(BackendEntry { config: backend.clone(), options: Default::default() });
         app.hub.save_config(&cfg).unwrap();
@@ -4619,7 +4620,7 @@ mod tests {
             let b = Workspace::create(d.path(), "Beta", "Make Beta", TargetRef::None).unwrap();
             let mut app = crate::demo::app(crate::demo::engine(craft_anything_engine::Mode::Beginner, true));
             let backend =
-                BackendConfig { name: "Agent".into(), kind: BackendKind::AgentCli, model: "claude-code".into(), base_url: None, ssh_host: None, enabled: true };
+                BackendConfig { name: "Agent".into(), kind: BackendKind::AgentCli, model: "opencode".into(), base_url: None, ssh_host: None, enabled: true };
             let mut cfg = AiConfig::default();
             cfg.upsert(BackendEntry { config: backend, options: Default::default() });
             app.hub.save_config(&cfg).unwrap();
@@ -4732,7 +4733,7 @@ mod tests {
             let engine = Arc::new(craft_anything_engine::Engine::new(craft_anything_engine::testing::session()));
             let mut app = crate::demo::app(engine);
             let backend =
-                BackendConfig { name: "Agent".into(), kind: BackendKind::AgentCli, model: "claude-code".into(), base_url: None, ssh_host: None, enabled: true };
+                BackendConfig { name: "Agent".into(), kind: BackendKind::AgentCli, model: "opencode".into(), base_url: None, ssh_host: None, enabled: true };
             app.backends = vec![backend.clone()];
             let mut cfg = AiConfig::default();
             cfg.upsert(BackendEntry { config: backend, options: Default::default() });
@@ -4997,14 +4998,14 @@ mod tests {
     fn make_start_waits_for_picture_checks() {
         let mut app = crate::demo::app(crate::demo::engine(craft_anything_engine::Mode::Beginner, true));
         app.backends.push(craft_anything_ai::BackendConfig {
-            name: "Claude Code".into(),
+            name: "OpenCode".into(),
             kind: craft_anything_ai::BackendKind::AgentCli,
-            model: "claude-code".into(),
+            model: "opencode".into(),
             base_url: None,
             ssh_host: None,
             enabled: true,
         });
-        app.builder = Some("Claude Code".into());
+        app.builder = Some("OpenCode".into());
         app.state.make.request = "A notes app".into();
         app.pending_make_checks = 1;
         app.start_make();
@@ -5021,14 +5022,14 @@ mod tests {
         let mut app = crate::demo::app(crate::demo::engine(craft_anything_engine::Mode::Beginner, true));
         app.settings.projects_dir = Some(d.path().join("projects"));
         app.backends.push(craft_anything_ai::BackendConfig {
-            name: "Claude Code".into(),
+            name: "OpenCode".into(),
             kind: craft_anything_ai::BackendKind::AgentCli,
-            model: "claude-code".into(),
+            model: "opencode".into(),
             base_url: None,
             ssh_host: None,
             enabled: true,
         });
-        app.builder = Some("Claude Code".into());
+        app.builder = Some("OpenCode".into());
         app.state.make.request = "A notes app".into();
         app.pending_make_checks = 1;
         app.start_make();
@@ -5047,14 +5048,14 @@ mod tests {
         let mut app = crate::demo::app(crate::demo::engine(craft_anything_engine::Mode::Beginner, true));
         app.settings.projects_dir = Some(d.path().join("projects"));
         app.backends.push(craft_anything_ai::BackendConfig {
-            name: "Claude Code".into(),
+            name: "OpenCode".into(),
             kind: craft_anything_ai::BackendKind::AgentCli,
-            model: "claude-code".into(),
+            model: "opencode".into(),
             base_url: None,
             ssh_host: None,
             enabled: true,
         });
-        app.builder = Some("Claude Code".into());
+        app.builder = Some("OpenCode".into());
         app.state.make.request = "A notes app".into();
         app.pending_make_checks = 1;
         app.start_make();
@@ -5121,9 +5122,9 @@ mod tests {
 
     #[test]
     fn a_fix_that_names_a_command_offers_it() {
-        let hint = craft_anything_ai::cli_agents::sign_in_hint("Not logged in").unwrap();
-        assert_eq!(command_in(&hint), Some("claude auth login"));
-        assert_eq!(command_in("Run `codex login` in a terminal."), Some("codex login"));
+        let hint = craft_anything_ai::cli_agents::adapter_for("grok").sign_in_fix().unwrap();
+        assert_eq!(command_in(&hint), Some("grok login"));
+        assert_eq!(command_in("Run `kimi login` in a terminal."), Some("kimi login"));
         for none in ["Try again later.", "Files go in `app/`.", "An `unclosed quote"] {
             assert_eq!(command_in(none), None, "{none}");
         }

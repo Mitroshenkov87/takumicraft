@@ -65,17 +65,12 @@ fn detected(suggestion: BackendConfig, reason: DetectReason, needs_key: bool) ->
 /// Environment keys that are set.
 pub fn env_keys(get: impl Fn(&str) -> Option<String>) -> Vec<Detected> {
     let mut out = Vec::new();
-    for (var, name, kind, model) in [
-        ("ANTHROPIC_API_KEY", "Claude", BackendKind::Anthropic, crate::anthropic::DEFAULT_MODEL),
-        ("OPENAI_API_KEY", "OpenAI", BackendKind::Openai, crate::openai::OPENAI_DEFAULT_MODEL),
-        ("OPENROUTER_API_KEY", "OpenRouter", BackendKind::Openrouter, crate::openai::OPENROUTER_DEFAULT_MODEL),
-    ] {
-        if get(var).is_some_and(|v| !v.trim().is_empty()) {
-            out.push(detected(cfg(name, kind, model), DetectReason::FoundInEnvironment { variable: var.into() }, false));
-        }
+    let (var, name, kind, model) = ("OPENROUTER_API_KEY", "OpenRouter", BackendKind::Openrouter, crate::openai::OPENROUTER_DEFAULT_MODEL);
+    if get(var).is_some_and(|v| !v.trim().is_empty()) {
+        out.push(detected(cfg(name, kind, model), DetectReason::FoundInEnvironment { variable: var.into() }, false));
     }
-    // Hosted APIs we know by name. Offered only when their key is already set, like OpenAI and
-    // Anthropic, so a paid service is never advertised to someone who has no key for it.
+    // Hosted APIs we know by name. Offered only when their key is already set, so a paid service
+    // is never advertised to someone who has no key for it.
     for p in crate::providers::PROVIDERS {
         if let Some(var) = p.key_names().find(|var| get(var).is_some_and(|v| !v.trim().is_empty())) {
             out.push(detected(cfg_at(p.name, p.kind, p.default_model, p.base_url), DetectReason::FoundInEnvironment { variable: var.into() }, false));
@@ -218,9 +213,6 @@ fn detect_agent_clis(include: impl Fn(&str) -> bool, probe_timeout: Option<Durat
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DetectHint {
-    /// The Claude desktop app is installed, but not Claude Code, the `claude` command builds run:
-    /// "Claude" installed from its website wasn't found and nothing said why (#259).
-    ClaudeDesktopWithoutCli { app: PathBuf },
     /// LM Studio is installed (its folder is in the home folder), but no address its server may
     /// use answered: it had no row and nothing said why (#140).
     LmStudioServerOff,
@@ -229,16 +221,12 @@ pub enum DetectHint {
 impl DetectHint {
     pub fn message(&self) -> String {
         match self {
-            Self::ClaudeDesktopWithoutCli { app } => {
-                format!("The Claude desktop app is installed ({}), but Claude Code, the `claude` command-line tool building uses, isn't.", app.display())
-            }
             Self::LmStudioServerOff => "LM Studio is installed, but its local server isn't running.".to_string(),
         }
     }
 
     pub fn remediation(&self) -> &'static str {
         match self {
-            Self::ClaudeDesktopWithoutCli { .. } => "Install Claude Code apart from the desktop app, sign in to it once in a terminal, then look again.",
             Self::LmStudioServerOff => "Start the server in LM Studio, load a model, then look again.",
         }
     }
@@ -246,41 +234,7 @@ impl DetectHint {
 
 /// Hints for what [`agent_clis`] can't offer.
 pub fn hints() -> Vec<DetectHint> {
-    if crate::cli_agents::find_program("claude").is_some() {
-        return Vec::new();
-    }
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
-    let local_data = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
-    claude_desktop_app(home.as_deref(), local_data.as_deref()).map(|app| DetectHint::ClaudeDesktopWithoutCli { app }).into_iter().collect()
-}
-
-/// The Claude desktop app's Store package family (name and publisher id), whose folder Windows
-/// makes under `%LOCALAPPDATA%\Packages` for each person it's installed for.
-const CLAUDE_STORE_PACKAGE: &str = "Claude_pzs8sxrjxfjjc";
-
-/// Where the Claude desktop app is, if it's installed. On Windows the Store package leaves a
-/// `claude-desktop` app alias (a link that only `symlink_metadata` can read), or, with its app
-/// aliases turned off, only its package folder; the older installer leaves an `AnthropicClaude`
-/// folder. On macOS it's `Claude.app`. There's no Linux app.
-fn claude_desktop_app(home: Option<&std::path::Path>, local_data: Option<&std::path::Path>) -> Option<PathBuf> {
-    let places: Vec<PathBuf> = if cfg!(windows) {
-        let local_data = local_data.map(PathBuf::from).or_else(|| home.map(|h| h.join("AppData").join("Local")));
-        local_data
-            .into_iter()
-            .flat_map(|d| {
-                [
-                    d.join("Microsoft").join("WindowsApps").join("claude-desktop.exe"),
-                    d.join("AnthropicClaude").join("claude.exe"),
-                    d.join("Packages").join(CLAUDE_STORE_PACKAGE),
-                ]
-            })
-            .collect()
-    } else if cfg!(target_os = "macos") {
-        std::iter::once(PathBuf::from("/Applications/Claude.app")).chain(home.map(|h| h.join("Applications").join("Claude.app"))).collect()
-    } else {
-        Vec::new()
-    };
-    places.into_iter().find(|p| std::fs::symlink_metadata(p).is_ok())
+    Vec::new()
 }
 
 /// The most servers taken from OpenCode's settings.
@@ -340,7 +294,7 @@ pub(crate) fn on_this_network(url: &str) -> bool {
 
 /// The ports just above LM Studio's 1234, where its server goes when 1234 is taken or the person
 /// moved it (#73: 1235). Whatever answers there is checked like any other server: it must speak
-/// the OpenAI API and list models.
+/// the OpenAI-compatible API and list models.
 const LM_STUDIO_NEARBY: std::ops::RangeInclusive<u16> = 1235..=1239;
 
 /// Where LM Studio keeps its server settings, under the home folder (newer, then older versions).
@@ -615,7 +569,7 @@ pub fn detect_report() -> Detection {
 
 /// SSH aliases are suggestions, not proof that an agent is installed there.
 fn remote_agents(host: String) -> Vec<Detected> {
-    [("claude-code", "Claude Code"), ("opencode", "OpenCode")]
+    [("opencode", "OpenCode"), ("gemini-cli", "Gemini CLI")]
         .into_iter()
         .map(|(id, label)| {
             let mut c = cfg(&format!("{label} on {host}"), BackendKind::AgentCli, id);
@@ -631,39 +585,6 @@ mod model_id_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// #259: the desktop app is found where its installers put it, and nothing is made up where
-    /// there's none.
-    #[test]
-    fn the_claude_desktop_app_is_found_where_its_installers_put_it() {
-        let empty = tempfile::tempdir().unwrap();
-        let dir = tempfile::tempdir().unwrap();
-        let app = dir.path().join("AnthropicClaude").join("claude.exe");
-        std::fs::create_dir_all(app.parent().unwrap()).unwrap();
-        std::fs::write(&app, b"app").unwrap();
-        let mac = dir.path().join("Applications").join("Claude.app");
-        std::fs::create_dir_all(&mac).unwrap();
-        let found = claude_desktop_app(Some(dir.path()), Some(dir.path()));
-        if cfg!(windows) {
-            assert_eq!(found, Some(app));
-            assert_eq!(claude_desktop_app(Some(empty.path()), Some(empty.path())), None);
-            // The Store package's alias wins over an old install.
-            let alias = dir.path().join("Microsoft").join("WindowsApps").join("claude-desktop.exe");
-            std::fs::create_dir_all(alias.parent().unwrap()).unwrap();
-            std::fs::write(&alias, b"").unwrap();
-            assert_eq!(claude_desktop_app(None, Some(dir.path())), Some(alias));
-            // A Store install whose app aliases are turned off leaves only its package folder.
-            let store = tempfile::tempdir().unwrap();
-            let package = store.path().join("Packages").join(CLAUDE_STORE_PACKAGE);
-            std::fs::create_dir_all(&package).unwrap();
-            assert_eq!(claude_desktop_app(None, Some(store.path())), Some(package));
-        } else if cfg!(target_os = "linux") {
-            assert_eq!(found, None, "there's no Claude desktop app for Linux");
-        }
-        let hint = DetectHint::ClaudeDesktopWithoutCli { app: PathBuf::from("Claude") };
-        assert!(hint.message().contains("desktop app") && hint.message().contains("`claude`"), "{}", hint.message());
-        assert_eq!(serde_json::to_value(&hint).unwrap()["kind"], "claude_desktop_without_cli");
-    }
 
     /// #140: LM Studio installed with its server off had no row and no reason. Its folder in the home
     /// folder and nothing listening at its addresses give the hint. No folder, a probe there left
@@ -712,15 +633,15 @@ mod tests {
         assert_eq!(serde_json::to_value(&hint).unwrap()["kind"], "lm_studio_server_off");
     }
 
-    /// Non-Git SSH hosts offer both supported agent suggestions without probing the remote computer.
+    /// Non-Git SSH hosts offer supported agent suggestions without probing the remote computer.
     #[test]
-    fn ssh_hosts_offer_opencode_as_well_as_claude_code() {
+    fn ssh_hosts_offer_supported_agent_suggestions() {
         let found = remote_agents("test-box".into());
-        assert_eq!(found.iter().map(|d| d.suggestion.model.as_str()).collect::<Vec<_>>(), ["claude-code", "opencode"]);
-        let oc = &found[1].suggestion;
+        assert_eq!(found.iter().map(|d| d.suggestion.model.as_str()).collect::<Vec<_>>(), ["opencode", "gemini-cli"]);
+        let oc = &found[0].suggestion;
         assert_eq!(oc.name, "OpenCode on test-box");
         assert_eq!(oc.ssh_host.as_deref(), Some("test-box"));
-        assert_eq!(found[0].reason_parts, Some(DetectReason::SshHost { host: "test-box".into(), agent: "Claude Code".into() }));
+        assert_eq!(found[0].reason_parts, Some(DetectReason::SshHost { host: "test-box".into(), agent: "OpenCode".into() }));
     }
 
     #[test]
@@ -962,7 +883,7 @@ mod tests {
             assert!(on_this_network(url), "{url}");
         }
         for url in [
-            "https://api.openai.com/v1",
+            "https://api.moonshot.ai/v1",
             "http://8.8.8.8/v1",
             "ftp://127.0.0.1",
             "127.0.0.1:1234",

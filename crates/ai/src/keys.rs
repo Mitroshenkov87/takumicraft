@@ -61,8 +61,6 @@ pub fn fal_key(store: &KeyStore) -> Option<String> {
 /// The environment variable conventionally holding a key for this kind.
 pub fn env_var(kind: BackendKind) -> Option<&'static str> {
     match kind {
-        BackendKind::Anthropic => Some("ANTHROPIC_API_KEY"),
-        BackendKind::Openai => Some("OPENAI_API_KEY"),
         BackendKind::Openrouter => Some("OPENROUTER_API_KEY"),
         BackendKind::Gemini => Some("GEMINI_API_KEY"),
         BackendKind::OpenaiCompatible | BackendKind::AgentCli => None,
@@ -487,8 +485,8 @@ mod tests {
     fn file_fallback_is_labelled_and_private() {
         let dir = tempfile::tempdir().unwrap();
         let s = KeyStore::file_only(dir.path().join("ai-keys.toml"));
-        assert_eq!(s.set("Claude", "sk-test").unwrap(), "file");
-        assert_eq!(s.get("Claude").as_deref(), Some("sk-test"));
+        assert_eq!(s.set("Kimi", "sk-test").unwrap(), "file");
+        assert_eq!(s.get("Kimi").as_deref(), Some("sk-test"));
         let text = std::fs::read_to_string(dir.path().join("ai-keys.toml")).unwrap();
         assert!(text.starts_with("# Takumi Anything AI keys: FALLBACK STORE."));
         #[cfg(unix)]
@@ -496,8 +494,8 @@ mod tests {
             use std::os::unix::fs::PermissionsExt as _;
             assert_eq!(std::fs::metadata(dir.path().join("ai-keys.toml")).unwrap().permissions().mode() & 0o777, 0o600);
         }
-        s.delete("Claude").unwrap();
-        assert!(s.get("Claude").is_none());
+        s.delete("Kimi").unwrap();
+        assert!(s.get("Kimi").is_none());
         assert!(s.set("x", " ").is_err());
         assert_eq!(env_var(BackendKind::Openrouter), Some("OPENROUTER_API_KEY"));
         assert_eq!(env_var(BackendKind::Gemini), Some("GEMINI_API_KEY"));
@@ -510,15 +508,15 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("ai-keys.toml");
         let store = KeyStore::file_only(file.clone());
-        let env = |v: &str| (v == "OPENAI_API_KEY").then(|| "sk-env-old".to_string());
-        assert_eq!(store.resolve_with("OpenAI", BackendKind::Openai, env).as_deref(), Some("sk-env-old"));
-        assert_eq!(store.resolve_with("OpenAI", BackendKind::Openai, |_| Some("   ".into())), None);
+        let env = |v: &str| (v == "OPENROUTER_API_KEY").then(|| "sk-env-old".to_string());
+        assert_eq!(store.resolve_with("Router", BackendKind::Openrouter, env).as_deref(), Some("sk-env-old"));
+        assert_eq!(store.resolve_with("Router", BackendKind::Openrouter, |_| Some("   ".into())), None);
 
-        store.set("OpenAI", "sk-pasted-new").unwrap();
-        assert_eq!(store.resolve_with("OpenAI", BackendKind::Openai, env).as_deref(), Some("sk-pasted-new"));
+        store.set("Router", "sk-pasted-new").unwrap();
+        assert_eq!(store.resolve_with("Router", BackendKind::Openrouter, env).as_deref(), Some("sk-pasted-new"));
 
         let no_env = KeyStore::file_only_without_env(file);
-        assert_eq!(no_env.resolve_with("OpenAI", BackendKind::Openai, env).as_deref(), Some("sk-pasted-new"));
-        assert_eq!(no_env.resolve_with("Other", BackendKind::Openai, env), None);
+        assert_eq!(no_env.resolve_with("Router", BackendKind::Openrouter, env).as_deref(), Some("sk-pasted-new"));
+        assert_eq!(no_env.resolve_with("Other", BackendKind::Openrouter, env), None);
     }
 }

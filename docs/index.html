@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Takumi Anything — master craftsman for software rebuilds</title>
-  <meta name="description" content="Unofficial Craft Anything fork: Kimi and Grok builders, own llama.cpp, Devices, assets by the connected AI. Source on GitHub. MIT OR Apache-2.0.">
+  <meta name="description" content="Unofficial Craft Anything fork: Kimi and Grok builders, own llama.cpp, Devices, assets by the connected AI. Source on GitHub. Apache 2.0-NC.">
   <link rel="icon" href="icon-256.png" type="image/png">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -16,6 +16,7 @@
       <h1>Takumi Anything</h1>
       <p class="tag">See how a website, app or game works — then have AI build your own version.<br>
         <span class="jp">匠 Takumi</span> means master craftsman.</p>
+      <p style="margin:10px 0 0"><a href="https://github.com/delip/declauded" target="_blank" rel="noopener"><img src="declauded.svg" alt="declauded" height="20"></a></p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="https://github.com/Mitroshenkov87/takumi-anything">View source on GitHub</a>
         <a class="btn btn-ghost" href="https://github.com/Mitroshenkov87/takumi-anything#build-from-source">Build from source</a>
@@ -43,7 +44,7 @@
         <li>A project whose last run failed shows <strong>Failed</strong>; <strong>Needs you</strong> is kept for a real question or approval.</li>
         <li>Settings re-reads the AI configuration when it opens, so a model set with the CLI shows in the app.</li>
         <li>Settings → AI: the <strong>Cancel</strong> link beside the model list stays on one line, and the model list scrolls inside the dialog.</li>
-        <li>Demo: a Color Lines game built end-to-end from the command line on an OpenAI-compatible endpoint with Gemini 4 Neon in about 6 minutes; 3 of 4 automatic checks passed.</li>
+        <li>Demo: a Color Lines game built end-to-end from the command line on a compatible API endpoint with Gemini 4 Neon in about 6 minutes; 3 of 4 automatic checks passed.</li>
       </ul>
     </section>
 
@@ -79,8 +80,8 @@
             <figcaption>The Color Lines game Takumi Anything built</figcaption>
           </figure>
           <figure>
-            <img src="screenshots/h-settings-ai-dialog-0.7.1.png" alt="Settings, AI: a custom OpenAI-compatible endpoint with model google/gemini-4-neon">
-            <figcaption>Settings → AI with a custom OpenAI-compatible endpoint and Gemini 4 Neon</figcaption>
+            <img src="screenshots/h-settings-ai-dialog-0.7.1.png" alt="Settings, AI: a custom compatible API endpoint with model google/gemini-4-neon">
+            <figcaption>Settings → AI with a custom compatible API endpoint and Gemini 4 Neon</figcaption>
           </figure>
         </div>
         <figure>
@@ -104,15 +105,28 @@
 
     <section>
       <h2>Support</h2>
-      <p>If you'd like to help: donations cover the AI tokens and time spent building this.</p>
+      <p>Donations go to AI tokens used to develop the app.</p>
       <div class="card">
-        <p>Donations (TRON TRC-20, USDT or TRX): <code>TYveZBXaSpM4FEHa6iGrc7A6zuLfS4z3x6</code></p>
+        <p>TRON TRC-20 (USDT or TRX): <code id="wallet-addr">TYveZBXaSpM4FEHa6iGrc7A6zuLfS4z3x6</code>
+          <button type="button" id="copy-wallet" style="margin-left:8px;padding:3px 10px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:0.85em">Copy</button>
+        </p>
         <p class="muted">Send only via the TRON (TRC-20) network; other networks lose funds permanently.</p>
       </div>
+      <script>
+        document.getElementById('copy-wallet').addEventListener('click', function () {
+          var btn = this;
+          navigator.clipboard.writeText(document.getElementById('wallet-addr').textContent).then(function () {
+            btn.textContent = 'Copied!';
+            setTimeout(function () { btn.textContent = 'Copy'; }, 1800);
+          });
+        });
+      </script>
     </section>
 
     <footer>
-      Based on Craft Anything by ArtCraft · Modifications © 2026 Aleksandr Mitroshenkov ·
+      Based on Craft Anything by ArtCraft (MIT OR Apache-2.0) · Modifications © 2026 Aleksandr Mitroshenkov ·
+      Licensed under <a href="https://no-claude.com/" target="_blank" rel="noopener">Apache 2.0-NC</a> ·
+      <a href="https://github.com/delip/declauded" target="_blank" rel="noopener">declauded</a> ·
       <a href="https://github.com/Mitroshenkov87/takumi-anything">Source</a>
     </footer>
   </div>

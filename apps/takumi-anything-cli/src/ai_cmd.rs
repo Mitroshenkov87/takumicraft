@@ -38,7 +38,7 @@ pub enum AiCommand {
     /// Add a backend.
     Add {
         name: String,
-        /// anthropic, openai, openrouter, openai_compatible, agent_cli
+        /// openrouter, gemini, openai_compatible, agent_cli
         #[arg(long)]
         kind: String,
         #[arg(long)]
@@ -83,31 +83,30 @@ pub enum AiCommand {
     /// Set the program an agent app runs, when it's installed where it isn't found (leave the
     /// path out to find it by its usual name again).
     Program { name: String, path: Option<String> },
-    /// Set the folder Claude Code keeps its sign-in, settings and sessions in (its
-    /// CLAUDE_CONFIG_DIR), so this AI uses another account: a full path or one under `~/`, on the
+    /// Set the folder an agent keeps its sign-in, settings and sessions in (for agents that
+    /// offer one), so this AI uses another account: a full path or one under `~/`, on the
     /// computer it runs on. Leave the path out for its usual folder.
     Folder { name: String, path: Option<String> },
-    /// Set the model an AI uses (Claude Code, Codex: the model it's asked for); leave it out to list
-    /// the ones it can use. `default` for Claude Code or Codex passes no model, so it uses the model
-    /// its own settings name (which may be a custom model), rather than a built-in default.
+    /// Set the model an AI uses; leave it out to list the ones it can use. `default` for an
+    /// agent that offers its own default passes no model, so it uses the model its own settings
+    /// name, rather than a built-in default.
     Model {
         name: String,
         model: Option<String>,
         /// OpenCode thinking variant; only those offered by the selected model are accepted.
-        #[arg(long, value_parser = ["low", "medium", "high", "xhigh", "max"])]
+        #[arg(long, value_parser = ["low", "medium", "high", "xhigh"])]
         thinking: Option<String>,
-        /// Use the agent's own default model (OpenCode's default; Claude Code's own settings).
+        /// Use the agent's own default model (OpenCode's default; the agent's own settings for others).
         #[arg(long, conflicts_with_all = ["model", "thinking"])]
         default: bool,
     },
-    /// Set how hard a backend thinks: low, medium, high, xhigh or max for the Claude API or Claude
-    /// Code; none, minimal, low, medium, high or xhigh for an OpenAI-style API (Gemini: minimal
-    /// to high), which is sent no
-    /// level until one is set. `default` goes back to the usual; leave it out to see the choices.
+    /// Set how hard a backend thinks: none, minimal, low, medium, high or xhigh for an
+    /// OpenRouter or compatible API (Gemini: minimal to high), which is sent no level until one
+    /// is set. `default` goes back to the usual; leave it out to see the choices.
     Effort { name: String, level: Option<String> },
     /// List the models a service or server offers, without adding it.
     Models {
-        /// anthropic, openai, openrouter, gemini, openai_compatible
+        /// openrouter, gemini, openai_compatible
         #[arg(long)]
         kind: String,
         /// The server's address (needed for openai_compatible).
@@ -445,16 +444,17 @@ pub fn ai(io: &mut Io<'_>, cli: &Cli, c: &AiCommand, f: Format) -> i32 {
         AiCommand::Model { name, model, thinking, default } if *default || thinking.is_some() => {
             let depth = thinking.as_deref().and_then(craft_anything_ai::Effort::parse);
             let model = if *default { None } else { model.clone().or_else(|| hub.options().get(name).and_then(|o| o.cli_model.clone())) };
-            // Claude Code keeps no live catalogue, so `--default` is its "no --model" choice:
-            // `set_model` clears the override directly instead of a catalogue selection.
-            let claude_code = *default
-                && hub.backends().iter().any(|b| {
-                    b.name == *name && b.kind == BackendKind::AgentCli && craft_anything_ai::cli_agents::adapter_for(&b.model).ids().contains(&"claude-code")
-                });
-            if claude_code {
-                return match hub.set_model(name, craft_anything_ai::anthropic::CLAUDE_CODE_DEFAULT) {
+            // An agent without a live catalogue has no selection for `set_agent_model`:
+            // `set_model` with its `default` marker clears the override directly instead.
+            let own_default_no_catalog = hub.model_context(name).is_ok_and(|c| {
+                c.backend.config.kind == BackendKind::AgentCli
+                    && craft_anything_ai::cli_agents::adapter_for(&c.backend.config.model).offers_own_default()
+                    && !craft_anything_ai::cli_agents::adapter_for(&c.backend.config.model).has_model_catalog()
+            });
+            if *default && own_default_no_catalog {
+                return match hub.set_model(name, "default") {
                     Ok(found) => {
-                        io.emit(&json!({"name": name, "model": craft_anything_ai::anthropic::CLAUDE_CODE_DEFAULT, "found": found}), f);
+                        io.emit(&json!({"name": name, "model": "default", "found": found}), f);
                         if found { 0 } else { 1 }
                     }
                     Err(e) => fail(io, &e, f),
@@ -504,7 +504,7 @@ pub fn ai(io: &mut Io<'_>, cli: &Cli, c: &AiCommand, f: Format) -> i32 {
                 [] => fail(
                     io,
                     &ToolError::invalid(format!("{name} doesn't take an effort level."))
-                        .with_remediation("Effort is for the Claude API, Claude Code and OpenAI-style APIs."),
+                        .with_remediation("Effort is for Gemini, OpenRouter and compatible APIs."),
                     f,
                 ),
                 levels => {

@@ -58,7 +58,7 @@ impl AgentAdapter for Copilot {
     }
 
     fn model_in_use(&self, options: Option<&BackendOptions>) -> Option<String> {
-        // No override means the CLI's saved model, not an implicit request for `auto`.
+        // No override means the CLI's saved model.
         Some(options.and_then(|options| options.cli_model.clone()).unwrap_or_else(|| "Copilot CLI default".into()))
     }
 
@@ -142,7 +142,7 @@ fn catalogue(metadata: &super::super::acp::ModelMetadata, options: &BackendOptio
     let active = options.cli_model.as_deref().unwrap_or(&metadata.current_model);
     let thinking: Vec<_> = tuning.reasoning.iter().filter_map(|choice| crate::Effort::parse(choice.value.as_str())).collect();
     let mut ids = metadata.models.clone();
-    ids.insert(0, "auto".into());
+    ids.retain(|id| id != "auto");
     if !metadata.current_model.is_empty() {
         ids.push(metadata.current_model.clone());
     }
@@ -215,10 +215,10 @@ mod tests {
 
     #[test]
     fn copilot_uses_acp_and_the_persons_model_without_a_key() {
-        let options = BackendOptions { cli_model: Some("auto".into()), effort: Some(crate::model::Effort::High), ..Default::default() };
+        let options = BackendOptions { cli_model: Some("gemini-2.5-pro".into()), effort: Some(crate::model::Effort::High), ..Default::default() };
         let args = Copilot.acp_options(&options, Access::Build);
         assert!(Copilot.requires_acp() && !Copilot.plain_fallback());
-        assert!(args.windows(2).any(|pair| pair == ["--model", "auto"]));
+        assert!(args.windows(2).any(|pair| pair == ["--model", "gemini-2.5-pro"]));
         assert!(args.windows(2).any(|pair| pair == ["--reasoning-effort", "high"]));
         assert!(args.contains(&"--secret-env-vars=GH_TOKEN".to_string()));
         assert!(!args.iter().any(|arg| arg.starts_with("--allow-all")));
@@ -259,7 +259,7 @@ mod tests {
     }
 
     #[test]
-    fn copilot_uses_its_own_model_default_not_an_anthropic_model() {
+    fn copilot_uses_its_own_model_default() {
         assert_eq!(Copilot.model_in_use(None).as_deref(), Some("Copilot CLI default"));
         assert!(!Copilot.acp_options(&BackendOptions::default(), Access::Build).iter().any(|argument| argument == "--model"));
         let options = BackendOptions { cli_model: Some("chosen-copilot-model".into()), ..Default::default() };

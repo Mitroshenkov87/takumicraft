@@ -15,35 +15,42 @@ fn opencode_cli_lists_supported_depths_and_rejects_unsupported_choices() {
     use std::os::unix::fs::PermissionsExt;
     let cfg = tempfile::tempdir().unwrap();
     let program = cfg.path().join("agent");
-    let response = json!({"data":[{"id":"model","providerID":"test","name":"Test model","enabled":true,"type":"chat","variants":[{"id":"low"},{"id":"max"}]}]});
+    let response =
+        json!({"data":[{"id":"model","providerID":"test","name":"Test model","enabled":true,"type":"chat","variants":[{"id":"low"},{"id":"xhigh"}]}]});
     std::fs::write(&program, format!("#!/bin/sh\ncat <<'MODELS'\n{response}\nMODELS\n")).unwrap();
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
     assert!(cli(&["ai", "add", "OpenCode", "--kind", "agent_cli", "--model", "opencode"], cfg.path()).success);
     assert!(cli(&["ai", "program", "OpenCode", program.to_str().unwrap()], cfg.path()).success);
     let listing = cli(&["ai", "model", "OpenCode", "--format", "json"], cfg.path());
     let list: Value = serde_json::from_slice(&listing.stdout).unwrap();
-    assert_eq!(list["models"][0]["thinking"], json!(["low", "max"]));
-    assert!(cli(&["ai", "model", "OpenCode", "test/model", "--thinking", "max"], cfg.path()).success);
-    assert!(!cli(&["ai", "model", "OpenCode", "--thinking", "xhigh"], cfg.path()).success);
+    assert_eq!(list["models"][0]["thinking"], json!(["low", "xhigh"]));
+    assert!(cli(&["ai", "model", "OpenCode", "test/model", "--thinking", "xhigh"], cfg.path()).success);
+    assert!(!cli(&["ai", "model", "OpenCode", "--thinking", "medium"], cfg.path()).success);
+    assert!(!cli(&["ai", "model", "OpenCode", "--thinking", "max"], cfg.path()).success);
     let saved = std::fs::read_to_string(cfg.path().join("config.toml")).unwrap();
-    assert!(saved.contains("cli_thinking = \"max\""), "invalid choices must not replace the saved choice");
+    assert!(saved.contains("cli_thinking = \"xhigh\""), "invalid choices must not replace the saved choice: {saved}");
     assert!(cli(&["ai", "model", "OpenCode", "--default"], cfg.path()).success);
     let saved = std::fs::read_to_string(cfg.path().join("config.toml")).unwrap();
     assert!(!saved.contains("cli_model") && !saved.contains("cli_thinking"));
     assert_eq!(cli(&["ai", "model", "OpenCode", "test/model", "--default"], cfg.path()).code, Some(2));
 }
 
-/// `ai model <Claude Code> --default` clears an explicit model through the same path as the
-/// positional `default`, with no model-discovery run (Claude Code has no catalogue).
+/// `ai model <agent> --default` and positional `default` clear an explicit model for an agent
+/// that offers its own default, without running model discovery (it has no live catalogue).
 #[test]
-fn claude_code_default_clears_the_model_without_discovery() {
+fn own_default_clears_the_model_without_discovery() {
     let cfg = tempfile::tempdir().unwrap();
-    for (name, agent) in [("Claude Code", "claude-code"), ("Claude", "claude")] {
-        assert!(cli(&["ai", "add", name, "--kind", "agent_cli", "--model", agent], cfg.path()).success);
+    assert!(cli(&["ai", "add", "Harness A", "--kind", "agent_cli", "--model", "dsh"], cfg.path()).success);
+    assert!(cli(&["ai", "add", "Harness B", "--kind", "agent_cli", "--model", "deepseek-harness"], cfg.path()).success);
+    for (name, how) in [("Harness A", "flag"), ("Harness B", "positional")] {
         assert!(cli(&["ai", "model", name, "my-custom-model"], cfg.path()).success);
         let saved = std::fs::read_to_string(cfg.path().join("config.toml")).unwrap();
         assert!(saved.contains("my-custom-model"), "{saved}");
-        assert!(cli(&["ai", "model", name, "--default"], cfg.path()).success);
+        if how == "flag" {
+            assert!(cli(&["ai", "model", name, "--default"], cfg.path()).success);
+        } else {
+            assert!(cli(&["ai", "model", name, "default"], cfg.path()).success);
+        }
         let saved = std::fs::read_to_string(cfg.path().join("config.toml")).unwrap();
         assert!(!saved.contains("cli_model"), "{saved}");
     }
@@ -92,7 +99,7 @@ fn ai_request_rate_reads_changes_and_clears_an_api_backends_limit() {
     let config = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| cli(args, config.path());
     assert!(run(&["ai", "add", "Local", "--kind", "openai_compatible", "--model", "test"]).success);
-    assert!(run(&["ai", "add", "Claude Code", "--kind", "agent_cli", "--model", "claude-code"]).success);
+    assert!(run(&["ai", "add", "Gemini CLI", "--kind", "agent_cli", "--model", "gemini-cli"]).success);
     let read_rate = || {
         let output = run(&["ai", "request-rate", "Local", "--format", "json"]);
         assert!(output.success);
@@ -102,7 +109,7 @@ fn ai_request_rate_reads_changes_and_clears_an_api_backends_limit() {
     assert!(run(&["ai", "request-rate", "Local", "120"]).success);
     assert_eq!(read_rate(), 120);
     assert!(!run(&["ai", "request-rate", "Local", "4294967296"]).success);
-    assert!(!run(&["ai", "request-rate", "Claude Code", "120"]).success);
+    assert!(!run(&["ai", "request-rate", "Gemini CLI", "120"]).success);
     assert!(!run(&["ai", "request-rate", "Unknown", "120"]).success);
     assert_eq!(read_rate(), 120);
     assert!(run(&["ai", "request-rate", "Local", "0"]).success);
@@ -117,8 +124,8 @@ fn ai_tools_reads_changes_and_clears_an_api_backends_tool_list() {
     let config = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| cli(args, config.path());
     assert!(run(&["ai", "add", "Local", "--kind", "openai_compatible", "--model", "test"]).success);
-    assert!(run(&["ai", "add", "Paid", "--kind", "anthropic", "--model", "test"]).success);
-    assert!(run(&["ai", "add", "Claude Code", "--kind", "agent_cli", "--model", "claude-code"]).success);
+    assert!(run(&["ai", "add", "Paid", "--kind", "openrouter", "--model", "test"]).success);
+    assert!(run(&["ai", "add", "Gemini CLI", "--kind", "agent_cli", "--model", "gemini-cli"]).success);
     let read = |name: &str| {
         let output = run(&["ai", "tools", name, "--format", "json"]);
         assert!(output.success, "{}", String::from_utf8_lossy(&output.stdout));
@@ -132,7 +139,7 @@ fn ai_tools_reads_changes_and_clears_an_api_backends_tool_list() {
     assert_eq!(read("Local")["tools"], "full");
     assert!(std::fs::read_to_string(config.path().join("config.toml")).unwrap().contains("tools = \"full\""));
     assert!(!run(&["ai", "tools", "Local", "some"]).success);
-    assert!(!run(&["ai", "tools", "Claude Code", "lean"]).success);
+    assert!(!run(&["ai", "tools", "Gemini CLI", "lean"]).success);
     assert!(!run(&["ai", "tools", "Unknown", "lean"]).success);
     assert_eq!(read("Local")["tools"], "full");
     assert!(run(&["ai", "tools", "Local", "auto"]).success);
@@ -155,26 +162,26 @@ fn ai_key_reports_replaces_and_forgets_without_printing_the_key() {
             .unwrap()
     };
 
-    assert!(run(&["ai", "add", "OpenAI", "--kind", "openai", "--model", "gpt-test", "--key-stdin"], "sk-old").success);
-    let status = run(&["ai", "key", "OpenAI", "--format", "json"], "");
+    assert!(run(&["ai", "add", "OpenRouter", "--kind", "openrouter", "--model", "moonshotai/kimi-k3.1-pro", "--key-stdin"], "sk-old").success);
+    let status = run(&["ai", "key", "OpenRouter", "--format", "json"], "");
     let v: Value = serde_json::from_slice(&status.stdout).unwrap();
     assert_eq!(v["key_saved"], true, "{v}");
     assert!(!String::from_utf8_lossy(&status.stdout).contains("sk-old"));
 
-    let replaced = run(&["ai", "key", "OpenAI", "--key-stdin", "--format", "json"], "sk-new");
+    let replaced = run(&["ai", "key", "OpenRouter", "--key-stdin", "--format", "json"], "sk-new");
     let v: Value = serde_json::from_slice(&replaced.stdout).unwrap();
     assert_eq!((v["key_saved"].as_bool(), v["changed"].as_str()), (Some(true), Some("replaced")), "{v}");
     assert!(!String::from_utf8_lossy(&replaced.stdout).contains("sk-old") && !String::from_utf8_lossy(&replaced.stdout).contains("sk-new"));
 
-    let forgotten = run(&["ai", "key", "OpenAI", "--forget", "--format", "json"], "");
+    let forgotten = run(&["ai", "key", "OpenRouter", "--forget", "--format", "json"], "");
     let v: Value = serde_json::from_slice(&forgotten.stdout).unwrap();
     assert_eq!((v["key_saved"].as_bool(), v["changed"].as_str()), (Some(false), Some("forgotten")), "{v}");
-    let status = run(&["ai", "key", "OpenAI", "--format", "json"], "");
+    let status = run(&["ai", "key", "OpenRouter", "--format", "json"], "");
     let v: Value = serde_json::from_slice(&status.stdout).unwrap();
     assert_eq!(v["key_saved"], false, "{v}");
 
     let from_env = Process::new(env!("CARGO_BIN_EXE_takumi-anything-cli"))
-        .args(["ai", "key", "OpenAI", "--key-env", "CRAFT_TEST_KEY", "--format", "json"])
+        .args(["ai", "key", "OpenRouter", "--key-env", "CRAFT_TEST_KEY", "--format", "json"])
         .env("TAKUMI_ANYTHING_CONFIG_DIR", cfg.path())
         .env("CRAFT_ANYTHING_NO_KEYCHAIN", "1")
         .env("CRAFT_TEST_KEY", "sk-env")

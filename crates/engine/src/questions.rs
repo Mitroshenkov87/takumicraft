@@ -121,7 +121,7 @@ mod tests {
     use crate::workspace::TargetRef;
 
     fn asked(q: &str, after: usize) -> AskedQuestion {
-        AskedQuestion::new(q.into(), "in src".into(), true, "Claude".into(), None, after)
+        AskedQuestion::new(q.into(), "in src".into(), true, "Kimi".into(), None, after)
     }
 
     #[test]
@@ -153,7 +153,7 @@ mod tests {
     /// Kept before the mode was recorded: it may have come from inside the original.
     #[test]
     fn a_question_kept_without_its_mode_counts_as_deep() {
-        let old: AskedQuestion = serde_json::from_str(r#"{"question":"q","answer":"a","from_session":true,"backend":"Claude","after":0,"at_ms":1}"#).unwrap();
+        let old: AskedQuestion = serde_json::from_str(r#"{"question":"q","answer":"a","from_session":true,"backend":"Kimi","after":0,"at_ms":1}"#).unwrap();
         assert!(old.deep);
     }
 

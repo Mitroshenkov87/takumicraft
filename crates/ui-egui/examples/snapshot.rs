@@ -102,7 +102,7 @@ fn main() {
             let mut a = demo::app(demo::engine(Mode::Beginner, false));
             a.state.first_run = FirstRunStep::Brain;
             a.detected = Some(demo::detected());
-            a.state.backend = Some("Claude Code".into());
+            a.state.backend = Some("Gemini CLI".into());
             a.backends.clear();
             a
         });
@@ -163,7 +163,7 @@ fn main() {
         render(&out, "first-run-done", w, h, scale, || {
             let mut a = demo::app(demo::engine(Mode::Beginner, false));
             a.state.first_run = FirstRunStep::Done;
-            a.state.backend = Some("Claude Code".into());
+            a.state.backend = Some("Gemini CLI".into());
             a
         });
     }
@@ -501,12 +501,12 @@ fn main() {
         a.asset_keys = Some([(craft_anything_engines::assets::fal::ID.to_string(), false)].into());
         let b = |name: &str, kind, model: &str| BackendConfig { name: name.into(), kind, model: model.into(), base_url: None, ssh_host: None, enabled: true };
         a.backends = vec![
-            b("Claude Code", BackendKind::AgentCli, "claude-code"),
+            b("Gemini CLI", BackendKind::AgentCli, "gemini-cli"),
             b("Kimi K3.1 Pro (OpenRouter)", BackendKind::Openrouter, "moonshotai/kimi-k3.1-pro"),
-            b("Claude", BackendKind::Anthropic, "claude-opus-5-5"),
+            b("OpenRouter", BackendKind::Openrouter, "moonshotai/kimi-k3.1-pro"),
         ];
-        a.state.backend = Some("Claude".into());
-        a.builder = Some("Claude Code".into());
+        a.state.backend = Some("OpenRouter".into());
+        a.builder = Some("Gemini CLI".into());
         a.extractor = Some("Kimi K3.1 Pro (OpenRouter)".into());
         if error {
             a.toast("Couldn't save C:/Users/me/AppData/Roaming/takumi-anything/config.toml: access is denied.", true);

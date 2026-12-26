@@ -6,7 +6,7 @@ const TEST: &str = "a_registration_by_bare_name_is_looked_up_on_path";
 const INNER_HOME: &str = "CRAFT_ANYTHING_TEST_DOCTOR_HOME";
 const INNER_CLI: &str = "CRAFT_ANYTHING_TEST_DOCTOR_CLI";
 
-/// Doctor's verdict on Claude Code's registration, worked out in a copy of this test started with
+/// Doctor's verdict on Gemini CLI's registration, worked out in a copy of this test started with
 /// only `path_dir` on PATH, in the CLI's folder. Home and the local app folder point into the
 /// test's own folder, so no real install is found.
 fn registration(home: &Path, cli: &Path, path_dir: &Path) -> Check {
@@ -32,16 +32,15 @@ fn registration(home: &Path, cli: &Path, path_dir: &Path) -> Check {
     serde_json::from_str(line).unwrap()
 }
 
-/// A registration may name the CLI by its bare name, as `claude mcp add -s user takumi-anything --
-/// takumi-anything-cli mcp` writes it. The app finds it on PATH, and so does doctor now instead of
+/// A registration may name the CLI by its bare name, as a CLI's own `mcp add` command writes it. The app finds it on PATH, and so does doctor now instead of
 /// calling it missing. With nothing on PATH it is still missing, even when doctor runs in the
 /// CLI's own folder.
 #[test]
 fn a_registration_by_bare_name_is_looked_up_on_path() {
     if let (Some(home), Some(cli)) = (std::env::var_os(INNER_HOME), std::env::var_os(INNER_CLI)) {
         let req =
-            DoctorRequest { clients: vec!["claude_code".into()], cli_path: Some(PathBuf::from(cli)), self_test: false, engines: false, ..Default::default() };
-        let check = doctor(&Host::with_home(PathBuf::from(home)), &req).checks.into_iter().find(|c| c.name == "registration:claude_code").unwrap();
+            DoctorRequest { clients: vec!["gemini_cli".into()], cli_path: Some(PathBuf::from(cli)), self_test: false, engines: false, ..Default::default() };
+        let check = doctor(&Host::with_home(PathBuf::from(home)), &req).checks.into_iter().find(|c| c.name == "registration:gemini_cli").unwrap();
         println!("CHECK {}", serde_json::to_string(&check).unwrap());
         return;
     }
@@ -61,7 +60,8 @@ fn a_registration_by_bare_name_is_looked_up_on_path() {
         use std::os::unix::fs::PermissionsExt as _;
         std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
-    std::fs::write(home.join(".claude.json"), r#"{"mcpServers": {"takumi-anything": {"command": "takumi-anything-cli", "args": ["mcp"]}}}"#).unwrap();
+    std::fs::create_dir_all(home.join(".gemini")).unwrap();
+    std::fs::write(home.join(".gemini/settings.json"), r#"{"mcpServers": {"takumi-anything": {"command": "takumi-anything-cli", "args": ["mcp"]}}}"#).unwrap();
 
     let on_path = registration(home, &cli, &bin);
     assert_ne!(on_path.status, CheckStatus::Fail, "{on_path:?}");

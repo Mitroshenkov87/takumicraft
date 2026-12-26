@@ -13,7 +13,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 const TABS: [(SettingsTab, &str, &str); 8] = [
     (SettingsTab::General, "General", "Mode"),
     (SettingsTab::Engines, "Engines", "Clean room / Deep"),
-    (SettingsTab::Ai, "AI", "Claude"),
+    (SettingsTab::Ai, "AI", "OpenRouter"),
     (SettingsTab::LocalAi, "Local AI", "Install the engine"),
     (SettingsTab::Builds, "Builds", "Good enough"),
     (SettingsTab::Plugins, "Plugins", "No plugins yet."),
@@ -93,7 +93,7 @@ fn settings_fits_and_remains_usable_in_each_viewport_and_language() {
                     // failing. The interaction checks below exercise actual clicks and keyboard input.
                     h.state_mut().state.settings_tab = tab;
                     h.run_steps(4);
-                    h.get_by_label(&i18n::tr(content));
+                    assert!(h.get_all_by_label(&i18n::tr(content)).next().is_some(), "{lang}/{name}/{label}: missing {content}");
                     let dialog = modal(&h);
                     if !viewport.expand(0.5).contains_rect(dialog) {
                         failures.push(format!("{lang}/{name}/{label}: modal {dialog:?} exceeds {viewport:?}"));
@@ -584,7 +584,7 @@ fn navigation_and_editing(mode: Mode) {
         h.get_by_label(label).click();
         h.run_steps(3);
         assert_eq!(h.state().state.settings_tab, tab);
-        h.get_by_label(content);
+        assert!(h.get_all_by_label(content).next().is_some(), "missing {content} on {label}");
         assert_eq!(h.get_by_label("Close").rect(), close, "header stays pinned on {label}");
     }
     // Tab reaches the next tab and brings it into view; Enter activates it.

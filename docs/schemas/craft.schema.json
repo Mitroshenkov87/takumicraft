@@ -13,7 +13,7 @@
       "default": null
     },
     "agent_session_by": {
-      "description": "The coding agent that saved `agent_session` (`claude-code`, `codex`…); none: saved before\nthis was kept.",
+      "description": "The coding agent that saved `agent_session` (`kimi-code`, `opencode`…); none: saved before\nthis was kept.",
       "type": [
         "string",
         "null"

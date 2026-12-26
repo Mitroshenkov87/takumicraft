@@ -4,7 +4,7 @@ description = "Native platform services for Takumi Anything: owned processes, ca
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish = false
 
 # The workspace lints, except that `unsafe_code` is "deny" instead of "forbid", so the one module

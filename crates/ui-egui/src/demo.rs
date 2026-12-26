@@ -151,9 +151,9 @@ pub fn app(engine: Arc<Engine>) -> CraftApp {
     app.persist = false;
     app.headless = true;
     app.backends = vec![BackendConfig {
-        name: "Claude".into(),
-        kind: BackendKind::Anthropic,
-        model: "claude-opus-5-5".into(),
+        name: "OpenRouter".into(),
+        kind: BackendKind::Openrouter,
+        model: "moonshotai/kimi-k3.1-pro".into(),
         base_url: None,
         ssh_host: None,
         enabled: true,
@@ -166,13 +166,13 @@ pub fn app(engine: Arc<Engine>) -> CraftApp {
 pub fn fill_ask(app: &mut CraftApp) {
     deep(app);
     app.state.screen = Screen::Ask;
-    app.state.backend = Some("Claude".into());
+    app.state.backend = Some("OpenRouter".into());
     app.state.chat = vec![
         ChatItem::User("How does the % key work?".into()),
         ChatItem::Tool { call_id: "c1".into(), tool: "native_strings_browse".into(), ok: Some(true), summary: "Found the word \"percent\" next to a function.".into(), evidence_id: None, evidence: None },
         ChatItem::Assistant {
             text: "Short version: **% just divides by 100.**\n\nWhen you press the key, the program runs one small function. It reads the number on the display, divides it by 100, and puts the answer back on screen. There's no special maths library involved.\n\n- The function sits right next to the other key handlers.\n- It's only a few bytes of code, so there's nothing hidden.".into(),
-            backend: Some("Claude".into()),
+            backend: Some("OpenRouter".into()),
             streaming: false,
         },
     ];
@@ -203,11 +203,11 @@ pub fn fill_workbench(app: &mut CraftApp) {
         app.state.views.insert(CenterTab::PseudoC, Fill::Ready(Box::new(e)));
     }
     app.state.right = RightTab::Evidence;
-    app.state.backend = Some("Claude".into());
+    app.state.backend = Some("OpenRouter".into());
     app.state.chat = vec![
         ChatItem::User("Where is the update check called from?".into()),
         ChatItem::Tool { call_id: "x1".into(), tool: "native_function_callers_list".into(), ok: Some(true), summary: "1 caller: main+0x8c".into(), evidence_id: None, evidence: None },
-        ChatItem::Assistant { text: "`check_for_updates` (0x401cf0) is called once, from `main` at 0x4010bc, after the window opens. It calls `http_get` with the URL string at offset 0x78.".into(), backend: Some("Claude".into()), streaming: false },
+        ChatItem::Assistant { text: "`check_for_updates` (0x401cf0) is called once, from `main` at 0x4010bc, after the window opens. It calls `http_get` with the URL string at offset 0x78.".into(), backend: Some("OpenRouter".into()), streaming: false },
     ];
 }
 
@@ -222,8 +222,8 @@ pub fn detected() -> Vec<Detected> {
     let cfg = |name: &str, kind, model: &str| BackendConfig { name: name.into(), kind, model: model.into(), base_url: None, ssh_host: None, enabled: true };
     vec![
         Detected {
-            suggestion: cfg("Claude Code", BackendKind::AgentCli, "claude-code"),
-            reason: "Found the claude command on this computer.".into(),
+            suggestion: cfg("OpenCode", BackendKind::AgentCli, "opencode"),
+            reason: "Found the opencode command on this computer.".into(),
             needs_key: false,
             reason_parts: None,
         },
@@ -234,7 +234,7 @@ pub fn detected() -> Vec<Detected> {
             reason_parts: None,
         },
         Detected {
-            suggestion: cfg("OpenRouter", BackendKind::Openrouter, "auto"),
+            suggestion: cfg("OpenRouter", BackendKind::Openrouter, craft_anything_ai::openai::OPENROUTER_DEFAULT_MODEL),
             reason: "Use any model through one key.".into(),
             needs_key: true,
             reason_parts: None,
@@ -290,14 +290,8 @@ fn workspace(slug: &str, name: &str, request: &str, target: TargetRef, status: S
 
 /// A few projects on Home, and an agent app ready to build.
 pub fn fill_projects(app: &mut CraftApp) {
-    app.backends = vec![BackendConfig {
-        name: "Claude Code".into(),
-        kind: BackendKind::AgentCli,
-        model: "claude-code".into(),
-        base_url: None,
-        ssh_host: None,
-        enabled: true,
-    }];
+    app.backends =
+        vec![BackendConfig { name: "OpenCode".into(), kind: BackendKind::AgentCli, model: "opencode".into(), base_url: None, ssh_host: None, enabled: true }];
     app.state.make.url = "https://example.com".into();
     app.state.make.request = "Recreate this website".into();
     app.projects = vec![
@@ -326,14 +320,8 @@ pub fn fill_project(app: &mut CraftApp) {
         ..CheckResult::new(CheckResult::WEB_VISUAL, 1, true, "1440 px: 95% alike (page height 900 vs 912 px); 390 px: 92% alike (page height 900 vs 940 px)")
     };
     ws.manifest.checks.push(check.clone());
-    app.backends = vec![BackendConfig {
-        name: "Claude Code".into(),
-        kind: BackendKind::AgentCli,
-        model: "claude-code".into(),
-        base_url: None,
-        ssh_host: None,
-        enabled: true,
-    }];
+    app.backends =
+        vec![BackendConfig { name: "OpenCode".into(), kind: BackendKind::AgentCli, model: "opencode".into(), base_url: None, ssh_host: None, enabled: true }];
     app.state.feed = vec![
         FeedItem::User(UserItem::Text("Recreate this website".into())),
         FeedItem::Step { step: Step::Study, text: "Opening https://example.com in a private browser…".into() },

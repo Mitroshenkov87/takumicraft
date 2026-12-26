@@ -78,7 +78,7 @@ impl AgentAdapter for OpenCode {
         // A private server reads this run's `OPENCODE_CONFIG`; the background service would not.
         let mut a = vec!["run".to_string(), "--standalone".to_string()];
         // A builder works unattended: what OpenCode would stop to ask is allowed, unless its own
-        // settings deny it (as Codex gets a workspace-write sandbox).
+        // settings deny it.
         if cx.builder {
             a.push("--auto".into());
         }
@@ -406,9 +406,8 @@ mod tests {
     #[test]
     fn the_prompt_goes_to_run_on_stdin() {
         assert_eq!(args(false, &BackendOptions::default()), ["run", "--standalone", "--format", "json"]);
-        let options =
-            BackendOptions { cli_model: Some("anthropic/claude-sonnet-4-5".into()), args: vec!["--agent".into(), "build".into()], ..Default::default() };
-        assert_eq!(args(true, &options), ["run", "--standalone", "--auto", "--model", "anthropic/claude-sonnet-4-5", "--agent", "build", "--format", "json"]);
+        let options = BackendOptions { cli_model: Some("deepseek/deepseek-r1".into()), args: vec!["--agent".into(), "build".into()], ..Default::default() };
+        assert_eq!(args(true, &options), ["run", "--standalone", "--auto", "--model", "deepseek/deepseek-r1", "--agent", "build", "--format", "json"]);
         assert!(OpenCode.prompt_on_stdin());
         assert_eq!(OpenCode.stdin_text("PRE ", "make a game"), "PRE make a game");
         assert!(AgentAdapters::built_in().for_agent("opencode").ids().contains(&"opencode"), "registered, not the plain adapter");

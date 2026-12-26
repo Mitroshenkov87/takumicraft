@@ -288,7 +288,7 @@ mod tests {
         );
         options.cli_thinking = Some(crate::Effort::Xhigh);
         assert!(models::validate(&options, &models).is_ok());
-        options.cli_thinking = Some(crate::Effort::Max);
+        options.cli_thinking = Some(crate::Effort::None);
         assert!(models::validate(&options, &models).is_err());
     }
 

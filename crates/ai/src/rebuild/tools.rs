@@ -105,7 +105,7 @@ pub fn specs() -> Vec<ToolSpec> {
         ToolSpec {
             id: QUESTION_TOOL,
             title: "Ask about a build",
-            summary: "Ask a question about a project's build (\"where are the latest files?\", \"why this engine?\") without starting a build or a round, and without changing anything. Claude Code answers from a copy of the builder's own session, which isn't kept, reading files only (none in Clean room); an AI with an API key answers with the tools that change nothing. Other coding agents are refused: name an AI that can answer in `backend`. Safe while a build runs: it doesn't interrupt it. Returns the answer, how it was answered and its cost, and keeps it in the project (`rebuild_questions_list`); `usage_not_kept` says why when the cost couldn't be added to the project's usage.",
+            summary: "Ask a question about a project's build (\"where are the latest files?\", \"why this engine?\") without starting a build or a round, and without changing anything. A read-only coding agent answers without changing anything; an AI with an API key answers with the tools that change nothing. Other coding agents are refused: name an AI that can answer in `backend`. Safe while a build runs: it doesn't interrupt it. Returns the answer, how it was answered and its cost, and keeps it in the project (`rebuild_questions_list`); `usage_not_kept` says why when the cost couldn't be added to the project's usage.",
             beginner: "Asks about what was made, without changing it.",
             toolset: Toolset::Projects,
             effects: Effects::LAUNCHES_PROCESS.union(Effects::ACCESSES_NETWORK),
@@ -672,7 +672,7 @@ mod tests {
         crate::rebuild::question::Answered {
             answer: "It is a notes app.".into(),
             from: crate::rebuild::question::AnsweredFrom::BuildersSession,
-            backend: "Claude".into(),
+            backend: "Router".into(),
             cost_usd,
             cost_is_estimate,
             builder_notice: None,
@@ -736,8 +736,7 @@ mod tests {
         // The tool runs while the call holds the session; reading it again would wait forever.
         let mut s = craft_anything_engine::testing::session();
         s.settings.ai =
-            toml::from_str("[[backends]]\nname = \"Agent\"\nkind = \"agent_cli\"\nmodel = \"claude-code\"\ncommand = \"craft-anything-no-such-agent\"\n")
-                .unwrap();
+            toml::from_str("[[backends]]\nname = \"Agent\"\nkind = \"agent_cli\"\nmodel = \"opencode\"\ncommand = \"craft-anything-no-such-agent\"\n").unwrap();
         let e = std::sync::Arc::new(Engine::shared(s, specs()));
         let d = tempfile::tempdir().unwrap();
         let ws = Workspace::create(d.path(), "Snake", "A snake game", TargetRef::None).unwrap();
@@ -792,7 +791,7 @@ mod tests {
         let ok = || CallOptions::new(Caller::Cli).with_consent(Consent::Granted);
         let mut ws = Workspace::create(d.path(), "Notes", "A notes app", TargetRef::None).unwrap();
         ws.set_person(|m| {
-            m.builder = Some("Claude".into());
+            m.builder = Some("Router".into());
             m.asset_budget_usd = 42.0;
             m.generate_assets = true;
         })
@@ -806,7 +805,7 @@ mod tests {
             assert!(err.message.contains(said), "{err:?}");
         }
         let saved = Workspace::open(&ws.root).unwrap().manifest;
-        assert_eq!(saved.builder.as_deref(), Some("Claude"));
+        assert_eq!(saved.builder.as_deref(), Some("Router"));
         assert_eq!(saved.asset_budget_usd, 42.0);
         assert!(saved.generate_assets);
     }
@@ -835,7 +834,7 @@ mod tests {
         let e = Engine::shared(s, specs());
         let mut ws = Workspace::create(d.path(), "Notes", "A notes app", TargetRef::None).unwrap();
         ws.set_person(|m| {
-            m.builder = Some("Claude".into());
+            m.builder = Some("Router".into());
             m.asset_budget_usd = 42.0;
             m.generate_assets = true;
         })
@@ -847,7 +846,7 @@ mod tests {
             e.call("rebuild_start", json!({"project_folder": ws.root, "request": "add a jump", "rounds": 0, "backend": "Local"}), ok()).unwrap().to_json();
         assert_eq!(out["result"]["started"].as_bool(), Some(true), "{out}");
         let saved = Workspace::open(&ws.root).unwrap().manifest;
-        assert_eq!(saved.builder.as_deref(), Some("Claude"), "the saved builder is kept");
+        assert_eq!(saved.builder.as_deref(), Some("Router"), "the saved builder is kept");
         assert_eq!(saved.asset_budget_usd, 42.0, "the saved budget is kept");
         assert!(saved.generate_assets, "the saved asset setting is kept");
         assert_eq!(saved.stack, "Godot", "the saved stack is kept");
@@ -908,7 +907,7 @@ mod tests {
     fn a_disabled_or_unknown_backend_is_refused_before_the_tool_makes_a_project() {
         let d = tempfile::tempdir().unwrap();
         let mut s = craft_anything_engine::testing::session();
-        s.settings.ai = toml::from_str("[[backends]]\nname = \"Off\"\nkind = \"anthropic\"\nmodel = \"claude-test\"\nenabled = false\n").unwrap();
+        s.settings.ai = toml::from_str("[[backends]]\nname = \"Off\"\nkind = \"openrouter\"\nmodel = \"kimi-k3.1-pro\"\nenabled = false\n").unwrap();
         let e = Engine::shared(s, specs());
         let ok = || CallOptions::new(Caller::Cli).with_consent(Consent::Granted);
         for (backend, expected) in [("Off", "turned off"), ("No Such AI", "No AI backend named")] {
@@ -926,8 +925,8 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let mut s = craft_anything_engine::testing::session();
         s.settings.ai = toml::from_str(
-            "[[backends]]\nname = \"Claude\"\nkind = \"anthropic\"\nmodel = \"claude-test\"\n\
-             [[backends]]\nname = \"Off\"\nkind = \"anthropic\"\nmodel = \"claude-test\"\nenabled = false\n",
+            "[[backends]]\nname = \"Router\"\nkind = \"openrouter\"\nmodel = \"kimi-k3.1-pro\"\n\
+             [[backends]]\nname = \"Off\"\nkind = \"openrouter\"\nmodel = \"kimi-k3.1-pro\"\nenabled = false\n",
         )
         .unwrap();
         let e = Engine::shared(s, specs());
@@ -936,7 +935,7 @@ mod tests {
 
         // Nothing chosen yet: the app's own choice builds.
         let read = call(json!({"project": ws.root})).unwrap();
-        assert_eq!((read["builder"].as_str(), read["builds"].as_str()), (None, Some("Claude")));
+        assert_eq!((read["builder"].as_str(), read["builds"].as_str()), (None, Some("Router")));
 
         // A name that can't build is refused, and the project keeps what it had.
         for (name, expected) in [("Off", "turned off"), ("No Such AI", "No AI backend named")] {
@@ -946,13 +945,13 @@ mod tests {
         }
 
         // A builder it can use is kept in the project.
-        let set = call(json!({"project": ws.root, "builder": "Claude"})).unwrap();
-        assert_eq!((set["builder"].as_str(), set["builds"].as_str()), (Some("Claude"), Some("Claude")));
-        assert_eq!(Workspace::open(&ws.root).unwrap().manifest.builder.as_deref(), Some("Claude"));
+        let set = call(json!({"project": ws.root, "builder": "Router"})).unwrap();
+        assert_eq!((set["builder"].as_str(), set["builds"].as_str()), (Some("Router"), Some("Router")));
+        assert_eq!(Workspace::open(&ws.root).unwrap().manifest.builder.as_deref(), Some("Router"));
 
         // `default` gives it back to the app's choice.
         let back = call(json!({"project": ws.root, "builder": "default"})).unwrap();
-        assert_eq!((back["builder"].as_str(), back["builds"].as_str()), (None, Some("Claude")));
+        assert_eq!((back["builder"].as_str(), back["builds"].as_str()), (None, Some("Router")));
         assert_eq!(Workspace::open(&ws.root).unwrap().manifest.builder, None);
     }
 
@@ -964,15 +963,15 @@ mod tests {
         let mut s = craft_anything_engine::testing::session();
         s.settings.deep_mode = false;
         assert!(s.clean_room());
-        s.settings.ai = toml::from_str("[[backends]]\nname = \"Claude\"\nkind = \"anthropic\"\nmodel = \"claude-test\"\n").unwrap();
+        s.settings.ai = toml::from_str("[[backends]]\nname = \"Router\"\nkind = \"openrouter\"\nmodel = \"kimi-k3.1-pro\"\n").unwrap();
         let e = Engine::shared(s, specs());
         let ws = Workspace::create(d.path(), "Notes", "A notes app", TargetRef::None).unwrap();
         let set = e
-            .call("project_builder_set", json!({"project": ws.root, "builder": "Claude"}), CallOptions::new(Caller::Cli))
+            .call("project_builder_set", json!({"project": ws.root, "builder": "Router"}), CallOptions::new(Caller::Cli))
             .map(|o| o.to_json()["result"].clone())
             .unwrap();
-        assert_eq!(set["builder"], "Claude");
-        assert_eq!(Workspace::open(&ws.root).unwrap().manifest.builder.as_deref(), Some("Claude"));
+        assert_eq!(set["builder"], "Router");
+        assert_eq!(Workspace::open(&ws.root).unwrap().manifest.builder.as_deref(), Some("Router"));
     }
 
     /// #2436 review: asking for a new builder conversation reads no target, so it runs in Clean
@@ -1054,7 +1053,7 @@ mod tests {
     fn rebuild_start_names_a_replaced_saved_builder() {
         use std::os::unix::fs::PermissionsExt;
         let d = tempfile::tempdir().unwrap();
-        let script = d.path().join("claude");
+        let script = d.path().join("opencode");
         std::fs::write(
             &script,
             "#!/bin/sh\ncat >/dev/null\nprintf '%s\\n' '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Made it blue.\"}]}}'\nprintf '%s\\n' '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"num_turns\":1}'\n",
@@ -1066,8 +1065,8 @@ mod tests {
         ai.upsert(crate::BackendEntry {
             config: crate::BackendConfig {
                 name: "Off".into(),
-                kind: crate::BackendKind::Anthropic,
-                model: "claude-test".into(),
+                kind: crate::BackendKind::Openrouter,
+                model: "kimi-k3.1-pro".into(),
                 base_url: None,
                 ssh_host: None,
                 enabled: false,
@@ -1076,9 +1075,9 @@ mod tests {
         });
         ai.upsert(crate::BackendEntry {
             config: crate::BackendConfig {
-                name: "Claude".into(),
+                name: "OpenCode".into(),
                 kind: crate::BackendKind::AgentCli,
-                model: "claude-code".into(),
+                model: "opencode".into(),
                 base_url: None,
                 ssh_host: None,
                 enabled: true,
@@ -1094,7 +1093,7 @@ mod tests {
         let ok = || CallOptions::new(Caller::Cli).with_consent(Consent::Granted);
         let out = e.call("rebuild_start", json!({"project": ws.root, "request": "make it blue", "rounds": 0}), ok()).unwrap().to_json();
         let notice = out["result"]["builder_notice"].as_str().unwrap_or_default();
-        assert!(notice.contains("Off") && notice.contains("Claude"), "{out}");
+        assert!(notice.contains("Off") && notice.contains("OpenCode"), "{out}");
         let _ = e.call("rebuild_stop", json!({"project": ws.root}), ok());
     }
 

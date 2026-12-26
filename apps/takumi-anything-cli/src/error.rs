@@ -21,9 +21,9 @@ pub enum UsageError {
     OutputFormat,
     #[error("{command} needs a target: takumi-anything-cli {command} <path> …")]
     NeedsTarget { command: String },
-    #[error("--kind must be one of anthropic, openai, openrouter, openai_compatible, agent_cli")]
+    #[error("--kind must be one of openrouter, gemini, openai_compatible, agent_cli")]
     AiKind,
-    #[error("--kind must be one of anthropic, openai, openrouter, gemini, openai_compatible")]
+    #[error("--kind must be one of openrouter, gemini, openai_compatible")]
     AiServiceKind,
     #[error("give a backend name, or --kind (and --base-url for openai_compatible)")]
     AiTestNeedsNameOrKind,

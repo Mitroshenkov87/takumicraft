@@ -20,12 +20,10 @@ pub fn which_all(name: &str) -> Vec<PathBuf> {
 /// is keg-only: only `rustup` is linked into `/opt/homebrew/bin`, and its `cargo`/`rustc` proxies
 /// stay in the keg's own bin folder, where `rustup default` puts no `~/.cargo/bin` either (#2252).
 #[cfg(unix)]
-const USUAL_HOME_DIRS: &[&str] =
-    &[".local/bin", ".claude/local", ".npm-global/bin", ".bun/bin", ".volta/bin", ".cargo/bin", ".opencode/bin", ".grok/bin", "bin"];
+const USUAL_HOME_DIRS: &[&str] = &[".local/bin", ".npm-global/bin", ".bun/bin", ".volta/bin", ".cargo/bin", ".opencode/bin", ".grok/bin", "bin"];
 #[cfg(unix)]
 const USUAL_DIRS: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin", "/opt/homebrew/opt/rustup/bin", "/usr/local/opt/rustup/bin"];
-// Claude Code's installer, npm (without a custom prefix), WinGet's portable packages (Claude
-// Code's WinGet install), bun, cargo, Hermes Agent's installer (`%LOCALAPPDATA%\hermes\bin`, #116),
+// npm (without a custom prefix), WinGet's portable packages, bun, cargo, Hermes Agent's installer (`%LOCALAPPDATA%\hermes\bin`, #116),
 // Grok Build (`%USERPROFILE%\.grok\bin`) and the DeepSeek Harness desktop app, whose `dsh.cmd` is
 // on PATH only once its command is turned on (#2348). PATH may not have them yet in an app started
 // before the install.
@@ -99,7 +97,7 @@ fn expand_vars(path: &std::ffi::OsStr, var: impl Fn(&str) -> Option<OsString>) -
 }
 
 /// How to start `program`, and the arguments that go before the caller's. On Windows only `.exe`
-/// files start by bare name, and npm installs Gemini CLI, Codex and often Claude Code as `.cmd`
+/// files start by bare name, and npm installs Gemini CLI and other agents as `.cmd`
 /// shims: an npm shim's script is run by its interpreter directly (through `cmd.exe` a prompt with
 /// line breaks, or longer than 8191 characters, wouldn't arrive whole), and any other batch file
 /// by its full path.
@@ -188,7 +186,7 @@ fn parse_npm_shim(text: &str) -> Option<(Option<String>, String)> {
     Some((Some(interpreter.to_string()), target.to_string()))
 }
 
-/// The `.exe` a `.cmd` wrapper starts when that is all it does: `"C:\…\codex.exe" %*`, written by
+/// The `.exe` a `.cmd` wrapper starts when that is all it does: `"C:\…\agent.exe" %*`, written by
 /// hand or by another tool, with only `@echo off`, comments and blank lines besides. Through
 /// `cmd.exe` an argument with a line break is refused ("batch file arguments are invalid", #1237),
 /// `%` is expanded and the line stops at 8191 characters, so starting the `.exe` is better and the
@@ -728,7 +726,7 @@ mod tests {
         let home = PathBuf::from("/home/u");
         let path = std::env::join_paths([PathBuf::from("/usr/bin"), home.join(".local/bin")]).unwrap();
         let dirs: Vec<PathBuf> = std::env::split_paths(&with_usual_dirs(Some(path), Some(home.clone()), None).unwrap()).collect();
-        assert_eq!(dirs[..3], [PathBuf::from("/usr/bin"), home.join(".local/bin"), home.join(".claude/local")]);
+        assert_eq!(dirs[..2], [PathBuf::from("/usr/bin"), home.join(".local/bin")]);
         // (Plus npm's prefix where the environment sets one.)
         let npm = usize::from(npm_global_bin(&home).is_some());
         assert_eq!(dirs.len(), 1 + USUAL_HOME_DIRS.len() + USUAL_DIRS.len() + npm, "nothing twice");
@@ -874,7 +872,7 @@ mod tests {
         assert_eq!(dirs.len(), 1 + USUAL_HOME_DIRS.len() + 2 + USUAL_DIRS.len() + npm + nvm, "nothing twice");
         assert!(dirs.contains(&home.join("AppData").join("Local").join("agy").join("bin")));
         assert!(dirs.contains(&home.join("AppData").join("Local").join("Antigravity")));
-        // Each way Claude Code installs on Windows: native, npm, WinGet (per user and machine-wide).
+        // Native, npm and WinGet install folders.
         assert!(dirs.contains(&home.join(r"AppData\Local\Microsoft\WinGet\Links")));
         assert!(dirs.contains(&home.join(r".grok\bin")));
         assert!(dirs.contains(&PathBuf::from(r"C:\Program Files\WinGet\Links")));
@@ -896,24 +894,24 @@ mod tests {
         assert_eq!(parse_npm_shim("@echo off\r\necho hi\r\n"), None);
     }
 
-    /// #1237: a hand-written `codex.cmd` that runs Codex's own `codex.exe` by its full path.
-    const EXE_WRAPPER: &str = "@echo off\r\nrem Points \"codex\" at the real binary.\r\n:: and a second comment\r\n\r\n\"C:\\npm\\node_modules\\@openai\\codex\\bin\\codex.exe\" %*\r\n";
+    /// #1237: a hand-written `agent.cmd` that runs Agent's own `agent.exe` by its full path.
+    const EXE_WRAPPER: &str = "@echo off\r\nrem Points \"agent\" at the real binary.\r\n:: and a second comment\r\n\r\n\"C:\\npm\\node_modules\\@vendor\\agent\\bin\\agent.exe\" %*\r\n";
 
     #[test]
     fn a_cmd_that_only_runs_an_exe_names_it() {
-        let exe = r"C:\npm\node_modules\@openai\codex\bin\codex.exe";
+        let exe = r"C:\npm\node_modules\@vendor\agent\bin\agent.exe";
         assert_eq!(exe_wrapper_target(EXE_WRAPPER).as_deref(), Some(exe));
         assert_eq!(parse_npm_shim(EXE_WRAPPER), Some((None, exe.into())));
         assert_eq!(exe_wrapper_target("@\"\\\\server\\share\\tool.EXE\"   %*\n").as_deref(), Some(r"\\server\share\tool.EXE"), "a UNC path, and @ before it");
         // Anything more and the wrapper is run as it is, so nothing it does is lost.
         for (text, why) in [
-            ("@echo off\nset CODEX_HOME=C:\\x\n\"C:\\x\\codex.exe\" %*\n", "it sets something first"),
-            ("@echo off\n\"C:\\x\\codex.exe\" --profile work %*\n", "arguments before %*"),
-            ("@echo off\n\"C:\\x\\codex.exe\" %* --extra\n", "arguments after %*"),
-            ("@echo off\n\"C:\\x\\codex.exe\"\n", "it drops the arguments"),
-            ("@echo off\n\"%LOCALAPPDATA%\\x\\codex.exe\" %*\n", "a % in the path"),
-            ("@echo off\n\"x\\codex.exe\" %*\n", "a relative path"),
-            ("@echo off\n\"C:\\x\\codex.cmd\" %*\n", "not an .exe"),
+            ("@echo off\nset AGENT_HOME=C:\\x\n\"C:\\x\\agent.exe\" %*\n", "it sets something first"),
+            ("@echo off\n\"C:\\x\\agent.exe\" --profile work %*\n", "arguments before %*"),
+            ("@echo off\n\"C:\\x\\agent.exe\" %* --extra\n", "arguments after %*"),
+            ("@echo off\n\"C:\\x\\agent.exe\"\n", "it drops the arguments"),
+            ("@echo off\n\"%LOCALAPPDATA%\\x\\agent.exe\" %*\n", "a % in the path"),
+            ("@echo off\n\"x\\agent.exe\" %*\n", "a relative path"),
+            ("@echo off\n\"C:\\x\\agent.cmd\" %*\n", "not an .exe"),
             ("@echo off\n\"C:\\x\\a.exe\" %*\n\"C:\\x\\b.exe\" %*\n", "two programs"),
             ("@echo off\nrem nothing here\n", "nothing runs"),
         ] {
@@ -926,13 +924,13 @@ mod tests {
     fn a_cmd_that_only_runs_an_exe_starts_the_exe() {
         let dir = tempfile::tempdir().unwrap();
         let bin = tempfile::tempdir().unwrap();
-        let exe = bin.path().join("codex.exe");
+        let exe = bin.path().join("agent.exe");
         let wrapper = |exe: &Path| format!("@echo off\r\nrem a wrapper\r\n\"{}\" %*\r\n", exe.display());
-        std::fs::write(dir.path().join("codex.cmd"), wrapper(&exe)).unwrap();
+        std::fs::write(dir.path().join("agent.cmd"), wrapper(&exe)).unwrap();
         // The .exe isn't there: the wrapper itself, as before.
-        assert_eq!(launch_target(dir.path().join("codex").as_os_str()), (dir.path().join("codex.cmd").into_os_string(), Vec::new()));
+        assert_eq!(launch_target(dir.path().join("agent").as_os_str()), (dir.path().join("agent.cmd").into_os_string(), Vec::new()));
         std::fs::write(&exe, "").unwrap();
-        assert_eq!(launch_target(dir.path().join("codex").as_os_str()), (exe.into_os_string(), Vec::new()));
+        assert_eq!(launch_target(dir.path().join("agent").as_os_str()), (exe.into_os_string(), Vec::new()));
     }
 
     #[cfg(windows)]
@@ -975,7 +973,7 @@ mod tests {
     #[test]
     fn a_shim_without_node_names_it() {
         let dir = tempfile::tempdir().unwrap();
-        let shim = dir.path().join("claude.cmd");
+        let shim = dir.path().join("gemini.cmd");
         std::fs::write(&shim, NPM_SHIM).unwrap();
         let empty = tempfile::tempdir().unwrap();
         let path = || Some(empty.path().as_os_str().to_owned());

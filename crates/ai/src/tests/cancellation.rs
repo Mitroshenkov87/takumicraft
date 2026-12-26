@@ -1,7 +1,6 @@
 //! Cancellation at the provider boundary, measured by requests reaching a local HTTP server.
 //! Responses are original synthetic messages using the providers' documented streaming formats.
 
-use crate::anthropic::Anthropic;
 use crate::model::{ChatModel, Delta, Effort, Msg, Stop, ToolDef, TurnRequest, TurnResult};
 use crate::openai::OpenAi;
 use crate::rebuild::ledger;
@@ -26,7 +25,7 @@ enum CancelAt {
 
 /// Run the actual provider while this thread counts its HTTP requests. Unlike a fixed-response
 /// mock, the listener is also closed when cancellation correctly sends no request.
-fn cancellation(anthropic: bool, when: CancelAt, accounted: bool) -> (usize, ToolError, Option<(f64, f64)>) {
+fn cancellation(gemini: bool, when: CancelAt, accounted: bool) -> (usize, ToolError, Option<(f64, f64)>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -36,8 +35,8 @@ fn cancellation(anthropic: bool, when: CancelAt, accounted: bool) -> (usize, Too
     }
     let worker_stop = stop.clone();
     let worker = std::thread::spawn(move || {
-        let mut model: Box<dyn ChatModel> = if anthropic {
-            Box::new(Anthropic::new(Some(&url), "fixture-key".into(), "fixture-model"))
+        let mut model: Box<dyn ChatModel> = if gemini {
+            Box::new(OpenAi::gemini(Some(&url), "fixture-key".into(), "fixture-model"))
         } else {
             Box::new(OpenAi::compatible("Fixture", &format!("{url}/v1"), None, "fixture-model"))
         };
@@ -94,15 +93,6 @@ fn cancellation(anthropic: bool, when: CancelAt, accounted: bool) -> (usize, Too
                 stop.stop();
             }
             (status, json!({"error":{"message":message}}).to_string())
-        } else if anthropic {
-            (
-                200,
-                super::sse(&[
-                    json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":"Finished"}}),
-                    json!({"type":"message_delta","delta":{"stop_reason":"end_turn"}}),
-                    json!({"type":"message_stop"}),
-                ]),
-            )
         } else {
             (200, super::chat_sse(&[json!({"choices":[{"delta":{"content":"Finished"},"finish_reason":"stop"}]})]))
         };
@@ -188,18 +178,18 @@ fn cancelled_conversation(model: Box<dyn ChatModel>, stop: Stop, when: CancelAt)
 
 #[test]
 fn stopped_providers_send_no_request() {
-    let requests = [false, true].map(|anthropic| {
-        let (requests, error, _) = cancellation(anthropic, CancelAt::BeforeTurn, false);
+    let requests = [false, true].map(|gemini| {
+        let (requests, error, _) = cancellation(gemini, CancelAt::BeforeTurn, false);
         assert!(crate::http::never_answered(&error), "nothing was sent: {error:?}");
         requests
     });
-    assert_eq!(requests, [0, 0], "OpenAI and Anthropic must both stop before sending");
+    assert_eq!(requests, [0, 0], "Both API clients must stop before sending");
 }
 
 #[test]
 fn stopping_a_paced_provider_does_not_send_the_waiting_request() {
-    let requests = [false, true].map(|anthropic| {
-        let (requests, error, _) = cancellation(anthropic, CancelAt::DuringPacing, false);
+    let requests = [false, true].map(|gemini| {
+        let (requests, error, _) = cancellation(gemini, CancelAt::DuringPacing, false);
         assert!(crate::http::never_answered(&error), "the waiting request was not sent: {error:?}");
         requests
     });
@@ -215,14 +205,14 @@ fn stopping_before_a_recoverable_refusal_prevents_the_retry() {
 
 #[test]
 fn known_unsent_cancellations_leave_the_spending_budget_available() {
-    for (anthropic, when, sent) in [
+    for (gemini, when, sent) in [
         (false, CancelAt::BeforeTurn, 0),
         (true, CancelAt::BeforeTurn, 0),
         (false, CancelAt::DuringPacing, 1),
         (true, CancelAt::DuringPacing, 1),
         (false, CancelAt::BeforeRetry, 1),
     ] {
-        let (requests, error, budget) = cancellation(anthropic, when, true);
+        let (requests, error, budget) = cancellation(gemini, when, true);
         assert_eq!(requests, sent);
         let (before, after) = budget.unwrap();
         assert!((after - before).abs() < 1e-9, "cancelled without a bill, but the budget changed from {before} to {after}: {error:?}");
@@ -231,13 +221,13 @@ fn known_unsent_cancellations_leave_the_spending_budget_available() {
 
 #[test]
 fn cancellations_after_a_possible_charge_keep_the_spending_hold() {
-    for (anthropic, when, sent) in [
+    for (gemini, when, sent) in [
         (false, CancelAt::DuringReply, 1),
         (true, CancelAt::DuringReply, 1),
         (false, CancelAt::BeforeUnknownRetry, 1),
         (false, CancelAt::AfterUnknownThenRefused, 2),
     ] {
-        let (requests, error, budget) = cancellation(anthropic, when, true);
+        let (requests, error, budget) = cancellation(gemini, when, true);
         assert_eq!(requests, sent, "a retry after Stop must not be sent");
         assert!(!crate::http::never_answered(&error), "the earlier request could have been billed: {error:?}");
         let (before, after) = budget.unwrap();

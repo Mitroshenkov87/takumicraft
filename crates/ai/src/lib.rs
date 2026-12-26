@@ -7,7 +7,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod agent;
-pub mod anthropic;
 pub mod billing;
 pub mod cli_agents;
 pub mod config;
@@ -145,22 +144,18 @@ fn remote_check_outcome(host: &str, program: &str, out: Result<craft_anything_pl
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BackendKind {
-    Anthropic,
-    Openai,
     Openrouter,
     /// Google AI Studio (a Gemini API key), through Gemini's OpenAI-compatible endpoint.
     Gemini,
-    /// Ollama, LM Studio, llama.cpp, vLLM… (OpenAI-compatible HTTP).
+    /// Moonshot, DeepSeek, xAI, Ollama, LM Studio, llama.cpp, vLLM… (OpenAI-compatible HTTP).
     OpenaiCompatible,
-    /// Claude Code, Codex, Gemini CLI, Hermes Agent, OpenCode… run as a subprocess with our MCP server.
+    /// Kimi Code, Gemini CLI, Hermes Agent, OpenCode… run as a subprocess with our MCP server.
     AgentCli,
 }
 
 impl BackendKind {
     pub fn title(self) -> &'static str {
         match self {
-            BackendKind::Anthropic => "Anthropic (Claude API)",
-            BackendKind::Openai => "OpenAI",
             BackendKind::Openrouter => "OpenRouter",
             BackendKind::Gemini => "Gemini (Google AI Studio)",
             BackendKind::OpenaiCompatible => "Local / OpenAI-compatible server",
@@ -171,8 +166,6 @@ impl BackendKind {
     /// A short name for a row of settings: what this AI is, not how it's stored.
     pub fn label(self) -> &'static str {
         match self {
-            BackendKind::Anthropic => "Anthropic API",
-            BackendKind::Openai => "OpenAI API",
             BackendKind::Openrouter => "OpenRouter",
             BackendKind::Gemini => "Gemini API",
             BackendKind::OpenaiCompatible => "Custom endpoint",
@@ -183,27 +176,12 @@ impl BackendKind {
     /// Models offered in a dropdown before a live list is fetched.
     pub fn suggested_models(self) -> &'static [&'static str] {
         match self {
-            BackendKind::Anthropic => anthropic::MODELS,
-            BackendKind::Openai => &[openai::OPENAI_DEFAULT_MODEL],
             BackendKind::Openrouter => openai::OPENROUTER_MODELS,
             BackendKind::Gemini => openai::GEMINI_MODELS,
             BackendKind::OpenaiCompatible => &[],
-            BackendKind::AgentCli => &[
-                "claude-code",
-                "codex",
-                "copilot",
-                "grok",
-                "gemini-cli",
-                "opencode",
-                "antigravity",
-                "hermes",
-                "maki",
-                "aider",
-                "dsh",
-                "devin",
-                "kimi-code",
-                "zcode",
-            ],
+            BackendKind::AgentCli => {
+                &["kimi-code", "copilot", "grok", "gemini-cli", "opencode", "antigravity", "hermes", "maki", "aider", "dsh", "devin", "zcode"]
+            }
         }
     }
 
@@ -211,22 +189,22 @@ impl BackendKind {
     pub fn is_harness(self) -> bool {
         match self {
             BackendKind::AgentCli => true,
-            BackendKind::Anthropic | BackendKind::Openai | BackendKind::Openrouter | BackendKind::Gemini | BackendKind::OpenaiCompatible => false,
+            BackendKind::Openrouter | BackendKind::Gemini | BackendKind::OpenaiCompatible => false,
         }
     }
 
     pub fn needs_key(self) -> bool {
-        matches!(self, BackendKind::Anthropic | BackendKind::Openai | BackendKind::Openrouter | BackendKind::Gemini)
+        matches!(self, BackendKind::Openrouter | BackendKind::Gemini)
     }
 }
 
 /// One configured backend (stored in `settings.ai`; secrets live in the OS keychain).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BackendConfig {
-    /// User-chosen name, unique: "Claude", "Local Llama", "Codex on studio-mac".
+    /// User-chosen name, unique: "Kimi", "Local Llama", "Gemini on studio-mac".
     pub name: String,
     pub kind: BackendKind,
-    /// Model id (API backends) or agent id (`claude-code`, `codex`, `gemini-cli`, `antigravity`, `hermes`, `opencode`…).
+    /// Model id (API backends) or agent id (`kimi-code`, `gemini-cli`, `antigravity`, `hermes`, `opencode`…).
     pub model: String,
     /// Base URL for API backends (defaults per kind).
     #[serde(default)]
@@ -270,9 +248,7 @@ fn kind_env_key(kind: BackendKind, base: Option<&str>) -> Option<String> {
 
 /// [`kind_env_key`] with the environment passed in, so tests need no process state.
 fn kind_env_key_with(kind: BackendKind, base: Option<&str>, get: impl Fn(&str) -> Option<String>) -> Option<String> {
-    // The hosted OpenAI-style services get theirs by address (`providers::env_key`); this kind isn't one.
-    let own = |b: &str| kind == BackendKind::Anthropic && anthropic::is_anthropic_api(b);
-    if base.is_some_and(|b| !b.trim().is_empty() && !own(b)) {
+    if base.is_some_and(|b| !b.trim().is_empty()) {
         return None;
     }
     keys::env_var(kind).and_then(get).filter(|k| !k.trim().is_empty())
@@ -354,7 +330,7 @@ fn opencode_go_models_base(base: &str) -> String {
     }
 }
 
-/// The reasoning levels OpenAI's API takes, which OpenAI-compatible services follow.
+/// The reasoning levels OpenAI-compatible services take.
 pub const OPENAI_EFFORTS: [Effort; 6] = [Effort::None, Effort::Minimal, Effort::Low, Effort::Medium, Effort::High, Effort::Xhigh];
 
 /// The levels every Gemini model takes through its OpenAI-compatible API: `xhigh` is for one
@@ -363,29 +339,21 @@ pub const OPENAI_EFFORTS: [Effort; 6] = [Effort::None, Effort::Minimal, Effort::
 /// add a per-model table if someone needs `none` or `xhigh` on Gemini.
 pub const GEMINI_EFFORTS: [Effort; 4] = [Effort::Minimal, Effort::Low, Effort::Medium, Effort::High];
 
-/// The effort levels an AI can be set to (Settings → AI): every Claude level for the Claude API
-/// and Claude Code, OpenAI's for the OpenAI-style APIs (#1813), none for the others.
+/// The effort levels an AI can be set to (Settings → AI): OpenAI-compatible levels for the
+/// OpenAI-style APIs (#1813), Gemini's for Gemini, none for the others.
 pub fn effort_levels(config: &BackendConfig) -> &'static [Effort] {
     match config.kind {
-        BackendKind::Anthropic => &Effort::ALL,
-        // By adapter, not id: Claude Code is also saved as `claude`.
-        BackendKind::AgentCli if cli_agents::adapter_for(&config.model).ids().contains(&"claude-code") => &Effort::ALL,
         BackendKind::Gemini => &GEMINI_EFFORTS,
-        BackendKind::Openai | BackendKind::Openrouter | BackendKind::OpenaiCompatible => &OPENAI_EFFORTS,
+        BackendKind::Openrouter | BackendKind::OpenaiCompatible => &OPENAI_EFFORTS,
         BackendKind::AgentCli => &[],
     }
 }
 
-/// The effort an AI thinks at: for Claude, the chosen level or high; for an OpenAI-style API,
-/// the chosen level, since not every model there takes one, so nothing is sent until it's
-/// chosen. `None` when no level is sent.
+/// The effort an AI thinks at: the chosen level, since not every model takes one, so nothing is
+/// sent until it's chosen. `None` when no level is sent.
 pub fn effort_in_use(config: &BackendConfig, options: Option<&BackendOptions>) -> Option<Effort> {
     let chosen = options.and_then(|o| o.effort);
-    match effort_levels(config) {
-        [] => None,
-        levels if levels == Effort::ALL => Some(prompt::choose_effort(chosen)),
-        levels => chosen.filter(|e| levels.contains(e)),
-    }
+    chosen.filter(|e| effort_levels(config).contains(e))
 }
 
 /// The model an AI uses, when it can be chosen (Settings → AI, #123): an API's own, or the one
@@ -401,8 +369,7 @@ pub fn model_in_use(config: &BackendConfig, options: Option<&BackendOptions>) ->
 }
 
 /// The variable that moves an agent app's own folder (its sign-in, settings and sessions), when
-/// it has one: Claude Code's `CLAUDE_CONFIG_DIR`. `None` for the others, which
-/// [`BackendOptions::config_dir`] doesn't apply to.
+/// it has one. `None` for the others, which [`BackendOptions::config_dir`] doesn't apply to.
 pub fn folder_var(config: &BackendConfig) -> Option<&'static str> {
     (config.kind == BackendKind::AgentCli).then(|| cli_agents::adapter_for(&config.model).folder_var()).flatten()
 }
@@ -446,7 +413,7 @@ pub enum Role {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Detected {
     pub suggestion: BackendConfig,
-    /// Plain words: "Found Ollama running with 3 models", "Found ANTHROPIC_API_KEY".
+    /// Plain words: "Found Ollama running with 3 models", "Found OPENROUTER_API_KEY".
     pub reason: String,
     /// The parts of [`Self::reason`] when it has a known form, so a UI can translate it without
     /// parsing the English sentence.
@@ -496,8 +463,8 @@ pub enum AgentEvent {
         title: String,
         explanation: String,
     },
-    /// The agent reported where its plan's usage limits stand (Claude Code sends this when they
-    /// change). Each entry replaces what was known of its window.
+    /// The agent reported where its plan's usage limits stand. Each entry replaces what was
+    /// known of its window.
     PlanUsage {
         windows: Vec<craft_anything_engine::workspace::LimitWindow>,
     },
@@ -759,7 +726,7 @@ impl AiHub {
         report
     }
 
-    /// Why a coding agent people expect may not be found (only the Claude desktop app, say).
+    /// Why a coding agent or local server people expect may not be found.
     pub fn detect_hints(&self) -> Vec<detect::DetectHint> {
         detect::hints()
     }
@@ -810,8 +777,7 @@ impl AiHub {
     /// a hosted service with its key. It's added only when it answers with its models; without a
     /// model, a chat model it says is loaded (`/api/ps`) is used, else the only one it lists that
     /// can chat; when it lists several, the person chooses ([`models_to_choose`] reads them from
-    /// the error). Returns the model. Anthropic's own
-    /// address is added as an Anthropic backend, as its API isn't OpenAI's.
+    /// the error). Returns the model.
     pub fn add_server(&self, name: &str, address: &str, model: Option<&str>, key: Option<String>) -> Result<String, ToolError> {
         self.add_server_within(name, address, model, key, SERVER_ANSWER_WAIT, &CancelToken::default())
     }
@@ -839,16 +805,12 @@ impl AiHub {
         }
         check_address(address)?;
         let key = key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty());
-        let kind = if anthropic::is_anthropic_api(address) { BackendKind::Anthropic } else { BackendKind::OpenaiCompatible };
+        let kind = BackendKind::OpenaiCompatible;
         let (asked_name, asked_address, asked_key) = (name.to_string(), address.to_string(), key.clone());
         let listed = until_cancelled(cancel, move || {
-            if kind == BackendKind::Anthropic {
-                anthropic::Anthropic::new(Some(&asked_address), asked_key.unwrap_or_default(), "").list_models(Duration::from_secs(10))
-            } else {
-                // OpenCode Go lists its models at /v1, not under the chat path a person would paste.
-                let probe = if openai::is_opencode_go(&asked_address) { opencode_go_models_base(&asked_address) } else { asked_address };
-                openai::OpenAi::compatible(&asked_name, &probe, asked_key, "").list_models_within(SERVER_CONNECT_WAIT, wait)
-            }
+            // OpenCode Go lists its models at /v1, not under the chat path a person would paste.
+            let probe = if openai::is_opencode_go(&asked_address) { opencode_go_models_base(&asked_address) } else { asked_address };
+            openai::OpenAi::compatible(&asked_name, &probe, asked_key, "").list_models_within(SERVER_CONNECT_WAIT, wait)
         });
         let models = listed.map_err(|e| {
             if e.code == ErrorCode::Cancelled || http::interrupted(&e) {
@@ -999,7 +961,7 @@ impl AiHub {
         let Some(b) = cfg.backends.iter_mut().find(|b| b.config.name == name) else { return Ok(false) };
         if let Some(d) = dir {
             if folder_var(&b.config).is_none() {
-                return Err(ToolError::invalid(format!("{name} doesn't keep a folder of its own.")).with_remediation("A folder is for Claude Code."));
+                return Err(ToolError::invalid(format!("{name} doesn't keep a folder of its own.")));
             }
             // A relative folder would move with whatever folder the agent is started in.
             let remote = b.config.ssh_host.as_deref().is_some_and(|h| !h.trim().is_empty());
@@ -1048,10 +1010,9 @@ impl AiHub {
         let Some(b) = cfg.backends.iter_mut().find(|b| b.config.name == name) else { return Ok(false) };
         match b.config.kind {
             BackendKind::AgentCli => {
-                // Ask the adapter, not the id: Claude Code is also saved as `claude`, and both, like
-                // Codex, must mean "no model passed" when the choice is the default.
+                // An adapter's own default means "no model passed".
                 let own_default = cli_agents::adapter_for(&b.config.model).offers_own_default();
-                let clear = own_default && model == crate::anthropic::CLAUDE_CODE_DEFAULT;
+                let clear = own_default && model == "default";
                 if model_options::supported(&b.config) && (clear || b.options.cli_model.as_deref() != Some(model)) {
                     b.options.cli_context = None;
                     b.options.cli_reasoning_effort = None;
@@ -1073,7 +1034,7 @@ impl AiHub {
         let levels = effort_levels(&b.config);
         if let Some(e) = effort.filter(|e| !levels.contains(e)) {
             let fix = match levels {
-                [] => "Effort is for the Claude API, Claude Code and OpenAI-style APIs.".to_string(),
+                [] => "Effort is for Gemini and OpenAI-style APIs.".to_string(),
                 levels => format!("Use one of: {}.", levels.iter().map(|l| l.as_str()).collect::<Vec<_>>().join(", ")),
             };
             return Err(ToolError::invalid(format!("{name} doesn't take the effort level {}.", e.as_str())).with_remediation(fix));
@@ -1410,13 +1371,6 @@ impl AiHub {
             Box::new(o) as Box<dyn ChatModel>
         };
         let model: Box<dyn ChatModel> = match c.kind {
-            BackendKind::Anthropic => {
-                let mut a = anthropic::Anthropic::new(base, self.key_for(e, explicit, stored)?, &c.model).named(&c.name);
-                a.fallbacks = e.options.fallbacks_enabled.unwrap_or(true);
-                a.stream_limit = limit;
-                Box::new(a)
-            }
-            BackendKind::Openai => with_limit(openai::OpenAi::official(base, self.key_for(e, explicit, stored)?, &c.model)),
             BackendKind::Openrouter => with_limit(openai::OpenAi::openrouter(base, self.key_for(e, explicit, stored)?, &c.model)),
             BackendKind::Gemini => with_limit(openai::OpenAi::gemini(base, self.key_for(e, explicit, stored)?, &c.model)),
             BackendKind::OpenaiCompatible => {
@@ -1576,8 +1530,6 @@ impl AiHub {
         let t = Duration::from_secs(10);
         let name = e.config.name.as_str();
         match e.config.kind {
-            BackendKind::Anthropic => anthropic::Anthropic::new(base, self.key_for(&e, None, true)?, &e.config.model).named(name).list_models(t),
-            BackendKind::Openai => openai::OpenAi::official(base, self.key_for(&e, None, true)?, &e.config.model).named(name).list_models(t),
             BackendKind::Openrouter => openai::OpenAi::openrouter(base, self.key_for(&e, None, true)?, &e.config.model).named(name).list_models(t),
             BackendKind::Gemini => openai::OpenAi::gemini(base, self.key_for(&e, None, true)?, &e.config.model).named(name).list_models(t),
             BackendKind::OpenaiCompatible => {
@@ -1629,8 +1581,6 @@ impl AiHub {
         let t = Duration::from_secs(10);
         let need = |key: Option<String>| listing_key(kind, base, key);
         match kind {
-            BackendKind::Anthropic => anthropic::Anthropic::new(base, need(key)?, "").list_models(t),
-            BackendKind::Openai => openai::OpenAi::official(base, need(key)?, "").list_models(t),
             BackendKind::Openrouter => openai::OpenAi::openrouter(base, need(key)?, "").list_models(t),
             BackendKind::Gemini => openai::OpenAi::gemini(base, need(key)?, "").list_models(t),
             BackendKind::OpenaiCompatible => {
@@ -1791,7 +1741,7 @@ impl AiHub {
 /// first model it lists that can chat.
 fn chat_model_of(
     name: &str,
-    kind: BackendKind,
+    _kind: BackendKind,
     address: &str,
     key: Option<String>,
     models: &[String],
@@ -1799,7 +1749,7 @@ fn chat_model_of(
     counted: Option<RequestType>,
 ) -> Result<String, ToolError> {
     let loaded = || {
-        if kind == BackendKind::Anthropic || openai::is_opencode_go(address) {
+        if openai::is_opencode_go(address) {
             return None;
         }
         let server = openai::OpenAi::compatible(name, address, key, "");
@@ -1814,7 +1764,7 @@ fn chat_model_of(
         return Ok(m);
     }
     let chats = detect::chat_models(models);
-    if ask && kind != BackendKind::Anthropic && chats.len() > 1 {
+    if ask && chats.len() > 1 {
         let some = chats.iter().take(5).map(String::as_str).collect::<Vec<_>>().join(", ");
         let more = if chats.len() > 5 { ", …" } else { "" };
         return Err(ToolError::new(ErrorCode::BadInput, format!("{address} lists {} chat models and doesn't say which one is loaded.", chats.len()))
@@ -1859,12 +1809,6 @@ fn reach(e: &BackendEntry, key: Option<String>) -> Result<u64, String> {
     let need =
         |k: Option<String>| k.ok_or_else(|| format!("no API key (set it in Settings → AI or {})", keys::env_var(e.config.kind).unwrap_or("the environment")));
     let r: Result<(), String> = match e.config.kind {
-        BackendKind::Anthropic => {
-            anthropic::Anthropic::new(base, need(key)?, &e.config.model).named(name).list_models_as(test, t).map(|_| ()).map_err(|x| x.message)
-        }
-        BackendKind::Openai => {
-            openai::OpenAi::official(base, need(key)?, &e.config.model).named(name).list_models_as(test, t).map(|_| ()).map_err(|x| x.message)
-        }
         BackendKind::Openrouter => {
             openai::OpenAi::openrouter(base, need(key)?, &e.config.model).named(name).list_models_as(test, t).map(|_| ()).map_err(|x| x.message)
         }

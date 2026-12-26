@@ -39,7 +39,7 @@ const QUIET: &[&str] = &[
 ];
 
 /// The keys Aider's own default-model picker looks for when no model is chosen.
-const DEFAULT_MODEL_KEYS: &[&str] = &["OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "DEEPSEEK_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "VERTEXAI_PROJECT"];
+const DEFAULT_MODEL_KEYS: &[&str] = &["OPENROUTER_API_KEY", "MOONSHOT_API_KEY", "DEEPSEEK_API_KEY", "GEMINI_API_KEY", "VERTEXAI_PROJECT"];
 
 /// The key file Aider's own OpenRouter sign-in writes, in the home folder.
 const SIGN_IN_KEYS: &str = ".aider/oauth-keys.env";
@@ -434,7 +434,7 @@ fn model_in_conf(text: &str) -> Option<String> {
 /// Whether `name` is set by Aider's own `--api-key provider=KEY` or `--set-env NAME=VALUE`.
 fn key_in_args(args: &[String], name: &str) -> bool {
     args.iter().enumerate().any(|(i, arg)| {
-        // Aider's dedicated flags carry the key itself: --openai-api-key KEY or --openai-api-key=KEY.
+        // Aider's dedicated flags carry the key itself: --deepseek-api-key KEY or --deepseek-api-key=KEY.
         let flag = arg.split_once('=').map_or(arg.as_str(), |(flag, _)| flag);
         if let Some(provider) = flag.strip_prefix("--").and_then(|f| f.strip_suffix("-api-key")).filter(|p| !p.is_empty()) {
             let key = match arg.split_once('=') {
@@ -515,7 +515,7 @@ fn check_setup(options: &BackendOptions, env: &dyn Fn(&str) -> Option<String>, f
             "Aider has no model or API key set up, so it would offer to sign in to OpenRouter and wait for a browser nobody is at.",
         )
         .with_remediation(
-                        "Set OPENROUTER_API_KEY, ANTHROPIC_API_KEY or OPENAI_API_KEY for the computer Takumi Anything runs on, or name a model in Aider's own ~/.aider.conf.yml. Aider's ~/.env counts too.",
+                        "Set OPENROUTER_API_KEY, MOONSHOT_API_KEY or DEEPSEEK_API_KEY for the computer Takumi Anything runs on, or name a model in Aider's own ~/.aider.conf.yml. Aider's ~/.env counts too.",
         )),
         Some(model) if model.starts_with("openrouter/") && !key_seen("OPENROUTER_API_KEY", options, env, files) => Err(ToolError::new(
             ErrorCode::BadSettings,
@@ -651,7 +651,7 @@ mod tests {
         std::fs::remove_file(home.join(".aider.conf.yml")).unwrap();
 
         // The host's exported environment counts, not only the files.
-        assert!(run_remote_setup(home, &bare, &[("OPENAI_API_KEY", "sk-test")]).success);
+        assert!(run_remote_setup(home, &bare, &[("DEEPSEEK_API_KEY", "sk-test")]).success);
         assert!(run_remote_setup(home, &bare, &[("AIDER_MODEL", "ollama/fixture")]).success);
         assert_eq!(run_remote_setup(home, &bare, &[("AIDER_MODEL", "openrouter/fixture")]).code, Some(11));
         assert!(run_remote_setup(home, &bare, &[("AIDER_MODEL", "openrouter/fixture"), ("OPENROUTER_API_KEY", "sk-test")]).success);
@@ -682,7 +682,7 @@ mod tests {
         assert!(run_remote_setup(home, &bare, &[]).success, "the last assignment decides");
 
         let path = "override.env";
-        std::fs::write(home.join(path), "AIDER_MODEL=gpt-4o\n").unwrap();
+        std::fs::write(home.join(path), "AIDER_MODEL=gemini-2.5-pro\n").unwrap();
         let named = BackendOptions { args: vec!["--env-file".into(), path.into()], ..Default::default() };
         assert!(run_remote_setup(home, &named, &[]).success, "the named file loads after the home .env");
         std::fs::write(home.join(path), "AIDER_MODEL=openrouter/fixture\n").unwrap();
@@ -704,7 +704,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let home = temp.path();
         let settings = home.join(".env");
-        std::fs::write(&settings, "OPENAI_API_KEY=sk-test\n").unwrap();
+        std::fs::write(&settings, "DEEPSEEK_API_KEY=sk-test\n").unwrap();
         std::fs::set_permissions(&settings, std::fs::Permissions::from_mode(0o000)).unwrap();
         if std::fs::read_to_string(&settings).is_ok() {
             // Root can read a 000 file; the check can't be exercised there.
@@ -756,9 +756,9 @@ mod tests {
 
     #[test]
     fn a_saved_model_and_extra_args_come_before_the_message() {
-        let options = BackendOptions { cli_model: Some("openrouter/anthropic/claude-sonnet-4".into()), args: vec!["--architect".into()], ..Default::default() };
+        let options = BackendOptions { cli_model: Some("openrouter/moonshotai/kimi-k3.1-pro".into()), args: vec!["--architect".into()], ..Default::default() };
         let a = args(true, &options);
-        assert_eq!(&a[..2], ["--model", "openrouter/anthropic/claude-sonnet-4"]);
+        assert_eq!(&a[..2], ["--model", "openrouter/moonshotai/kimi-k3.1-pro"]);
         assert!(a.contains(&"--architect".to_string()));
         assert_eq!(&a[a.len() - 2..], ["--message", "PRE make a game"]);
     }
@@ -776,24 +776,24 @@ mod tests {
         assert_eq!(err.code, ErrorCode::BadSettings);
         assert!(err.message.contains("sign in to OpenRouter"), "{}", err.message);
         let fix = err.remediation.unwrap_or_default();
-        assert!(fix.contains("~/.aider.conf.yml") && fix.contains("OPENAI_API_KEY"), "{fix}");
+        assert!(fix.contains("~/.aider.conf.yml") && fix.contains("DEEPSEEK_API_KEY"), "{fix}");
     }
 
     #[test]
     fn a_chosen_model_runs_and_a_missing_key_is_aiders_own_error() {
-        let options = BackendOptions { cli_model: Some("anthropic/claude-sonnet-4".into()), ..Default::default() };
+        let options = BackendOptions { cli_model: Some("moonshotai/kimi-k3.1-pro".into()), ..Default::default() };
         assert!(no_keys(&options).is_ok(), "a model is enough to start; Aider reports a missing key plainly");
     }
 
     #[test]
     fn a_key_alone_lets_aider_pick_its_own_model() {
-        let env = |name: &str| (name == "OPENAI_API_KEY").then(|| "sk-test".to_string());
+        let env = |name: &str| (name == "DEEPSEEK_API_KEY").then(|| "sk-test".to_string());
         assert!(check_setup(&BackendOptions::default(), &env, &at_home(None)).is_ok());
     }
 
     #[test]
     fn an_openrouter_model_needs_an_openrouter_key() {
-        let options = BackendOptions { cli_model: Some("openrouter/anthropic/claude-sonnet-4".into()), ..Default::default() };
+        let options = BackendOptions { cli_model: Some("openrouter/moonshotai/kimi-k3.1-pro".into()), ..Default::default() };
         let err = no_keys(&options).unwrap_err();
         assert!(err.message.contains("OpenRouter API key"), "{}", err.message);
         assert!(err.remediation.unwrap_or_default().contains("OPENROUTER_API_KEY"));
@@ -810,7 +810,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join(".aider")).unwrap();
         std::fs::write(dir.path().join(".aider/oauth-keys.env"), "OPENROUTER_API_KEY=\"sk-test\"\n").unwrap();
-        let options = BackendOptions { cli_model: Some("openrouter/anthropic/claude-sonnet-4".into()), ..Default::default() };
+        let options = BackendOptions { cli_model: Some("openrouter/moonshotai/kimi-k3.1-pro".into()), ..Default::default() };
         assert!(check_setup(&options, &|_| None, &at_home(Some(dir.path()))).is_ok(), "Aider's saved sign-in key counts");
     }
 
@@ -819,17 +819,17 @@ mod tests {
         let options = BackendOptions { args: vec!["--api-key".into(), "openrouter=sk-test".into()], ..Default::default() };
         assert!(key_in_args(&options.args, "OPENROUTER_API_KEY"));
         assert!(check_setup(&options, &|_| None, &at_home(None)).is_ok(), "a key in the arguments is enough for Aider to pick a model");
-        let options = BackendOptions { args: vec!["--openai-api-key".into(), "sk-test".into()], ..Default::default() };
-        assert!(key_in_args(&options.args, "OPENAI_API_KEY"), "a dedicated provider flag counts");
+        let options = BackendOptions { args: vec!["--deepseek-api-key".into(), "sk-test".into()], ..Default::default() };
+        assert!(key_in_args(&options.args, "DEEPSEEK_API_KEY"), "a dedicated provider flag counts");
         assert!(check_setup(&options, &|_| None, &at_home(None)).is_ok());
         let options =
-            BackendOptions { args: vec!["--openrouter-api-key=sk-test".into(), "--model=openrouter/anthropic/claude-sonnet-4".into()], ..Default::default() };
+            BackendOptions { args: vec!["--openrouter-api-key=sk-test".into(), "--model=openrouter/moonshotai/kimi-k3.1-pro".into()], ..Default::default() };
         assert!(key_in_args(&options.args, "OPENROUTER_API_KEY"), "a joined dedicated flag counts");
         assert!(check_setup(&options, &|_| None, &at_home(None)).is_ok(), "a dedicated key covers an OpenRouter model");
-        let options = BackendOptions { args: vec!["--openai-api-key=".into()], ..Default::default() };
-        assert!(!key_in_args(&options.args, "OPENAI_API_KEY"), "an empty dedicated value doesn't count");
-        let options = BackendOptions { args: vec!["--model=anthropic/claude-sonnet-4".into()], ..Default::default() };
-        assert_eq!(model_in_args(&options.args).as_deref(), Some("anthropic/claude-sonnet-4"));
+        let options = BackendOptions { args: vec!["--deepseek-api-key=".into()], ..Default::default() };
+        assert!(!key_in_args(&options.args, "DEEPSEEK_API_KEY"), "an empty dedicated value doesn't count");
+        let options = BackendOptions { args: vec!["--model=moonshotai/kimi-k3.1-pro".into()], ..Default::default() };
+        assert_eq!(model_in_args(&options.args).as_deref(), Some("moonshotai/kimi-k3.1-pro"));
         assert!(check_setup(&options, &|_| None, &at_home(None)).is_ok());
     }
 
@@ -841,22 +841,22 @@ mod tests {
 
     #[test]
     fn an_aider_prefixed_variable_counts_as_a_key() {
-        let env = |name: &str| (name == "AIDER_OPENAI_API_KEY").then(|| "sk-test".to_string());
+        let env = |name: &str| (name == "AIDER_DEEPSEEK_API_KEY").then(|| "sk-test".to_string());
         assert!(check_setup(&BackendOptions::default(), &env, &at_home(None)).is_ok());
     }
 
     #[test]
     fn a_model_or_key_in_the_home_dotenv_or_config_list_counts() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(".env"), "AIDER_MODEL=gpt-4o\n").unwrap();
+        std::fs::write(dir.path().join(".env"), "AIDER_MODEL=gemini-2.5-pro\n").unwrap();
         assert!(check_setup(&BackendOptions::default(), &|_| None, &at_home(Some(dir.path()))).is_ok());
 
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(".aider.conf.yml"), "api-key:\n  - openai=sk-test\n").unwrap();
+        std::fs::write(dir.path().join(".aider.conf.yml"), "api-key:\n  - deepseek=sk-test\n").unwrap();
         assert!(check_setup(&BackendOptions::default(), &|_| None, &at_home(Some(dir.path()))).is_ok());
 
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(".aider.conf.yml"), "api-key: [openai=sk-test, anthropic=sk-test]\n").unwrap();
+        std::fs::write(dir.path().join(".aider.conf.yml"), "api-key: [deepseek=sk-test, gemini=sk-test]\n").unwrap();
         assert!(check_setup(&BackendOptions::default(), &|_| None, &at_home(Some(dir.path()))).is_ok(), "a flow-style api-key list counts");
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join(".aider.conf.yml"), "model: openrouter/fixture\napi-key: [\"openrouter=sk-test\"] # mine\n").unwrap();
@@ -873,10 +873,10 @@ mod tests {
         std::fs::create_dir_all(&app).unwrap();
         let check = |options: &BackendOptions| check_setup(options, &|_| None, &Files::for_run(Some(&app), Some(home.path()), None));
         assert!(check(&BackendOptions::default()).is_err(), "nothing set up anywhere");
-        std::fs::write(app.join(".aider.conf.yml"), "model: gpt-4o\n").unwrap();
+        std::fs::write(app.join(".aider.conf.yml"), "model: gemini-2.5-pro\n").unwrap();
         assert!(check(&BackendOptions::default()).is_ok(), "a model in the run's folder");
 
-        let openrouter = BackendOptions { cli_model: Some("openrouter/anthropic/claude-sonnet-4".into()), ..Default::default() };
+        let openrouter = BackendOptions { cli_model: Some("openrouter/moonshotai/kimi-k3.1-pro".into()), ..Default::default() };
         assert!(check(&openrouter).is_err());
         std::fs::write(project.path().join(".env"), "OPENROUTER_API_KEY=sk-test\n").unwrap();
         assert!(check(&openrouter).is_err(), "not a git repository, so Aider doesn't read its top");
@@ -895,11 +895,11 @@ mod tests {
     fn the_projects_model_wins_over_the_home_folders() {
         let (home, app) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let check = || check_setup(&BackendOptions::default(), &|_| None, &Files::for_run(Some(app.path()), Some(home.path()), None));
-        std::fs::write(home.path().join(".aider.conf.yml"), "model: openrouter/anthropic/claude-sonnet-4\n").unwrap();
-        std::fs::write(app.path().join(".aider.conf.yml"), "model: gpt-4o\n").unwrap();
+        std::fs::write(home.path().join(".aider.conf.yml"), "model: openrouter/moonshotai/kimi-k3.1-pro\n").unwrap();
+        std::fs::write(app.path().join(".aider.conf.yml"), "model: gemini-2.5-pro\n").unwrap();
         assert!(check().is_ok(), "the project's model needs no OpenRouter key");
-        std::fs::write(home.path().join(".aider.conf.yml"), "model: gpt-4o\n").unwrap();
-        std::fs::write(app.path().join(".aider.conf.yml"), "model: openrouter/anthropic/claude-sonnet-4\n").unwrap();
+        std::fs::write(home.path().join(".aider.conf.yml"), "model: gemini-2.5-pro\n").unwrap();
+        std::fs::write(app.path().join(".aider.conf.yml"), "model: openrouter/moonshotai/kimi-k3.1-pro\n").unwrap();
         assert!(check().unwrap_err().message.contains("OpenRouter API key"), "the project's OpenRouter model needs its key");
     }
 
@@ -908,10 +908,10 @@ mod tests {
     #[test]
     fn a_dotenv_model_wins_over_the_environments() {
         let app = tempfile::tempdir().unwrap();
-        std::fs::write(app.path().join(".env"), "AIDER_MODEL=openrouter/anthropic/claude-sonnet-4\n").unwrap();
+        std::fs::write(app.path().join(".env"), "AIDER_MODEL=openrouter/moonshotai/kimi-k3.1-pro\n").unwrap();
         let env = |name: &str| match name {
-            "AIDER_MODEL" => Some("gpt-4o".to_string()),
-            "OPENAI_API_KEY" => Some("sk-test".to_string()),
+            "AIDER_MODEL" => Some("gemini-2.5-pro".to_string()),
+            "DEEPSEEK_API_KEY" => Some("sk-test".to_string()),
             _ => None,
         };
         let err = check_setup(&BackendOptions::default(), &env, &Files::for_run(Some(app.path()), None, None)).unwrap_err();
@@ -922,8 +922,8 @@ mod tests {
     #[test]
     fn a_named_env_file_wins_over_the_default_ones() {
         let app = tempfile::tempdir().unwrap();
-        std::fs::write(app.path().join(".env"), "AIDER_MODEL=gpt-4o\n").unwrap();
-        std::fs::write(app.path().join(".env.aider"), "AIDER_MODEL=openrouter/anthropic/claude-sonnet-4\n").unwrap();
+        std::fs::write(app.path().join(".env"), "AIDER_MODEL=gemini-2.5-pro\n").unwrap();
+        std::fs::write(app.path().join(".env.aider"), "AIDER_MODEL=openrouter/moonshotai/kimi-k3.1-pro\n").unwrap();
         let options = BackendOptions { args: vec!["--env-file".into(), ".env.aider".into()], ..Default::default() };
         let files = Files::for_run(Some(app.path()), None, flag_value(&options.args, "--env-file").as_deref());
         assert!(check_setup(&options, &|_| None, &files).unwrap_err().message.contains("OpenRouter API key"));
@@ -939,7 +939,7 @@ mod tests {
         std::fs::create_dir_all(real.path().join(".git")).unwrap();
         std::fs::write(real.path().join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
         std::fs::create_dir(&app).unwrap();
-        std::fs::write(real.path().join(".aider.conf.yml"), "model: gpt-4o\n").unwrap();
+        std::fs::write(real.path().join(".aider.conf.yml"), "model: gemini-2.5-pro\n").unwrap();
         std::os::unix::fs::symlink(&app, links.path().join("app")).unwrap();
         assert!(check_setup(&BackendOptions::default(), &|_| None, &Files::for_run(Some(&links.path().join("app")), None, None)).is_ok());
     }
@@ -957,9 +957,9 @@ mod tests {
 
     #[test]
     fn an_inline_comment_is_not_part_of_a_value() {
-        assert_eq!(model_in_conf("model: gpt-4o # my favourite\n").as_deref(), Some("gpt-4o"));
+        assert_eq!(model_in_conf("model: gemini-2.5-pro # my favourite\n").as_deref(), Some("gemini-2.5-pro"));
         assert_eq!(model_in_conf("model: # none yet\n"), None);
-        assert_eq!(env_file_value("AIDER_MODEL=gpt-4o # note\n", "AIDER_MODEL").as_deref(), Some("gpt-4o"));
+        assert_eq!(env_file_value("AIDER_MODEL=gemini-2.5-pro # note\n", "AIDER_MODEL").as_deref(), Some("gemini-2.5-pro"));
         assert_eq!(env_file_value("AIDER_MODEL= # unset\n", "AIDER_MODEL"), None);
     }
 }

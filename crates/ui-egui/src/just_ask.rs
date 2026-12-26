@@ -247,7 +247,7 @@ mod tests {
         let answered = json!({
             "project": "/tmp/here",
             "question": "where is it?",
-            "answered": {"answer": "In app/src.", "from": "the_files", "backend": "Claude"}
+            "answered": {"answer": "In app/src.", "from": "the_files", "backend": "OpenRouter"}
         });
         app.acted(1, "rebuild_question_ask", &Value::Null, Ok(answered));
         assert_eq!(answers(&app, "/tmp/here"), [Some(Ok("In app/src.".into())), failed]);
@@ -266,13 +266,13 @@ mod tests {
             "answered": {
                 "answer": "In app.",
                 "from": "the_files",
-                "backend": "Claude",
-                "builder_notice": "The AI chosen for this project (Off) is turned off or no longer set up. Claude builds instead."
+                "backend": "OpenRouter",
+                "builder_notice": "The AI chosen for this project (Off) is turned off or no longer set up. OpenRouter builds instead."
             },
             "not_kept": null
         });
         app.question_done(1, Ok(answered));
-        assert!(app.state.toasts.iter().any(|(t, err)| !*err && t.contains("Off") && t.contains("Claude")), "{:?}", app.state.toasts);
+        assert!(app.state.toasts.iter().any(|(t, err)| !*err && t.contains("Off") && t.contains("OpenRouter")), "{:?}", app.state.toasts);
     }
 
     #[test]
@@ -284,7 +284,7 @@ mod tests {
             "answered": {
                 "answer": "In app.",
                 "from": "the_files",
-                "backend": "Claude"
+                "backend": "OpenRouter"
             },
             "not_kept": null,
             "usage_not_kept": "Another writer is saving this project's usage."
@@ -312,7 +312,7 @@ mod tests {
         let projects = tempfile::tempdir().unwrap();
         let create = || Workspace::create(projects.path(), "Notes", "Build an app", craft_anything_engine::workspace::TargetRef::None).unwrap();
         let old = create();
-        questions::add(&old, AskedQuestion::new("where is it?".into(), "In app/src.".into(), true, "Claude".into(), None, 0)).unwrap();
+        questions::add(&old, AskedQuestion::new("where is it?".into(), "In app/src.".into(), true, "OpenRouter".into(), None, 0)).unwrap();
         app.load_asked(&old);
         assert_eq!(app.asked[&old.root].len(), 1);
 

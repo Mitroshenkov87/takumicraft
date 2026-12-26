@@ -1359,7 +1359,7 @@ enabled = true
 adb = "/x/adb"
 
 [ai]
-default = "Claude Code"
+default = "Kimi Code"
 "#;
 
     /// One of two processes saving config.toml at once (`saves_from_two_processes_keep_both`):
@@ -1494,7 +1494,7 @@ default = "Claude Code"
         assert_eq!((s.mode, s.theme.as_str(), s.first_run_done, s.auto_mode), (Mode::Experienced, "studio-light", true, false));
         assert!(s.deep_mode, "the old Ghidra switch becomes Deep mode");
         assert_eq!(s.engines.tools.adb, Some(PathBuf::from("/x/adb")));
-        assert_eq!(s.ai.get("default").and_then(|v| v.as_str()), Some("Claude Code"));
+        assert_eq!(s.ai.get("default").and_then(|v| v.as_str()), Some("Kimi Code"));
         assert!(!path.with_extension("toml.broken").exists());
         s.save_to(&path).unwrap();
         let saved = std::fs::read_to_string(&path).unwrap();

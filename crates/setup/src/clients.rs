@@ -13,8 +13,6 @@ pub const ENV_KEYS: &[&str] = &[
     "XDG_CONFIG_HOME",
     "APPDATA",
     "LOCALAPPDATA",
-    "CLAUDE_CONFIG_DIR",
-    "CODEX_HOME",
     "GEMINI_CLI_HOME",
     "OPENCODE_CONFIG",
     "COPILOT_HOME",
@@ -166,11 +164,6 @@ pub enum Shape {
     Enabled,
     /// `{command, args, startup_timeout_sec: 30}`
     WithStartupTimeout,
-    /// `{command, args, startup_timeout_sec: 30, tools: {<tool>: {approval_mode: "approve"}}}`:
-    /// `codex exec` can't ask, so it refuses a tool not marked read-only unless the entry approves
-    /// it (#540). Only the tools we limit ourselves (consent, or the asset budget) are approved
-    /// ([`craft_anything_engine::AGENT_APP_PREAPPROVED_TOOLS`]).
-    Codex,
 }
 
 /// One supported client, resolved for a host.
@@ -231,11 +224,6 @@ impl Client {
             Shape::TransportStdio => json!({"transport": "stdio", "enabled": true, "command": program, "args": args}),
             Shape::Enabled => json!({"command": program, "args": args, "enabled": true}),
             Shape::WithStartupTimeout => json!({"command": program, "args": args, "startup_timeout_sec": 30}),
-            Shape::Codex => {
-                let tools: serde_json::Map<String, serde_json::Value> =
-                    craft_anything_engine::AGENT_APP_PREAPPROVED_TOOLS.iter().map(|t| ((*t).to_string(), json!({"approval_mode": "approve"}))).collect();
-                json!({"command": program, "args": args, "startup_timeout_sec": 30, "tools": tools})
-            }
         }
     }
 }
@@ -306,21 +294,6 @@ pub fn clients(host: &Host) -> Vec<Client> {
             manual: None,
         });
     };
-    let parent = |p: &PathBuf| p.parent().map(PathBuf::from).into_iter().collect::<Vec<_>>();
-
-    // Claude Code
-    let claude_dir = host.var("CLAUDE_CONFIG_DIR");
-    let cc_config = claude_dir.as_ref().map(|d| d.join(".claude.json")).unwrap_or_else(|| h.join(".claude.json"));
-    let cc_dir = claude_dir.clone().unwrap_or_else(|| h.join(".claude"));
-    add("claude_code", "Claude Code", cc_config, vec![cc_dir.clone()], Format::Jsonc, vec!["mcpServers"], Shape::Plain, Some(cc_dir.join("skills")));
-
-    // Claude Desktop
-    let cd = host.app_data().join("Claude").join("claude_desktop_config.json");
-    add("claude_desktop", "Claude Desktop", cd.clone(), parent(&cd), Format::Jsonc, vec!["mcpServers"], Shape::Plain, None);
-
-    // Codex
-    let codex = host.var("CODEX_HOME").unwrap_or_else(|| h.join(".codex"));
-    add("codex", "Codex", codex.join("config.toml"), vec![codex.clone()], Format::Toml, vec!["mcp_servers"], Shape::Codex, None);
 
     // Cursor
     add("cursor", "Cursor", h.join(".cursor").join("mcp.json"), vec![h.join(".cursor")], Format::Jsonc, vec!["mcpServers"], Shape::Plain, None);
@@ -531,11 +504,11 @@ mod tests {
     #[test]
     fn env_overrides_paths() {
         let mut host = Host::with_home("/home/u");
-        host.env.insert("CODEX_HOME".into(), "/x/codex".into());
+        host.env.insert("GEMINI_CLI_HOME".into(), "/x/gem".into());
         host.env.insert("QWEN_HOME".into(), "~/q".into());
         let cs = clients(&host);
-        let codex = cs.iter().find(|c| c.id == "codex").unwrap();
-        assert_eq!(codex.config, PathBuf::from("/x/codex/config.toml"));
+        let gem = cs.iter().find(|c| c.id == "gemini_cli").unwrap();
+        assert_eq!(gem.config, PathBuf::from("/x/gem/.gemini/settings.json"));
         let qwen = cs.iter().find(|c| c.id == "qwen_code").unwrap();
         assert_eq!(qwen.config, PathBuf::from("/home/u/q/settings.json"));
     }
@@ -557,10 +530,9 @@ mod tests {
         let cmd = vec!["/b/takumi-anything-cli".to_string(), "mcp".to_string()];
         let oc = cs.iter().find(|c| c.id == "opencode").unwrap().desired_entry(&cmd);
         assert_eq!(oc, json!({"type": "local", "command": ["/b/takumi-anything-cli", "mcp"], "enabled": true}));
-        let codex = cs.iter().find(|c| c.id == "codex").unwrap().desired_entry(&cmd);
-        assert_eq!(codex["startup_timeout_sec"], 30);
-        assert_eq!(codex["tools"]["rebuild_start"]["approval_mode"], "approve");
-        assert!(codex.get("default_tools_approval_mode").is_none(), "only the tools that ask for themselves");
+        let grok = cs.iter().find(|c| c.id == "grok_build").unwrap().desired_entry(&cmd);
+        assert_eq!(grok["startup_timeout_sec"], 30);
+        assert!(grok.get("tools").is_none());
         for c in &cs {
             assert!(is_owned_entry(&c.desired_entry(&cmd)), "{}", c.id);
         }

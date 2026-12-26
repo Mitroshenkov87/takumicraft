@@ -195,7 +195,7 @@ fn found(name: &str, kind: BackendKind, needs_key: bool) -> craft_anything_ai::D
 
 /// #186: people thought they needed an API key. When a signed-in coding agent is found beside
 /// key-based providers, the first run's AI step opens on the coding agent, says many need no key
-/// (not all: Aider and Codex can run on one), and asks for no key until the person opens the providers' tab themselves.
+/// (not all: Aider and some agents can run on one), and asks for no key until the person opens the providers' tab themselves.
 #[test]
 fn first_run_offers_a_found_coding_agent_first_and_says_it_needs_no_key() {
     let mut h = harness(|| {
@@ -203,7 +203,7 @@ fn first_run_offers_a_found_coding_agent_first_and_says_it_needs_no_key() {
         a.backends.clear();
         a.state.backend = None;
         a.detecting = false;
-        a.detected = Some(vec![found("Fixture key provider", BackendKind::Anthropic, true), found("Fixture agent", BackendKind::AgentCli, false)]);
+        a.detected = Some(vec![found("Fixture key provider", BackendKind::Openrouter, true), found("Fixture agent", BackendKind::AgentCli, false)]);
         a.state.first_run = FirstRunStep::Brain;
         a
     });
@@ -237,7 +237,7 @@ fn first_run_with_nothing_found_explains_the_no_key_path() {
     h.run_steps(3);
     h.get_by_label("We didn't find an AI on this computer yet");
     h.get_by_label_contains("then press Look again. Many sign in with your own subscription, so no API key is needed.");
-    h.get_by_label_contains("Nothing can build yet: install a coding agent such as Claude Code, Codex or Gemini CLI");
+    h.get_by_label_contains("Nothing can build yet: install a coding agent such as Gemini CLI or OpenCode");
 }
 
 /// #186: Settings → AI opens what it found on the coding agents, with the same no-key line.
@@ -247,7 +247,7 @@ fn settings_ai_opens_on_found_coding_agents_with_the_no_key_line() {
         let mut a = demo::app(demo::engine(Mode::Beginner, true));
         a.backends.clear();
         a.detecting = false;
-        a.detected = Some(vec![found("Fixture key provider", BackendKind::Openai, true), found("Fixture agent", BackendKind::AgentCli, false)]);
+        a.detected = Some(vec![found("Fixture key provider", BackendKind::Openrouter, true), found("Fixture agent", BackendKind::AgentCli, false)]);
         a.state.settings_open = true;
         a.state.settings_tab = craft_anything_ui_egui::state::SettingsTab::Ai;
         a
@@ -327,8 +327,8 @@ fn make_offers_the_ai_that_takes_a_games_files_out_in_deep_mode() {
             // A hosted AI added without a key (it may still find one in the environment).
             let hosted = BackendConfig {
                 name: "Hosted".into(),
-                kind: BackendKind::Anthropic,
-                model: "claude-opus-5-5".into(),
+                kind: BackendKind::Openrouter,
+                model: "moonshotai/kimi-k3.1-pro".into(),
                 base_url: None,
                 ssh_host: None,
                 enabled: true,
@@ -960,12 +960,12 @@ fn a_project_page_changes_its_build_limits_through_their_tools() {
     assert_eq!(saved(&root).command_limit_minutes, Some(30));
 }
 
-/// R5.3: a remote builder whose agent can be asked says the limit holds it; one that can't be
-/// asked keeps the old warning. The answer itself is read at the next build.
+/// R5.3: remote agents without a billing check keep the warning, so the page never promises a
+/// limit it cannot hold.
 #[test]
 fn a_project_page_says_which_remote_builders_the_limit_can_hold() {
     use craft_anything_engine::workspace::{TargetRef, Workspace};
-    for (name, model) in [("Claude Code", "claude-code"), ("Codex", "codex")] {
+    for (name, model) in [("OpenCode", "opencode"), ("Hermes", "hermes")] {
         let d = tempfile::tempdir().unwrap();
         let mut ws = Workspace::create(d.path(), "Snake", "A snake game", TargetRef::None).unwrap();
         ws.set_person(|m| m.builder = Some(name.into())).unwrap();
@@ -983,10 +983,13 @@ fn a_project_page_says_which_remote_builders_the_limit_can_hold() {
             a
         });
         h.run_steps(2);
-        let note = format!(
-            "{name} runs on another computer over SSH. When a build starts, Craft Anything asks it what it is billed to: if it uses an API key, its reported spending counts against this limit (checked between the builder's turns, so one turn may go over; an agent that takes a budget cap also stops itself at what is left). Builds on a plan don't count."
+        assert!(
+            h.query_by_label(&format!(
+                "{name} runs on another computer over SSH, where Craft Anything can't ask whether it uses an API key, so this limit doesn't hold its builds."
+            ))
+            .is_some(),
+            "a remote {name} build without a billing check keeps the warning"
         );
-        assert!(h.query_by_label(&note).is_some(), "a remote {name} build is checked at the start");
     }
 }
 
@@ -1737,19 +1740,25 @@ fn a_question_about_the_build_is_answered_without_building() {
     assert!(!h.state().runs.is_busy(&root));
 }
 
-/// #1695: a project built by an agent that isn't asked questions (Codex) says so before a question
+/// #1695: a project built by an agent that isn't asked questions says so before a question
 /// is sent, and the question stays in the box.
 #[test]
 fn a_question_the_builder_cannot_answer_is_refused_before_it_is_sent() {
     use craft_anything_engine::workspace::{TargetRef, Workspace};
     let d = tempfile::tempdir().unwrap();
     let mut ws = Workspace::create(d.path(), "Snake", "A snake game", TargetRef::None).unwrap();
-    ws.manifest.builder = Some("Codex".into());
+    ws.manifest.builder = Some("OpenCode".into());
     let root = ws.root.clone();
     let mut h = harness(move || {
         let mut a = demo::app(demo::engine(Mode::Beginner, true));
-        a.backends =
-            vec![BackendConfig { name: "Codex".into(), kind: BackendKind::AgentCli, model: "codex".into(), base_url: None, ssh_host: None, enabled: true }];
+        a.backends = vec![BackendConfig {
+            name: "OpenCode".into(),
+            kind: BackendKind::AgentCli,
+            model: "opencode".into(),
+            base_url: None,
+            ssh_host: None,
+            enabled: true,
+        }];
         a.workspace = Some(ws);
         a.state.screen = Screen::Project;
         a
@@ -1759,7 +1768,7 @@ fn a_question_the_builder_cannot_answer_is_refused_before_it_is_sent() {
     h.run_steps(1);
     h.get_by_label("Send (Enter)").click();
     h.run_steps(2);
-    assert!(h.state().state.toasts.iter().any(|(t, err)| *err && t.starts_with("Codex can't be kept to only reading")), "{:?}", h.state().state.toasts);
+    assert!(h.state().state.toasts.iter().any(|(t, err)| *err && t.starts_with("OpenCode can't be kept to only reading")), "{:?}", h.state().state.toasts);
     assert_eq!(h.state().state.project_input, "/btw where are the latest files", "it stays in the box");
     assert!(h.state().asked.get(&root).is_none_or(Vec::is_empty), "nothing was asked");
 
@@ -1795,7 +1804,7 @@ fn a_long_answer_scrolls_with_the_conversation_and_comes_back_after_a_restart() 
     let d = tempfile::tempdir().unwrap();
     let ws = Workspace::create(d.path(), "Snake", "A snake game", TargetRef::None).unwrap();
     let long = (0..120).map(|n| format!("Line {n} of a long answer.")).collect::<Vec<_>>().join("\n\n");
-    questions::add(&ws, AskedQuestion::new("how does it all work".into(), long, true, "Claude".into(), None, 0)).unwrap();
+    questions::add(&ws, AskedQuestion::new("how does it all work".into(), long, true, "OpenRouter".into(), None, 0)).unwrap();
     let mut h = harness(move || {
         let mut a = demo::app(demo::engine(Mode::Beginner, true));
         a.state.screen = Screen::Home;
@@ -2419,9 +2428,9 @@ fn the_raw_tab_shows_only_when_turned_on_and_hides_secrets() {
     let mut h = harness(|| {
         let mut a = demo::app(demo::engine(Mode::Experienced, true));
         demo::fill_workbench(&mut a);
-        a.raw.record_sent("Claude", "What does main do?");
+        a.raw.record_sent("OpenRouter", "What does main do?");
         a.raw.record(
-            "Claude",
+            "OpenRouter",
             &[craft_anything_ai::AgentEvent::ToolStarted {
                 call_id: "c1".into(),
                 tool: "native_function_pseudocode".into(),
@@ -2687,7 +2696,7 @@ fn an_ais_model_is_changed_in_settings() {
     h.get_by_label("Change…").click();
     assert!(wait(&mut h, |a| a.model_picker.as_ref().is_some_and(|(_, m)| m.as_deref() == Some(&["nomic-embed-text".to_string(), "qwen3:8b".into()][..]))));
     h.run_steps(2);
-    // An API backend shows its saved model, never Claude Code's "default" label.
+    // An API backend shows its saved model, never OpenCode's "default" label.
     h.get_by_value("nomic-embed-text");
     assert!(h.query_by_value("Default (its own settings)").is_none());
     h.state_mut().set_model("Box", "qwen3:8b");
@@ -2927,37 +2936,32 @@ fn a_saved_program_that_is_gone_is_said_in_settings() {
     assert!(h.query_by_label("Use it").is_none(), "a name on PATH isn't a file to save");
 }
 
-/// Claude Code's effort is chosen in Settings → AI, from every level Claude offers.
+/// Gemini's effort is chosen in Settings → AI, from the levels Gemini offers.
 #[test]
-fn a_claude_ais_effort_is_set_in_settings() {
+fn a_gemini_ais_effort_is_set_in_settings() {
     use craft_anything_ai::{BackendConfig, BackendKind, Effort};
     let mut h = harness(|| {
         let a = demo::app(demo::engine(Mode::Experienced, true));
-        let cfg = BackendConfig {
-            name: "Claude Code".into(),
-            kind: BackendKind::AgentCli,
-            model: "claude-code".into(),
-            base_url: None,
-            ssh_host: None,
-            enabled: true,
-        };
+        let cfg =
+            BackendConfig { name: "Gemini".into(), kind: BackendKind::Gemini, model: "gemini-3.8-flash".into(), base_url: None, ssh_host: None, enabled: true };
         a.hub.add_backend(cfg, None).unwrap();
         a
     });
     h.state_mut().refresh_backends();
-    assert!(wait(&mut h, |a| a.backends.iter().any(|b| b.name == "Claude Code")));
+    assert!(wait(&mut h, |a| a.backends.iter().any(|b| b.name == "Gemini")));
     h.state_mut().state.settings_open = true;
     h.state_mut().state.settings_tab = craft_anything_ui_egui::state::SettingsTab::Ai;
     h.run_steps(2);
     h.get_by_label("Effort:");
-    assert!(h.state().backend_options.get("Claude Code").and_then(|o| o.effort).is_none(), "the usual level until one is chosen");
+    assert!(h.state().backend_options.get("Gemini").and_then(|o| o.effort).is_none(), "nothing sent until one is chosen");
     // Chosen through the dropdown itself, which shows the level in use.
-    h.get_by_value("high").click();
+    h.get_by_value("default").click();
     h.run();
-    h.get_by_label("max").click();
-    assert!(wait(&mut h, |a| a.backend_options.get("Claude Code").and_then(|o| o.effort) == Some(Effort::Max)));
+    h.get_by_label("high").click();
+    assert!(wait(&mut h, |a| a.backend_options.get("Gemini").and_then(|o| o.effort) == Some(Effort::High)));
     h.run_steps(2);
-    h.get_by_value("max");
+    h.get_by_value("high");
+    assert!(h.query_by_label("none").is_none(), "Gemini's levels don't include none");
 }
 
 /// #1813: an OpenAI-compatible AI has an effort setting too, showing "default" (nothing sent)
@@ -2986,7 +2990,7 @@ fn an_openai_compatible_ais_effort_is_set_in_settings() {
     h.get_by_label("Effort:");
     h.get_by_value("default").click();
     h.run();
-    assert!(h.query_by_label("max").is_none(), "only OpenAI's levels");
+    assert!(h.query_by_label("none").is_some(), "compatible API levels include none");
     h.get_by_label("xhigh").click();
     assert!(wait(&mut h, |a| a.backend_options.get("Box").and_then(|o| o.effort) == Some(Effort::Xhigh)));
     h.run_steps(2);
@@ -2996,19 +3000,19 @@ fn an_openai_compatible_ais_effort_is_set_in_settings() {
     assert!(wait(&mut h, |a| a.backend_options.get("Box").and_then(|o| o.effort).is_none()));
 }
 
-/// Claude Code's model can be left at "Default (its own settings)", so a model customised in the
-/// person's own Claude Code config isn't overridden by a built-in default.
+/// An agent's model can be left at "Default (its own settings)", so a model customised in the
+/// agent's own config isn't overridden by a saved model id.
 #[test]
-fn claude_codes_model_can_be_left_to_its_own_settings() {
+fn an_agents_model_can_be_left_to_its_own_settings() {
     use craft_anything_ai::BackendConfig;
     let mut h = harness(|| {
         let a = demo::app(demo::engine(Mode::Experienced, true));
         a.hub
             .add_backend(
                 BackendConfig {
-                    name: "Claude Code".into(),
+                    name: "DeepSeek Harness".into(),
                     kind: craft_anything_ai::BackendKind::AgentCli,
-                    model: "claude-code".into(),
+                    model: "dsh".into(),
                     base_url: None,
                     ssh_host: None,
                     enabled: true,
@@ -3019,36 +3023,33 @@ fn claude_codes_model_can_be_left_to_its_own_settings() {
         a
     });
     h.state_mut().refresh_backends();
-    assert!(wait(&mut h, |a| a.backends.iter().any(|b| b.name == "Claude Code")));
+    assert!(wait(&mut h, |a| a.backends.iter().any(|b| b.name == "DeepSeek Harness")));
     h.state_mut().state.settings_open = true;
     h.state_mut().state.settings_tab = craft_anything_ui_egui::state::SettingsTab::Ai;
     h.run_steps(2);
     // With no choice saved, the picker says the default, and no model is passed on a run.
-    h.get_by_label("Model: Claude Code default");
+    h.get_by_label("Model: DeepSeek Harness default");
     h.get_by_label("Change…").click();
     assert!(wait(&mut h, |a| {
-        a.model_picker
-            .as_ref()
-            .is_some_and(|(_, m)| m.as_deref().is_some_and(|models| models.first().is_some_and(|m| m == craft_anything_ai::anthropic::CLAUDE_CODE_DEFAULT)))
+        a.model_picker.as_ref().is_some_and(|(_, m)| m.as_deref().is_some_and(|models| models.first().is_some_and(|m| m == "default")))
     }));
     h.run_steps(2);
-    // The dropdown shows the saved choice and lists "Default (its own settings)" first.
+    // The dropdown shows the default and lists "Default (its own settings)" first.
     h.get_by_value("Default (its own settings)").click();
     h.run_steps(2);
-    h.get_by_label("claude-sonnet-5-5").click();
-    assert!(wait(&mut h, |a| a.backend_options.get("Claude Code").and_then(|o| o.cli_model.as_deref()) == Some("claude-sonnet-5-5")));
+    h.get_by_label("deepseek-official/deepseek-flash").click();
+    assert!(wait(&mut h, |a| { a.backend_options.get("DeepSeek Harness").and_then(|o| o.cli_model.as_deref()) == Some("deepseek-official/deepseek-flash") }));
     h.run_steps(2);
-    // "Default (its own settings)" as the first choice: choosing it clears the saved model, so the
-    // run passes no `--model` and the person's own Claude Code config decides.
+    // Choosing "Default (its own settings)" clears the saved model, so the run passes none.
     h.get_by_label("Change…").click();
     assert!(wait(&mut h, |a| a.model_picker.as_ref().is_some_and(|(_, m)| m.is_some())));
     h.run_steps(2);
-    h.get_by_value("claude-sonnet-5-5").click();
+    h.get_by_value("deepseek-official/deepseek-flash").click();
     h.run_steps(2);
     h.get_by_label("Default (its own settings)").click();
-    assert!(wait(&mut h, |a| a.backend_options.get("Claude Code").is_some_and(|o| o.cli_model.is_none())));
+    assert!(wait(&mut h, |a| a.backend_options.get("DeepSeek Harness").is_some_and(|o| o.cli_model.is_none())));
     h.run_steps(2);
-    h.get_by_label("Model: Claude Code default");
+    h.get_by_label("Model: DeepSeek Harness default");
 }
 
 /// The picker exposes only the chosen model's depths and clears an old depth when changing models.
@@ -3083,12 +3084,12 @@ fn opencode_picker_offers_only_the_selected_models_thinking_depths() {
     h.run_steps(3);
     h.get_all_by_label("Thinking depth").last().unwrap().click();
     h.run_steps(2);
-    for label in ["Low", "Medium", "High", "Xhigh", "Max"] {
+    for label in ["Low", "Medium", "High", "Xhigh"] {
         h.get_by_label(label);
     }
-    h.get_by_label("Max").click();
+    h.get_by_label("Xhigh").click();
     h.run_steps(2);
-    assert_eq!(h.state().agent_model_picker.as_ref().unwrap().thinking, Some(Effort::Max));
+    assert_eq!(h.state().agent_model_picker.as_ref().unwrap().thinking, Some(Effort::Xhigh));
     h.get_by_label("OpenCode model").click();
     h.run_steps(2);
     h.get_by_label("Small · test/small").click();
@@ -3097,68 +3098,30 @@ fn opencode_picker_offers_only_the_selected_models_thinking_depths() {
     h.get_all_by_label("Thinking depth").last().unwrap().click();
     h.run_steps(2);
     h.get_by_label("Low");
-    assert!(h.query_by_label("Max").is_none());
     assert!(h.query_by_label("Xhigh").is_none());
 }
 
-/// Claude Code's folder (its sign-in, so its account) is chosen in Settings → AI, and a second
-/// Claude Code can be added for a second account.
+/// An agent whose adapter offers no folder of its own shows no folder field and refuses one.
 #[test]
-fn claude_codes_account_folder_is_set_in_settings() {
+fn an_agent_without_a_folder_setting_shows_no_folder_field() {
     use craft_anything_ai::{BackendConfig, BackendKind};
     let mut h = harness(|| {
-        let mut a = demo::app(demo::engine(Mode::Experienced, true));
-        let cfg = BackendConfig {
-            name: "Claude Code".into(),
-            kind: BackendKind::AgentCli,
-            model: "claude-code".into(),
-            base_url: None,
-            ssh_host: None,
-            enabled: true,
-        };
+        let a = demo::app(demo::engine(Mode::Experienced, true));
+        let cfg =
+            BackendConfig { name: "OpenCode".into(), kind: BackendKind::AgentCli, model: "opencode".into(), base_url: None, ssh_host: None, enabled: true };
         a.hub.add_backend(cfg, None).unwrap();
-        a.detected = Some(demo::detected());
         a
     });
     h.state_mut().refresh_backends();
-    assert!(wait(&mut h, |a| a.backends.iter().any(|b| b.name == "Claude Code")));
+    assert!(wait(&mut h, |a| a.backends.iter().any(|b| b.name == "OpenCode")));
     h.state_mut().state.settings_open = true;
     h.state_mut().state.settings_tab = craft_anything_ui_egui::state::SettingsTab::Ai;
-    h.run_steps(2);
-    // Typed, `~/` and all, and saved on Enter.
-    let field = "Claude Code folder (CLAUDE_CONFIG_DIR)";
-    h.get_by_label(field).focus();
-    h.run_steps(2);
-    h.get_by_label(field).type_text("~/.claude-work");
-    h.run_steps(2);
-    h.key_press(egui::Key::Enter);
-    let chosen = |a: &CraftApp| a.backend_options.get("Claude Code").and_then(|o| o.config_dir.clone());
-    assert!(wait(&mut h, |a| chosen(a).as_deref() == Some("~/.claude-work")));
-    h.run_steps(2);
-    assert_eq!(h.get_by_label(field).value().as_deref(), Some("~/.claude-work"), "shows what's saved");
-    assert!(h.state().folder_inputs.is_empty(), "nothing left being typed");
-    // A relative folder is refused; the saved one stays.
-    h.state_mut().set_agent_folder("Claude Code", Some("claude-work".into()));
-    // Refusing a folder is background work too: an unchanged value alone does not mean the
-    // refusal has finished. Do not overlap it with the next settings mutation.
-    assert!(wait(&mut h, |a| a.jobs.running().next().is_none()));
-    assert_eq!(chosen(h.state()).as_deref(), Some("~/.claude-work"));
-    // Emptied, it's the usual folder again.
-    h.state_mut().set_agent_folder("Claude Code", Some(String::new()));
-    assert!(wait(&mut h, |a| chosen(a).is_none() && a.jobs.running().next().is_none()));
-    // Added already, so it's offered again under the next free name, on the coding agents' tab.
-    h.state_mut().state.detect_tab = Some(craft_anything_ui_egui::detect_tabs::DetectTab::Harnesses);
-    h.run_steps(2);
-    h.get_by_label("Add another").scroll_to_me();
     h.run_steps(3);
-    h.get_by_label("Add another").click();
-    assert!(
-        wait(&mut h, |a| a.backends.iter().any(|b| b.name == "Claude Code 2" && b.model == "claude-code")),
-        "backends: {:?}; jobs: {:?}; toasts: {:?}",
-        h.state().backends,
-        h.state().jobs.list.iter().map(|j| (&j.title, &j.outcome)).collect::<Vec<_>>(),
-        h.state().state.toasts
-    );
+    assert!(h.query_by_label_contains("Agent folder").is_none(), "no folder field for this agent");
+    h.state_mut().set_agent_folder("OpenCode", Some("/home/someone/.opencode-work".into()));
+    assert!(wait(&mut h, |a| !a.jobs.running().any(|j| j.title == "Set an AI's folder")));
+    assert!(h.state().backend_options.get("OpenCode").and_then(|o| o.config_dir.clone()).is_none());
+    assert!(h.state().state.toasts.iter().any(|(t, err)| *err && t.contains("folder")), "refusal is reported: {:?}", h.state().state.toasts);
 }
 
 /// Zoom keys stop at 50% and 200%, Cmd/Ctrl 0 goes back to 100%, and a zoom saved outside the
@@ -3585,8 +3548,7 @@ fn stand_in_app(projects: std::path::PathBuf, runs: &craft_anything_ai::rebuild:
     use craft_anything_ai::{AiConfig, BackendConfig, BackendEntry, BackendKind, BackendOptions};
     let engine = demo::engine(Mode::Beginner, true);
     let mut cfg = AiConfig::default();
-    let agent =
-        BackendConfig { name: "Claude Code".into(), kind: BackendKind::AgentCli, model: "claude-code".into(), base_url: None, ssh_host: None, enabled: true };
+    let agent = BackendConfig { name: "OpenCode".into(), kind: BackendKind::AgentCli, model: "opencode".into(), base_url: None, ssh_host: None, enabled: true };
     cfg.upsert(BackendEntry { config: agent, options: BackendOptions::default() });
     engine.session().settings.ai = cfg.to_table().unwrap();
     let mut app = demo::app(engine);
@@ -3660,7 +3622,7 @@ fn a_failed_run_shows_what_it_used_beside_try_again() {
     h.run_steps(2);
     let turn = |cost_usd| {
         RunEvent::Agent(AgentEvent::TurnDone {
-            backend: "Claude Code".into(),
+            backend: "OpenCode".into(),
             input_tokens: 9_000,
             output_tokens: 3_000,
             tokens_unknown: false,
@@ -3723,7 +3685,7 @@ fn up_in_the_prompt_box_takes_back_the_last_waiting_note() {
     h.run_steps(3);
     h.get_by_label("Ask for a change").focus();
     h.run_steps(2);
-    // In an empty box, Up brings back the last note, as Claude Code does with a queued message.
+    // In an empty box, Up brings back the last note, as OpenCode does with a queued message.
     h.key_press(egui::Key::ArrowUp);
     h.run_steps(3);
     assert_eq!(h.state().state.project_input, "And sortable");
@@ -4098,7 +4060,7 @@ fn a_projects_plan_limits_show_beside_its_usage_or_say_they_were_not_reported() 
         ProjectUsage::update(&root, |u| {
             u.work_ms = 725_000;
             u.add_turn(1_000, 100, Some(0.5), true);
-            u.plan = Some(PlanUsage::record(None, "Claude Code", windows, 4_000_000_000));
+            u.plan = Some(PlanUsage::record(None, "OpenCode", windows, 4_000_000_000));
         })
         .unwrap();
         let mut h = harness(move || {
@@ -4116,10 +4078,10 @@ fn a_projects_plan_limits_show_beside_its_usage_or_say_they_were_not_reported() 
             h.get_by_label_contains("82% used, resets in");
             // Said under the rows and on each row's hover, which egui also gives the row as its
             // accessible name, so it is found more than once.
-            assert!(h.query_all_by_label_contains("Reported by Claude Code").next().is_some(), "says who reported the limits and when");
+            assert!(h.query_all_by_label_contains("Reported by OpenCode").next().is_some(), "says who reported the limits and when");
         } else {
             assert!(h.query_by_label("5-hour limit").is_none());
-            h.get_by_label("Claude Code hasn't reported its plan's usage limits, so they can't be shown.");
+            h.get_by_label("OpenCode hasn't reported its plan's usage limits, so they can't be shown.");
         }
     }
 }
@@ -4265,14 +4227,8 @@ fn a_running_build_says_what_it_is_on_and_opens_up_into_its_activity() {
     let mut h = harness(move || {
         let engine = demo::engine(Mode::Beginner, true);
         let mut cfg = AiConfig::default();
-        let agent = BackendConfig {
-            name: "Claude Code".into(),
-            kind: BackendKind::AgentCli,
-            model: "claude-code".into(),
-            base_url: None,
-            ssh_host: None,
-            enabled: true,
-        };
+        let agent =
+            BackendConfig { name: "OpenCode".into(), kind: BackendKind::AgentCli, model: "opencode".into(), base_url: None, ssh_host: None, enabled: true };
         cfg.upsert(BackendEntry { config: agent, options: BackendOptions::default() });
         engine.session().settings.ai = cfg.to_table().unwrap();
         let mut app = demo::app(engine);
@@ -4351,14 +4307,8 @@ fn the_build_details_box_keeps_its_height_wraps_and_opens_in_its_own_window() {
     let mut h = harness(move || {
         let engine = demo::engine(Mode::Beginner, true);
         let mut cfg = AiConfig::default();
-        let agent = BackendConfig {
-            name: "Claude Code".into(),
-            kind: BackendKind::AgentCli,
-            model: "claude-code".into(),
-            base_url: None,
-            ssh_host: None,
-            enabled: true,
-        };
+        let agent =
+            BackendConfig { name: "OpenCode".into(), kind: BackendKind::AgentCli, model: "opencode".into(), base_url: None, ssh_host: None, enabled: true };
         cfg.upsert(BackendEntry { config: agent, options: BackendOptions::default() });
         engine.session().settings.ai = cfg.to_table().unwrap();
         let mut app = demo::app(engine);
@@ -4487,14 +4437,8 @@ fn a_build_that_stopped_part_way_offers_to_continue() {
     let mut h = harness(move || {
         let engine = demo::engine(Mode::Beginner, true);
         let mut cfg = AiConfig::default();
-        let agent = BackendConfig {
-            name: "Claude Code".into(),
-            kind: BackendKind::AgentCli,
-            model: "claude-code".into(),
-            base_url: None,
-            ssh_host: None,
-            enabled: true,
-        };
+        let agent =
+            BackendConfig { name: "OpenCode".into(), kind: BackendKind::AgentCli, model: "opencode".into(), base_url: None, ssh_host: None, enabled: true };
         cfg.upsert(BackendEntry { config: agent, options: BackendOptions::default() });
         engine.session().settings.ai = cfg.to_table().unwrap();
         let mut app = demo::app(engine);
@@ -4906,27 +4850,27 @@ fn make_says_who_builds_and_a_picked_builder_stays_with_the_project() {
     let (dir, r) = (d.path().to_path_buf(), runs.clone());
     let mut h = harness(move || {
         let mut a = stand_in_app(dir, &r);
-        // Claude Code is set up, and so is an API key.
+        // An agent app is set up, and so is an API key.
         let cfg = |name: &str, kind, model: &str| BackendConfig { name: name.into(), kind, model: model.into(), base_url: None, ssh_host: None, enabled: true };
-        a.backends = vec![cfg("Claude", BackendKind::Anthropic, "claude-opus-5-5"), cfg("Claude Code", BackendKind::AgentCli, "claude-code")];
+        a.backends = vec![cfg("OpenRouter", BackendKind::Openrouter, "moonshotai/kimi-k3.1-pro"), cfg("OpenCode", BackendKind::AgentCli, "opencode")];
         a
     });
     h.run_steps(3);
     // The agent app builds by default, and every AI that can build is offered by name.
     let combo = h.get_all_by_label("Built by").last().unwrap();
-    // Each says whether it can build in a Clean room (Claude Code can).
-    assert_eq!(combo.value().as_deref(), Some("Automatic (Claude Code)  ·  Clean room ok"));
+    // Each says whether it can build in a Clean room (OpenCode can).
+    assert_eq!(combo.value().as_deref(), Some("Automatic (OpenCode)  ·  Clean room ok"));
     let names: Vec<String> = h.state().builder_choices().into_iter().map(|c| c.name).collect();
-    assert_eq!(names, ["Claude", "Claude Code"]);
+    assert_eq!(names, ["OpenRouter", "OpenCode"]);
     // Picked explicitly, though it's also the default: it stays with the project.
-    h.state_mut().state.make.ai = Some("Claude Code".into());
+    h.state_mut().state.make.ai = Some("OpenCode".into());
     h.run_steps(2);
-    assert_eq!(h.get_all_by_label("Built by").last().unwrap().value().as_deref(), Some("Claude Code  ·  Clean room ok"));
+    assert_eq!(h.get_all_by_label("Built by").last().unwrap().value().as_deref(), Some("OpenCode  ·  Clean room ok"));
     h.state_mut().state.make.request = "A notes app".into();
     h.state_mut().start_make();
     assert!(wait(&mut h, |a| a.creating.is_none() && a.workspace.is_some()));
     let root = h.state().workspace.as_ref().unwrap().root.clone();
-    assert_eq!(Workspace::open(&root).unwrap().manifest.builder.as_deref(), Some("Claude Code"), "the project remembers it");
+    assert_eq!(Workspace::open(&root).unwrap().manifest.builder.as_deref(), Some("OpenCode"), "the project remembers it");
     h.state_mut().pause();
     assert!(runs.finish(&root));
     h.run_steps(2);
@@ -4938,7 +4882,7 @@ fn a_turned_off_make_choice_says_who_builds_instead() {
         let mut a = demo::app(demo::engine(Mode::Beginner, true));
         a.backends.push(BackendConfig {
             name: "Off".into(),
-            kind: BackendKind::Anthropic,
+            kind: BackendKind::Openrouter,
             model: "test-model".into(),
             base_url: None,
             ssh_host: None,
@@ -4950,8 +4894,8 @@ fn a_turned_off_make_choice_says_who_builds_instead() {
     h.run_steps(3);
     // The stale draft goes back to Automatic, and the toast says who builds instead.
     assert!(h.state().state.make.ai.is_none());
-    assert_eq!(h.get_all_by_label("Built by").last().unwrap().value().as_deref(), Some("Automatic (Claude)  ·  Clean room ok"));
-    assert!(h.state().state.toasts.iter().any(|(t, err)| !*err && t.contains("Off") && t.contains("Claude")), "{:?}", h.state().state.toasts);
+    assert_eq!(h.get_all_by_label("Built by").last().unwrap().value().as_deref(), Some("Automatic (OpenRouter)  ·  Clean room ok"));
+    assert!(h.state().state.toasts.iter().any(|(t, err)| !*err && t.contains("Off") && t.contains("OpenRouter")), "{:?}", h.state().state.toasts);
 }
 
 #[test]
@@ -4960,7 +4904,7 @@ fn a_turned_off_or_removed_saved_builder_says_who_builds_instead() {
         let mut a = demo::app(demo::engine(Mode::Beginner, true));
         a.backends.push(BackendConfig {
             name: "Off".into(),
-            kind: BackendKind::Anthropic,
+            kind: BackendKind::Openrouter,
             model: "test-model".into(),
             base_url: None,
             ssh_host: None,
@@ -4971,17 +4915,17 @@ fn a_turned_off_or_removed_saved_builder_says_who_builds_instead() {
     h.run_steps(2);
 
     // A turned-off saved builder: the default builds, and the person is told which one.
-    assert_eq!(h.state_mut().builder_backend(Some("Off")).as_deref(), Some("Claude"));
-    assert!(h.state().state.toasts.iter().any(|(t, err)| !*err && t.contains("Off") && t.contains("Claude")), "{:?}", h.state().state.toasts);
+    assert_eq!(h.state_mut().builder_backend(Some("Off")).as_deref(), Some("OpenRouter"));
+    assert!(h.state().state.toasts.iter().any(|(t, err)| !*err && t.contains("Off") && t.contains("OpenRouter")), "{:?}", h.state().state.toasts);
 
     // A removed one too.
-    assert_eq!(h.state_mut().builder_backend(Some("Gone")).as_deref(), Some("Claude"));
-    assert!(h.state().state.toasts.iter().any(|(t, err)| !*err && t.contains("Gone") && t.contains("Claude")), "{:?}", h.state().state.toasts);
+    assert_eq!(h.state_mut().builder_backend(Some("Gone")).as_deref(), Some("OpenRouter"));
+    assert!(h.state().state.toasts.iter().any(|(t, err)| !*err && t.contains("Gone") && t.contains("OpenRouter")), "{:?}", h.state().state.toasts);
 
     // An enabled choice, and Automatic, say nothing.
     let quiet = h.state().state.toasts.len();
-    assert_eq!(h.state_mut().builder_backend(Some("Claude")).as_deref(), Some("Claude"));
-    assert_eq!(h.state_mut().builder_backend(None).as_deref(), Some("Claude"));
+    assert_eq!(h.state_mut().builder_backend(Some("OpenRouter")).as_deref(), Some("OpenRouter"));
+    assert_eq!(h.state_mut().builder_backend(None).as_deref(), Some("OpenRouter"));
     assert_eq!(h.state().state.toasts.len(), quiet, "no replacement notice when nothing was replaced");
 }
 
@@ -4995,7 +4939,7 @@ fn with_nothing_to_build_with_start_offers_what_was_found_instead_of_a_dead_end(
         a
     });
     h.run_steps(3);
-    h.get_by_label("Building needs a coding agent such as Claude Code, or an AI with an API key.");
+    h.get_by_label("Building needs a coding agent such as Gemini CLI, or an AI with an API key.");
     h.state_mut().state.make.request = "A notes app".into();
     // The fixture supplies discovery results; keep host detection out of this UI test.
     h.state_mut().detecting = true;
@@ -5009,7 +4953,7 @@ fn with_nothing_to_build_with_start_offers_what_was_found_instead_of_a_dead_end(
     h.get_by_label("Look again");
     h.get_by_label("Use an API key…");
     assert!(h.state().can_build(), "an agent app that was found can build: one rule for the warning and Start");
-    h.get_by_label("Build with Claude Code");
+    h.get_by_label("Build with OpenCode");
 }
 
 /// #2470: at 1366 x 768 a start dialog with several detected agents was taller than the window,
@@ -5026,7 +4970,7 @@ fn a_tall_start_dialog_scrolls_at_1366_by_768() {
                     suggestion: BackendConfig {
                         name: format!("Agent {i}"),
                         kind: BackendKind::AgentCli,
-                        model: "claude-code".into(),
+                        model: "opencode".into(),
                         base_url: None,
                         ssh_host: None,
                         enabled: true,
@@ -5088,11 +5032,10 @@ fn an_engine_dialog_uses_the_room_that_arrives_with_its_inventory() {
     assert_eq!(h.state().state.modal, None);
 }
 
-/// #259: with only the Claude desktop app installed, the dialog says that building needs Claude
-/// Code apart from it, instead of only "No coding agent was found".
+/// The NeedBuilder dialog says when no coding agent was found and offers one once a local
+/// agent is found on this computer.
 #[test]
-fn only_the_claude_desktop_app_is_named_when_nothing_can_build() {
-    use craft_anything_ai::detect::DetectHint;
+fn need_builder_dialog_offers_a_local_agent_once_one_is_found() {
     let mut h = harness(|| {
         let mut a = demo::app(demo::engine(Mode::Beginner, true));
         a.backends.clear();
@@ -5102,26 +5045,19 @@ fn only_the_claude_desktop_app_is_named_when_nothing_can_build() {
     h.run_steps(3);
     h.state_mut().state.make.request = "A notes app".into();
     h.state_mut().start_make();
-    // The dialog looks on this computer when it opens; let that finish before standing in for it.
     assert!(wait(&mut h, |a| !a.detecting));
-    // Detection ran on this computer for real: an agent it found that works only in Deep mode (Kimi
-    // Code, Grok Build) turns Deep on, and Deep with no Ghidra offers Ghidra over this dialog. The
-    // test stands in for a computer with no agent at all, so the dialog is back, on Clean room.
     h.state_mut().detected = Some(Vec::new());
     h.state_mut().settings.deep_mode = false;
     h.state_mut().state.modal = Some(craft_anything_ui_egui::state::Modal::NeedBuilder { start: true });
-    h.state_mut().detect_hints = vec![DetectHint::ClaudeDesktopWithoutCli { app: "Claude".into() }];
     h.run_steps(2);
     h.get_by_label("No coding agent was found on this computer yet.");
-    h.get_by_label("The Claude desktop app is installed, but building needs Claude Code, its separate command-line tool. Install Claude Code, sign in to it once in a terminal, then look again.");
 
-    // Agents suggested from `~/.ssh/config` aren't checked, so the hint stays (review of #781).
-    use craft_anything_ai::{BackendConfig, Detected};
+    use craft_anything_ai::{BackendConfig, BackendKind, Detected};
     let remote = |name: &str| Detected {
         suggestion: BackendConfig {
             name: name.into(),
-            kind: craft_anything_ai::BackendKind::AgentCli,
-            model: "claude-code".into(),
+            kind: BackendKind::AgentCli,
+            model: "opencode".into(),
             base_url: None,
             ssh_host: Some("box".into()),
             enabled: true,
@@ -5130,16 +5066,11 @@ fn only_the_claude_desktop_app_is_named_when_nothing_can_build() {
         needs_key: false,
         reason_parts: None,
     };
-    h.state_mut().detected = Some(vec![remote("Claude Code on box")]);
-    h.run_steps(2);
-    h.get_by_label("The Claude desktop app is installed, but building needs Claude Code, its separate command-line tool. Install Claude Code, sign in to it once in a terminal, then look again.");
-    // An agent found on this computer can build, so the hint goes.
-    let mut local = remote("Codex");
+    let mut local = remote("OpenCode");
     local.suggestion.ssh_host = None;
-    local.suggestion.model = "codex".into();
-    h.state_mut().detected = Some(vec![remote("Claude Code on box"), local]);
+    h.state_mut().detected = Some(vec![remote("OpenCode on box"), local]);
     h.run_steps(2);
-    assert!(h.query_by_label("The Claude desktop app is installed, but building needs Claude Code, its separate command-line tool. Install Claude Code, sign in to it once in a terminal, then look again.").is_none());
+    h.get_by_label("Build with OpenCode");
 }
 
 /// What the left-out line says, if it is on screen. It must be a polite live region wherever it is.
@@ -5203,7 +5134,7 @@ fn a_search_that_was_left_out_is_named_beside_the_list() {
     let provider = Detected {
         suggestion: BackendConfig {
             name: "Fixture provider".into(),
-            kind: BackendKind::Openai,
+            kind: BackendKind::Openrouter,
             model: "m".into(),
             base_url: None,
             ssh_host: None,
@@ -5277,7 +5208,7 @@ fn ai_discovery_controls_have_even_spacing() {
             let mut a = demo::app(demo::engine(mode, true));
             a.backends.clear();
             a.detected = Some(
-                [BackendKind::Openai, BackendKind::AgentCli]
+                [BackendKind::Openrouter, BackendKind::AgentCli]
                     .into_iter()
                     .flat_map(|kind| {
                         (0..count).map(move |i| craft_anything_ai::Detected {
@@ -5337,12 +5268,12 @@ fn ai_discovery_controls_have_even_spacing() {
 #[test]
 fn a_found_ais_long_reason_wraps_beside_its_add_button() {
     use craft_anything_ai::Detected;
-    let reason = "Found the claude command on this computer, in a folder that another account's settings also point at, so adding it here uses the same sign-in as that one.";
+    let reason = "Found the opencode command on this computer, in a folder that another account's settings also point at, so adding it here uses the same sign-in as that one.";
     let found = Detected {
         suggestion: BackendConfig {
-            name: "Claude Code".into(),
+            name: "OpenCode".into(),
             kind: BackendKind::AgentCli,
-            model: "claude-code".into(),
+            model: "opencode".into(),
             base_url: None,
             ssh_host: None,
             enabled: true,
@@ -5388,7 +5319,7 @@ fn an_ai_can_be_turned_off_and_removed_in_settings() {
     assert!(wait(&mut h, |a| a.backends.first().is_some_and(|b| !b.enabled)), "kept, but off");
     assert!(!h.state().can_build(), "an AI that's off doesn't build");
     h.run_steps(2);
-    h.get_by_label("Remove Claude Code").click();
+    h.get_by_label("Remove OpenCode").click();
     h.run_steps(2);
     h.get_by_label("Remove it and its key").click();
     assert!(wait(&mut h, |a| a.backends.is_empty()), "removed");
@@ -5403,9 +5334,9 @@ fn a_backend_cant_be_removed_while_its_key_is_being_saved() {
         a.hub
             .add_backend(
                 BackendConfig {
-                    name: "OpenAI test".into(),
-                    kind: BackendKind::Openai,
-                    model: "gpt-test".into(),
+                    name: "OpenRouter test".into(),
+                    kind: BackendKind::Openrouter,
+                    model: "test-model".into(),
                     base_url: None,
                     ssh_host: None,
                     enabled: true,
@@ -5419,17 +5350,17 @@ fn a_backend_cant_be_removed_while_its_key_is_being_saved() {
         a
     });
     h.run_steps(3);
-    h.get_by_label("Remove OpenAI test").click();
+    h.get_by_label("Remove OpenRouter test").click();
     h.run_steps(2);
-    h.state_mut().backend_key_pending.insert("OpenAI test".into());
+    h.state_mut().backend_key_pending.insert("OpenRouter test".into());
     h.run_steps(2);
     h.get_by_label("Remove it and its key").click();
     h.run_steps(3);
-    assert!(h.state().backends.iter().any(|b| b.name == "OpenAI test"), "the backend stays while its key is being saved");
-    h.state_mut().backend_key_pending.remove("OpenAI test");
+    assert!(h.state().backends.iter().any(|b| b.name == "OpenRouter test"), "the backend stays while its key is being saved");
+    h.state_mut().backend_key_pending.remove("OpenRouter test");
     h.run_steps(2);
     h.get_by_label("Remove it and its key").click();
-    assert!(wait(&mut h, |a| a.backends.iter().all(|b| b.name != "OpenAI test")), "removed once the key save finished");
+    assert!(wait(&mut h, |a| a.backends.iter().all(|b| b.name != "OpenRouter test")), "removed once the key save finished");
 }
 
 #[test]
@@ -5933,19 +5864,19 @@ fn a_role_save_that_fails_part_way_shows_what_was_saved() {
     let (dir, r) = (d.path().to_path_buf(), runs.clone());
     let mut h = harness(move || stand_in_app(dir, &r));
     h.state_mut().refresh_backends();
-    assert!(wait(&mut h, |a| a.backends.iter().any(|b| b.name == "Claude Code")));
+    assert!(wait(&mut h, |a| a.backends.iter().any(|b| b.name == "OpenCode")));
     assert_eq!(h.state().builder, None);
     assert!(wait(&mut h, |a| !a.roles_saving()), "no earlier role save is still running");
     {
         let a = h.state_mut();
         // The first choice is being saved; the next two wait for it and go out together.
         a.set_role(Role::Extractor, None);
-        a.set_role(Role::Builder, Some("Claude Code".into()));
+        a.set_role(Role::Builder, Some("OpenCode".into()));
         a.set_role(Role::Extractor, Some("No such AI".into()));
     }
     assert!(wait(&mut h, |a| !a.roles_saving()), "the saves ended");
-    assert_eq!(h.state().hub.chosen(Role::Builder).as_deref(), Some("Claude Code"), "saved before the failure");
-    assert!(wait(&mut h, |a| a.builder.as_deref() == Some("Claude Code")), "and shown");
+    assert_eq!(h.state().hub.chosen(Role::Builder).as_deref(), Some("OpenCode"), "saved before the failure");
+    assert!(wait(&mut h, |a| a.builder.as_deref() == Some("OpenCode")), "and shown");
 }
 
 /// #2556: a role save that starts while the engine session is busy reads the hub's settings
@@ -5959,21 +5890,21 @@ fn a_role_save_while_the_session_is_busy_keeps_the_builder() {
     let (dir, r) = (d.path().to_path_buf(), runs.clone());
     let mut h = harness(move || stand_in_app(dir, &r));
     h.state_mut().refresh_backends();
-    assert!(wait(&mut h, |a| a.backends.iter().any(|b| b.name == "Claude Code")));
+    assert!(wait(&mut h, |a| a.backends.iter().any(|b| b.name == "OpenCode")));
     // Hold the session while the role saves start: their config read falls back to the hub's
     // settings file, as it does when a frame holds the session.
     let engine = h.state().engine.clone();
     let held = engine.session();
-    assert!(h.state().hub.config().get("Claude Code").is_some(), "the hub's file has the AIs the session has");
+    assert!(h.state().hub.config().get("OpenCode").is_some(), "the hub's file has the AIs the session has");
     {
         let a = h.state_mut();
         a.set_role(Role::Extractor, None);
-        a.set_role(Role::Builder, Some("Claude Code".into()));
+        a.set_role(Role::Builder, Some("OpenCode".into()));
         a.set_role(Role::Extractor, Some("No such AI".into()));
     }
     drop(held);
     assert!(wait(&mut h, |a| !a.roles_saving()), "the saves ended");
-    assert_eq!(h.state().hub.chosen(Role::Builder).as_deref(), Some("Claude Code"), "the builder survives the busy fallback");
+    assert_eq!(h.state().hub.chosen(Role::Builder).as_deref(), Some("OpenCode"), "the builder survives the busy fallback");
 }
 
 fn ai_settings() -> egui_kittest::Harness<'static, CraftApp> {
@@ -5985,7 +5916,7 @@ fn ai_settings_in(mode: Mode) -> egui_kittest::Harness<'static, CraftApp> {
         let mut a = demo::app(demo::engine(mode, true));
         a.state.settings_open = true;
         a.state.settings_tab = craft_anything_ui_egui::state::SettingsTab::Ai;
-        a.state.backend = Some("Claude".into());
+        a.state.backend = Some("OpenRouter".into());
         a
     });
     h.run_steps(3);
@@ -5997,7 +5928,7 @@ fn ai_settings_in(mode: Mode) -> egui_kittest::Harness<'static, CraftApp> {
 fn an_ais_status_chip_is_level_with_the_header_button() {
     let h = ai_settings();
     let chip = h.get_by_label("Chat AI").rect();
-    let remove = h.get_by_label("Remove Claude").rect();
+    let remove = h.get_by_label("Remove OpenRouter").rect();
     assert!((chip.center().y - remove.center().y).abs() < 0.5, "chip {chip:?} vs button {remove:?}");
 }
 
@@ -6037,7 +5968,7 @@ fn key_field_and_save(h: &Harness<'static, CraftApp>, label: &str) -> (egui::Rec
 #[test]
 fn remove_sits_by_the_name_and_the_key_field_matches_save() {
     let h = ai_settings();
-    let (remove, first) = (h.get_by_label("Remove Claude").rect(), h.get_all_by_label("Build with this").next().expect("a button").rect());
+    let (remove, first) = (h.get_by_label("Remove OpenRouter").rect(), h.get_all_by_label("Build with this").next().expect("a button").rect());
     assert!(remove.bottom() <= first.top(), "Remove {remove:?} is above the buttons {first:?}");
     let (field, save) = key_field_and_save(&h, "fal.ai key");
     assert!((field.top() - save.top()).abs() < 0.5 && (field.bottom() - save.bottom()).abs() < 0.5, "field {field:?} vs Save {save:?}");
@@ -6056,7 +5987,7 @@ fn an_apis_key_field_matches_its_save() {
 #[test]
 fn an_ais_row_names_its_kind() {
     let h = ai_settings();
-    let _ = h.get_by_label_contains("Anthropic API");
+    assert!(h.get_all_by_label_contains("OpenRouter").next().is_some());
 }
 
 /// On the Custom endpoint tab, Test and Add are the same height, and the status line keeps its
@@ -6103,7 +6034,7 @@ fn a_new_service_in_the_custom_form_drops_the_old_models() {
     h.run_steps(3);
     h.get_by_label("Service").click();
     h.run_steps(2);
-    h.get_by_label("OpenRouter").click();
+    h.get_all_by_label("OpenRouter").last().expect("OpenRouter service option").click();
     h.run_steps(2);
     let form = &h.state().server_form;
     assert_eq!(craft_anything_ai::providers::services()[form.service].name, "OpenRouter");
@@ -6121,7 +6052,7 @@ fn a_new_service_in_the_custom_form_drops_the_typed_key() {
     h.run_steps(3);
     h.get_by_label("Service").click();
     h.run_steps(2);
-    h.get_by_label("OpenRouter").click();
+    h.get_all_by_label("OpenRouter").last().expect("OpenRouter service option").click();
     h.run_steps(2);
     assert!(h.state().server_form.key.is_empty());
 }
@@ -6151,7 +6082,7 @@ fn first_run_key_field_lines_up_with_its_card() {
         let mut a = demo::app(demo::engine(Mode::Beginner, false));
         a.state.first_run = FirstRunStep::Brain;
         a.detected = Some(demo::detected());
-        a.state.backend = Some("Claude Code".into());
+        a.state.backend = Some("OpenCode".into());
         a.backends.clear();
         a
     });
@@ -6216,9 +6147,9 @@ fn an_ais_buttons_wrap_to_the_column_they_start_in() {
         let mut a = demo::app(demo::engine(Mode::Experienced, true));
         a.state.settings_open = true;
         a.state.settings_tab = craft_anything_ui_egui::state::SettingsTab::Ai;
-        a.backends.retain(|backend| backend.name == "Claude");
+        a.backends.retain(|backend| backend.name == "OpenRouter");
         assert_eq!(a.backends.len(), 1, "the fixture needs one saved API backend");
-        a.state.backend = Some("Claude".into());
+        a.state.backend = Some("OpenRouter".into());
         a.builder = None;
         a.extractor = None;
         a

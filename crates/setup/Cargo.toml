@@ -4,7 +4,7 @@ description = "Connect Takumi Anything to coding-agent apps: detect, plan, merge
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish = false
 
 [lints]

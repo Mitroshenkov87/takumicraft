@@ -92,7 +92,7 @@ pub fn agent_model_picker(ui: &mut Ui, picker: &mut AgentModelPicker) -> bool {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Choice {
     pub name: String,
-    /// What it is, in a few words ("Agent app", "Anthropic (Claude API) · claude-…").
+    /// What it is, in a few words ("Agent app", "OpenRouter · kimi-…").
     pub detail: String,
     /// Found on this computer and not set up yet: it's set up when a build starts with it.
     pub found: bool,
@@ -471,7 +471,7 @@ pub fn built_by(app: &mut CraftApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let Some(default) = app.default_builder() else {
         icons::show(ui, "triangle-alert", theme::icon::MD, t.warning);
-        ui.label(RichText::new(tr("Building needs a coding agent such as Claude Code, or an AI with an API key.")).size(theme::BODY).color(t.text_dim));
+        ui.label(RichText::new(tr("Building needs a coding agent such as Gemini CLI, or an AI with an API key.")).size(theme::BODY).color(t.text_dim));
         if widgets::link_sized(ui, "Set one up", theme::BODY).clicked() {
             app.need_builder(false);
         }
@@ -529,7 +529,7 @@ pub fn need_builder_modal(app: &mut CraftApp, ui: &mut Ui, start: bool, close: &
             ui.add(
                 egui::Label::new(
                     RichText::new(tr(
-                        "Building needs a coding agent on this computer (Claude Code, Codex or Gemini CLI: install one and sign in to it once in its own window). Many sign in with your own subscription, so no API key is needed. Or add an AI with an API key. Takumi Anything never sees your account.",
+                        "Building needs a coding agent on this computer (Gemini CLI, OpenCode or Hermes: install one and sign in to it once in its own window). Many sign in with your own subscription, so no API key is needed. Or add an AI with an API key. Takumi Anything never sees your account.",
                     ))
                     .color(t.text_dim),
                 )
@@ -550,20 +550,6 @@ pub fn need_builder_modal(app: &mut CraftApp, ui: &mut Ui, start: bool, close: &
         }
         // The dialog lists coding agents only.
         crate::detect_tabs::left_out_line(ui, &app.detect_left_out, crate::detect_tabs::DetectTab::Harnesses);
-        // Agents on other computers (from `~/.ssh/config`) are offered without checking them, so
-        // they don't make the hints about this one any less true.
-        let hints = if found.iter().all(|b| b.ssh_host.as_deref().is_some_and(|h| !h.trim().is_empty())) { &app.detect_hints[..] } else { &[] };
-        // Only the hints about coding agents: Settings › AI explains a model server that wasn't found.
-        for hint in hints {
-            if let craft_anything_ai::detect::DetectHint::ClaudeDesktopWithoutCli { .. } = hint {
-                ui.add(
-                    egui::Label::new(
-                        RichText::new(tr("The Claude desktop app is installed, but building needs Claude Code, its separate command-line tool. Install Claude Code, sign in to it once in a terminal, then look again.")).color(t.text_dim),
-                    )
-                    .wrap(),
-                );
-            }
-        }
     }
     for b in found {
         widgets::panel(&t).show(ui, |ui| {
@@ -622,7 +608,7 @@ mod tests {
             suggestion: BackendConfig {
                 name: name.into(),
                 kind: BackendKind::AgentCli,
-                model: "claude-code".into(),
+                model: "opencode".into(),
                 base_url: None,
                 ssh_host: host.map(str::to_string),
                 enabled: true,
@@ -631,10 +617,10 @@ mod tests {
             needs_key: false,
             reason_parts: None,
         };
-        app.detected = Some(vec![agent("Claude Code on pi5", Some("pi5")), agent("Claude Code", None)]);
+        app.detected = Some(vec![agent("OpenCode on pi5", Some("pi5")), agent("OpenCode", None)]);
         let choices: Vec<String> = app.builder_choices().into_iter().map(|c| c.name).collect();
-        assert!(choices.contains(&"Claude Code".to_string()), "an agent on this computer builds: {choices:?}");
-        assert!(!choices.contains(&"Claude Code on pi5".to_string()), "an SSH host is added in Settings first: {choices:?}");
-        assert_ne!(app.default_builder().as_deref(), Some("Claude Code on pi5"), "the remote host isn't the default builder");
+        assert!(choices.contains(&"OpenCode".to_string()), "an agent on this computer builds: {choices:?}");
+        assert!(!choices.contains(&"OpenCode on pi5".to_string()), "an SSH host is added in Settings first: {choices:?}");
+        assert_ne!(app.default_builder().as_deref(), Some("OpenCode on pi5"), "the remote host isn't the default builder");
     }
 }

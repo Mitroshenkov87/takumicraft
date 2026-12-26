@@ -616,7 +616,7 @@ pub struct Manifest {
     /// The coding agent's session, so a later request continues the same conversation.
     #[serde(default)]
     pub agent_session: Option<String>,
-    /// The coding agent that saved `agent_session` (`claude-code`, `codex`…); none: saved before
+    /// The coding agent that saved `agent_session` (`kimi-code`, `opencode`…); none: saved before
     /// this was kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_session_by: Option<String>,
@@ -778,7 +778,7 @@ impl Manifest {
         }
     }
 
-    /// The saved session, if `agent` (`claude-code`, `codex`…) saved it: another agent can't
+    /// The saved session, if `agent` (`kimi-code`, `opencode`…) saved it: another agent can't
     /// continue it (#469). One saved before the agent was kept counts.
     pub fn agent_session_for(&self, agent: &str) -> Option<&str> {
         self.agent_session.as_deref().filter(|_| self.agent_session_by.as_deref().is_none_or(|a| a == agent))
@@ -893,7 +893,7 @@ pub struct ProjectUsage {
 }
 
 /// What a coding agent said about its plan's usage limits, read from what it already reports
-/// during a run (Claude Code's `rate_limit_event`); nothing is asked of any service for it.
+/// during a run; nothing is asked of any service for it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PlanUsage {
@@ -1987,7 +1987,7 @@ impl Workspace {
         self.root.join("transcript.json")
     }
 
-    /// A copy of the coding agent's own session (Claude Code's), kept after every turn so the
+    /// A copy of the coding agent's own session, kept after every turn so the
     /// conversation travels with the project folder to another computer.
     pub fn agent_session_path(&self) -> PathBuf {
         self.root.join(AGENT_SESSION_FILE)
@@ -3216,14 +3216,14 @@ mod tests {
     #[test]
     fn plan_limits_carry_over_quiet_turns_of_the_same_agent_only() {
         let w = |window: &str, used: f64| LimitWindow { window: window.into(), status: LimitStatus::Allowed, used: Some(used), resets_at: None };
-        let first = PlanUsage::record(None, "Claude Code", &[w("five_hour", 0.2), w("seven_day", 0.1)], 100);
-        let quiet = PlanUsage::record(Some(first.clone()), "Claude Code", &[], 200);
+        let first = PlanUsage::record(None, "Gemini CLI", &[w("five_hour", 0.2), w("seven_day", 0.1)], 100);
+        let quiet = PlanUsage::record(Some(first.clone()), "Gemini CLI", &[], 200);
         assert_eq!(quiet, first, "a turn that reports nothing keeps the figures and when they were said");
-        let moved = PlanUsage::record(Some(quiet), "Claude Code", &[w("five_hour", 0.6)], 300);
+        let moved = PlanUsage::record(Some(quiet), "Gemini CLI", &[w("five_hour", 0.6)], 300);
         assert_eq!(moved.windows, [w("five_hour", 0.6), w("seven_day", 0.1)]);
         assert_eq!(moved.reported_at, Some(300));
-        let other = PlanUsage::record(Some(moved), "Codex", &[], 400);
-        assert_eq!((other.agent.as_str(), other.windows.len(), other.reported_at), ("Codex", 0, None));
+        let other = PlanUsage::record(Some(moved), "Antigravity", &[], 400);
+        assert_eq!((other.agent.as_str(), other.windows.len(), other.reported_at), ("Antigravity", 0, None));
     }
 
     /// A usage.json from before #941 has no `plan`, and one with it survives being saved again.
@@ -3233,7 +3233,7 @@ mod tests {
         std::fs::write(dir.path().join(USAGE_FILE), br#"{"version":2,"work_ms":7}"#).unwrap();
         assert_eq!(ProjectUsage::read(dir.path()).known().unwrap().plan, None);
         let window = LimitWindow { window: "seven_day".into(), status: LimitStatus::Rejected, used: Some(1.0), resets_at: Some(9) };
-        ProjectUsage::update(dir.path(), |u| u.plan = Some(PlanUsage::record(None, "Claude Code", std::slice::from_ref(&window), 5))).unwrap();
+        ProjectUsage::update(dir.path(), |u| u.plan = Some(PlanUsage::record(None, "Gemini CLI", std::slice::from_ref(&window), 5))).unwrap();
         ProjectUsage::update(dir.path(), |u| u.work_ms += 1).unwrap();
         let plan = ProjectUsage::read(dir.path()).known().unwrap().plan.unwrap();
         assert_eq!(plan.windows, [window]);
@@ -3633,7 +3633,7 @@ mod tests {
         assert_eq!(ws.manifest.version, MANIFEST_VERSION);
         assert_eq!(ws.manifest.agent_session_deep, Some(true), "a session from before the mode was kept counts as Deep");
         assert_eq!(ws.manifest.capture_deep, Some(true), "a capture from before the mode was kept counts as Deep");
-        assert_eq!(ws.manifest.agent_session_for_mode("claude-code", false), None);
+        assert_eq!(ws.manifest.agent_session_for_mode("opencode", false), None);
         assert_eq!(ws.manifest.status, Status::Ready);
         assert_eq!(ws.manifest.asset_budget_usd, ASSET_BUDGET_USD);
         assert!(!ws.manifest.generate_assets, "assets are generated only once the person turns it on");
@@ -4024,8 +4024,8 @@ mod tests {
         std::fs::write(dir.path().join(MANIFEST), doc).unwrap();
         let ws = Workspace::open(dir.path()).unwrap();
         assert_eq!((ws.manifest.version, ws.manifest.agent_session_deep), (MANIFEST_VERSION, want));
-        let deep = ws.manifest.agent_session_for_mode("claude-code", true);
-        let clean = ws.manifest.agent_session_for_mode("claude-code", false);
+        let deep = ws.manifest.agent_session_for_mode("opencode", true);
+        let clean = ws.manifest.agent_session_for_mode("opencode", false);
         assert_eq!((deep, clean), if want == Some(false) { (None, Some("abc")) } else { (Some("abc"), None) });
         ws.save().unwrap();
         let saved: Value = serde_json::from_slice(&std::fs::read(dir.path().join(MANIFEST)).unwrap()).unwrap();
@@ -4079,23 +4079,23 @@ mod tests {
     #[test]
     fn a_session_is_only_for_the_agent_that_saved_it() {
         let mut m = Manifest::new("x", "A thing", TargetRef::None);
-        assert_eq!(m.agent_session_for("codex"), None);
+        assert_eq!(m.agent_session_for("antigravity"), None);
         m.agent_session = Some("s1".into());
-        assert_eq!(m.agent_session_for("codex"), Some("s1"), "one saved before the agent was kept counts");
-        m.agent_session_by = Some("claude-code".into());
-        assert_eq!(m.agent_session_for("claude-code"), Some("s1"));
-        assert_eq!(m.agent_session_for("codex"), None);
-        assert_eq!(m.agent_session_for_mode("claude-code", true), Some("s1"), "one saved before the mode was kept counts as Deep");
-        assert_eq!(m.agent_session_for_mode("claude-code", false), None, "Deep may have read the original, so Clean room starts fresh");
+        assert_eq!(m.agent_session_for("antigravity"), Some("s1"), "one saved before the agent was kept counts");
+        m.agent_session_by = Some("opencode".into());
+        assert_eq!(m.agent_session_for("opencode"), Some("s1"));
+        assert_eq!(m.agent_session_for("antigravity"), None);
+        assert_eq!(m.agent_session_for_mode("opencode", true), Some("s1"), "one saved before the mode was kept counts as Deep");
+        assert_eq!(m.agent_session_for_mode("opencode", false), None, "Deep may have read the original, so Clean room starts fresh");
         m.agent_session_deep = Some(false);
-        assert_eq!(m.agent_session_for_mode("claude-code", false), Some("s1"));
-        assert_eq!(m.agent_session_for_mode("claude-code", true), None);
+        assert_eq!(m.agent_session_for_mode("opencode", false), Some("s1"));
+        assert_eq!(m.agent_session_for_mode("opencode", true), None);
         m.agent_session_deep = Some(true);
-        assert_eq!(m.agent_session_for_mode("claude-code", true), Some("s1"));
+        assert_eq!(m.agent_session_for_mode("opencode", true), Some("s1"));
         m.agent_session_deep = None;
         let text = serde_json::to_string(&m).unwrap();
         let back: Manifest = serde_json::from_str(&text).unwrap();
-        assert_eq!((back.agent_session_by.as_deref(), back.agent_session_deep), (Some("claude-code"), None));
+        assert_eq!((back.agent_session_by.as_deref(), back.agent_session_deep), (Some("opencode"), None));
     }
 
     /// A saved session is history only in the mode it ran in; one from before the mode was kept

@@ -1,16 +1,13 @@
-//! Agent CLIs (Claude Code, Codex, Gemini CLI, OpenCode, Hermes…) run as owned subprocesses with
-//! our MCP server, optionally on another machine over ssh. Their JSON event streams become
-//! [`AgentEvent`]s.
+//! Agent CLIs (Kimi Code, Gemini CLI, OpenCode, Hermes…) run as owned subprocesses with our MCP
+//! server, optionally on another machine over ssh. Their JSON event streams become [`AgentEvent`]s.
 //!
 //! How each CLI is driven lives in [`adapters`] ([`AgentAdapter`], registered in
-//! [`AgentAdapters`]). Flags: Claude Code's were checked against `claude --help`. For the others,
-//! the flags we rely on are checked at run time against `<cli> --help`; when they're missing we
-//! fall back to the plain adapter (prompt as an argument, stdout streamed as text) and say so,
-//! unless the CLI's plain form is interactive (Codex), which keeps its adapter.
+//! [`AgentAdapters`]). The flags we rely on are checked at run time against `<cli> --help`; when
+//! they're missing we fall back to the plain adapter (prompt as an argument, stdout streamed as
+//! text) and say so, unless the CLI's plain form is interactive, which keeps its adapter.
 
 pub mod acp;
 pub mod adapters;
-pub mod claude_cost;
 pub mod grants;
 pub mod models;
 mod shared;
@@ -42,8 +39,6 @@ pub const MCP_NAME: &str = "takumi-anything";
 
 /// Known agent CLIs: (agent id, program, display name).
 pub const KNOWN: &[(&str, &str, &str)] = &[
-    ("claude-code", "claude", "Claude Code"),
-    ("codex", "codex", "Codex"),
     ("copilot", "copilot", "GitHub Copilot"),
     ("grok", "grok", "Grok Build"),
     ("gemini-cli", "gemini", "Gemini CLI"),
@@ -66,17 +61,16 @@ pub fn program_for(agent: &str) -> String {
 
 /// The program a backend runs: the one chosen for it, else the agent's usual name. A chosen path
 /// that's gone from this computer is looked for again (#721): an agent that installs each version
-/// in a folder of its own (Codex's `bin/<build>/codex.exe`) moves on every update, so the same file
-/// in the newest folder beside the old one is used, else the usual name on PATH. On another
-/// computer (ssh) the chosen command is used as it is. Fails when the usual name would start only
-/// the Claude desktop app, which can't build.
+/// in a folder of its own moves on every update, so the same file in the newest folder beside the
+/// old one is used, else the usual name on PATH. On another computer (ssh) the chosen command is
+/// used as it is.
 pub fn program_of(config: &BackendConfig, options: &BackendOptions) -> Result<String, ToolError> {
     program_in(config, options, craft_anything_platform::which::search_path())
 }
 
 /// The saved program path `program` stands in for, when [`program_of`] chose another one (#721).
-/// A bare name (`claude.exe`) found as the same agent elsewhere isn't a replacement, nor is a path
-/// that's still there (a saved folder, or the Claude desktop app): it isn't gone.
+/// A bare name found as the same agent elsewhere isn't a replacement, nor is a path that's still
+/// there (a saved folder): it isn't gone.
 pub fn replaced_program(options: &BackendOptions, program: &str) -> Option<String> {
     let saved = options.command.as_deref().map(str::trim).filter(|c| !c.is_empty() && *c != program)?;
     let path = Path::new(saved);
@@ -108,24 +102,6 @@ fn program_in_with_desktop(
     }
     let path = Path::new(chosen);
     let bare = path.parent().is_none_or(|p| p.as_os_str().is_empty());
-    // A saved `claude`, by name or as the desktop app's own file, is looked up as the usual one is,
-    // so it never starts the desktop app.
-    let named_claude = bare && path.file_stem().is_some_and(|s| s.eq_ignore_ascii_case(&usual));
-    if local && usual == "claude" && (named_claude || leads_to_claude_desktop(path)) {
-        // A name saved on purpose (`claude.cmd`, a wrapper) is kept when it starts Claude Code itself.
-        if named_claude
-            && let Some(found) = craft_anything_platform::which::which_in(chosen, search.clone()).into_iter().next()
-            && !leads_to_claude_desktop(&found)
-        {
-            return Ok(chosen.to_string());
-        }
-        return match usual_program_with_desktop(&usual, search, desktop(&usual))? {
-            Some(program) => Ok(program),
-            None if bare => Ok(chosen.to_string()),
-            None => Err(desktop_app_error(path)),
-        };
-    }
-    // Saved bare names share detection's desktop-CLI fallback, whichever agent owns it.
     if local && bare {
         return Ok(usual_program_with_desktop(chosen, search, desktop(chosen))?.unwrap_or_else(|| chosen.to_string()));
     }
@@ -144,24 +120,15 @@ fn desktop_candidate(program: &str) -> Option<PathBuf> {
 }
 
 /// How to start the usual program: its name, or the real program's path when the name alone would
-/// start something else that comes first on the search path (the Claude desktop app's
-/// `claude.exe`, or an OpenCode 1.x binary before an OpenCode 2 installation). `None` when nothing
-/// has that name; an error when only the Claude desktop app does.
+/// start an older version first on the search path (an OpenCode 1.x binary before an OpenCode 2
+/// installation). `None` when nothing has that name.
 fn usual_program_with_desktop(usual: &str, search: Option<std::ffi::OsString>, desktop: Option<PathBuf>) -> Result<Option<String>, ToolError> {
     let first = craft_anything_platform::which::which_in(usual, search.clone()).into_iter().next();
     match (first, find_program_with_desktop(usual, search, desktop, OPENCODE_PROBE_BUDGET)) {
         (None, chosen) => Ok(chosen.map(|cli| cli.display().to_string())),
         (Some(first), Some(real)) => Ok(Some(if first == real { usual.to_string() } else { real.display().to_string() })),
-        (Some(app), None) => Err(desktop_app_error(&app)),
+        (Some(first), None) => Ok(Some(first.display().to_string())),
     }
-}
-
-fn desktop_app_error(app: &Path) -> ToolError {
-    ToolError::new(
-        ErrorCode::EngineMissing,
-        format!("Claude Code isn't installed: the `claude` found ({}) is the Claude desktop app, which can't build.", app.display()),
-    )
-    .with_remediation("Install Claude Code apart from the desktop app, sign in to it once in a terminal, then try again.")
 }
 
 /// Where an agent's program is on this computer: the first match on the search path that is
@@ -187,36 +154,7 @@ pub(crate) fn find_program_scan(program: &str, lookup: &mut craft_anything_platf
 
 /// Off-PATH desktop CLI locations stay here, not in backend tests or command selection.
 fn local_desktop_cli(program: &str) -> Option<PathBuf> {
-    let windows = desktop_cli(program, local_app_data().as_deref());
-    #[cfg(target_os = "macos")]
-    if windows.is_none() && program == "codex" {
-        let roots = dirs::home_dir().map(|home| home.join("Applications")).into_iter().chain([PathBuf::from("/Applications")]);
-        return macos_codex_in(roots);
-    }
-    windows
-}
-
-/// Dock launches do not inherit a terminal's PATH. Look only in known app-bundle locations,
-/// never run an app's GUI executable as a CLI, and leave an explicit/PATH installation first.
-#[cfg(any(target_os = "macos", all(test, unix)))]
-fn macos_codex_in(roots: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
-    const INSIDE: &[&str] = &[
-        "ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
-        "ChatGPT.app/Contents/Resources/codex",
-        "Codex.app/Contents/Resources/codex",
-        "Codex.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
-    ];
-    roots.into_iter().flat_map(|root| INSIDE.iter().map(move |inside| root.join(inside))).find(|path| {
-        let Ok(meta) = std::fs::metadata(path) else { return false };
-        if !meta.is_file() {
-            return false;
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            meta.permissions().mode() & 0o111 != 0
-        }
-    })
+    desktop_cli(program, local_app_data().as_deref())
 }
 
 /// Agents whose Windows desktop app keeps the command-line program in its own folder, under
@@ -312,8 +250,8 @@ fn find_program_with_desktop(program: &str, path: Option<std::ffi::OsString>, de
 }
 
 /// Which of the files `matches_of` finds for a name, or the off-PATH `desktop` CLI, is
-/// `program`: the Claude desktop app is filtered out, and an OpenCode 2 installation is preferred
-/// over OpenCode 1.x (#1111). A single lookup and a scan both pick here, by one rule.
+/// `program`: an OpenCode 2 installation is preferred over OpenCode 1.x (#1111). A single lookup
+/// and a scan both pick here, by one rule.
 fn pick_program(program: &str, desktop: Option<PathBuf>, probe_budget: Duration, mut matches_of: impl FnMut(&str) -> Vec<PathBuf>) -> Option<PathBuf> {
     let bare = Path::new(program).parent().is_none_or(|p| p.as_os_str().is_empty());
     let desktop = bare.then_some(desktop).flatten();
@@ -322,7 +260,7 @@ fn pick_program(program: &str, desktop: Option<PathBuf>, probe_budget: Duration,
         return pick_opencode_candidate(candidates, probe_budget);
     }
     let matches = matches_of(program);
-    matches.into_iter().find(|p| program != "claude" || !leads_to_claude_desktop(p)).or(desktop)
+    matches.into_iter().next().or(desktop)
 }
 
 /// Cached OpenCode 2 probe result for one normalized path, invalidated when its file metadata
@@ -402,34 +340,6 @@ fn pick_opencode_candidate_with(
     candidates.into_iter().next()
 }
 
-/// [`is_claude_desktop`] for the file itself or, when it's a link, the file it leads to.
-fn leads_to_claude_desktop(path: &Path) -> bool {
-    is_claude_desktop(path) || std::fs::canonicalize(path).is_ok_and(|target| is_claude_desktop(&target))
-}
-
-/// A file inside the Claude desktop app, which can't build: its older installer names the app
-/// `claude.exe` (`AnthropicClaude\claude.exe`, `AnthropicClaude\app-<version>\claude.exe`), the
-/// Store package keeps it under `WindowsApps\Claude_<version>_<arch>__<publisher>`, and on macOS
-/// it's in `Claude.app`. Claude Code's own native installer on macOS (2.1.349 and later) also
-/// keeps each version in a `claude.app`, under `versions/bundles/<version>@<hash>/` in its data
-/// folder; that one is Claude Code, not the desktop app (#3046). Only names are compared; nothing
-/// is read.
-pub(crate) fn is_claude_desktop(path: &Path) -> bool {
-    path.ancestors().skip(1).take(4).any(|dir| {
-        let name = dir.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-        let in_store = dir.parent().and_then(Path::file_name).is_some_and(|p| p.eq_ignore_ascii_case("WindowsApps"));
-        name == "anthropicclaude" || (name == "claude.app" && !is_claude_code_bundle(dir)) || (in_store && name.starts_with("claude_"))
-    })
-}
-
-/// Whether a `claude.app` folder is one of Claude Code's own version bundles:
-/// `versions/bundles/<version>@<hash>/claude.app`. Only names are compared.
-fn is_claude_code_bundle(app: &Path) -> bool {
-    let named = |dir: Option<&Path>, want: &str| dir.and_then(Path::file_name).is_some_and(|n| n.eq_ignore_ascii_case(want));
-    let bundles = app.parent().and_then(Path::parent);
-    named(bundles, "bundles") && named(bundles.and_then(Path::parent), "versions")
-}
-
 /// The same file in the most recently changed sibling of its missing folder, if there is one.
 fn moved_program(missing: &Path) -> Option<String> {
     let file = missing.file_name()?;
@@ -487,7 +397,7 @@ impl McpCommand {
 }
 
 /// Whether the `takumi-anything-cli` a builder's tool server runs from (None: there isn't one) can
-/// start. Without it Claude Code stops at its first approval with a stack trace (#91). A check
+/// start. Without it an agent stops at its first approval with a stack trace (#91). A check
 /// that ran out of time says nothing about the program, so the build goes ahead. Stopping the
 /// build ends the check, as `ErrorCode::Cancelled`.
 pub fn cli_can_start(cli: Option<&Path>, stop: &CancelToken) -> Result<(), ToolError> {
@@ -527,10 +437,6 @@ fn selected_acp_args(adapter: &dyn AgentAdapter, agent: &str, options: &BackendO
         return None;
     }
     acp::acp_args(agent).filter(|_| options.acp.unwrap_or_else(|| adapter.requires_acp()))
-}
-
-fn toml_string(s: &str) -> String {
-    serde_json::to_string(s).unwrap_or_else(|_| "\"\"".into())
 }
 
 /// The permission-prompt tool a builder run routes its approvals through.
@@ -738,120 +644,8 @@ fn verify_flags_within(proc: Process, help_args: &[&str], needed: &[&str], timeo
     }
 }
 
-/// The fix for a sign-in failure, in plain words. Sign-in always happens in Claude Code itself;
-/// we never see or handle the account.
-pub fn sign_in_hint(message: &str) -> Option<String> {
-    sign_in_hint_in(message, adapters::in_flatpak(), None)
-}
-
-/// [`sign_in_hint`] for a Flatpak or not, and for Claude Code in a folder chosen for it
-/// (`folder`), whose sign-in is its own: the command signs in there. In a Flatpak, Claude Code
-/// keeps its sign-in and conversations in a folder of the app's own (#506), so signing in from a
-/// normal terminal signs in the other copy: it's done through the sandbox, with that folder.
-pub(crate) fn sign_in_hint_in(message: &str, flatpak: bool, folder: Option<&Path>) -> Option<String> {
-    let m = message.to_ascii_lowercase();
-    let wants_sign_in = ["authenticat", "oauth", "log in", "login", "not logged", "api key", "unauthorized"].iter().any(|w| m.contains(w));
-    if !wants_sign_in {
-        return None;
-    }
-    let folder = folder.map(|f| f.to_string_lossy().into_owned());
-    Some(match (flatpak, folder) {
-        (true, None) => format!("Sign in to Claude Code inside this app's sandbox: open a terminal and run `{FLATPAK_SIGN_IN}`, then try again."),
-        (true, Some(f)) => format!(
-            "Sign in to Claude Code inside this app's sandbox, in the folder chosen for it: open a terminal and run `{}`, then try again.",
-            flatpak_sign_in(&crate::ssh::shell_quote(&f))
-        ),
-        (false, None) => "Sign in to Claude Code: open a terminal and run `claude auth login` (or start `claude` and type /login), then try again.".to_string(),
-        (false, Some(f)) if cfg!(windows) => format!(
-            "Sign in to Claude Code in the folder chosen for it: open PowerShell and run `$env:CLAUDE_CONFIG_DIR='{}'; claude auth login`, then try again.",
-            f.replace('\'', "''")
-        ),
-        (false, Some(f)) => format!(
-            "Sign in to Claude Code in the folder chosen for it: open a terminal and run `CLAUDE_CONFIG_DIR={} claude auth login`, then try again.",
-            crate::ssh::shell_quote(&f)
-        ),
-    })
-}
-
-/// Signing in for the Claude Code that a Flatpak build starts: the same folder it will use.
-const FLATPAK_SIGN_IN: &str = "flatpak run --command=sh io.github.mitroshenkov87.takumi-anything -c 'CLAUDE_CONFIG_DIR=\"$XDG_DATA_HOME/takumi-anything/claude\" \"$HOME/.local/bin/claude\" auth login'";
-
-/// [`FLATPAK_SIGN_IN`] for a chosen folder, already quoted for the sandbox's shell.
-fn flatpak_sign_in(quoted: &str) -> String {
-    let inner = format!("CLAUDE_CONFIG_DIR={quoted} \"$HOME/.local/bin/claude\" auth login");
-    format!("flatpak run --command=sh io.github.mitroshenkov87.takumi-anything -c {}", crate::ssh::shell_quote(&inner))
-}
-
-/// Words in an API's answer when the installed Claude Code is older than the model it was asked
-/// to use (#165).
-pub const TOO_OLD_FOR_MODEL: &str = "does not support this model";
-
-/// Claude Code's failure in plain words, and its fix when the person can make one: a version too
-/// old for the model (#165), or a sign-in.
-pub fn claude_code_failure(why: &str) -> (String, Option<String>) {
-    claude_code_failure_in(why, None)
-}
-
-/// [`claude_code_failure`] for Claude Code in a folder chosen for it (`folder`), whose sign-in is
-/// its own.
 pub(crate) fn unix_now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
-}
-
-/// What to do about a used-up plan limit (`kind` as Claude Code names it), `resets_at` being
-/// Unix seconds and `now` the time it's said.
-pub(crate) fn plan_limit_fix(kind: &str, resets_at: Option<u64>, now: u64) -> String {
-    let which = match kind {
-        "five_hour" => "5-hour",
-        k if k.starts_with("seven_day") => "weekly",
-        _ => "usage",
-    };
-    let when = match resets_at.map(|at| at.saturating_sub(now)) {
-        Some(s) if s >= 2 * 3600 => format!(" It resets in about {} hours.", s.div_ceil(3600)),
-        Some(s) if s > 60 => format!(" It resets in about {} minutes.", s.div_ceil(60)),
-        Some(_) => " It resets in a minute or so.".to_string(),
-        None => String::new(),
-    };
-    format!(
-        "Your Claude plan's {which} limit is used up, so the build stopped instead of trying again.{when} Press Try again once it has reset, or choose another AI to build in Settings → AI."
-    )
-}
-
-pub(crate) fn claude_code_failure_in(why: &str, folder: Option<&Path>) -> (String, Option<String>) {
-    if why.to_ascii_lowercase().contains(TOO_OLD_FOR_MODEL) {
-        return (
-            format!("Claude Code is too old for the model it was asked to use ({}).", why.chars().take(200).collect::<String>()),
-            Some(
-                "Update the `claude` command-line tool, which is installed and updated apart from the Claude desktop app: open a terminal and run `claude update`, then try again. Or choose another model for Claude Code in Settings → AI."
-                    .into(),
-            ),
-        );
-    }
-    (format!("Claude Code stopped: {why}"), sign_in_hint_in(why, adapters::in_flatpak(), folder))
-}
-
-/// Variables a Claude Code session sets for its own child processes. When Takumi Anything itself
-/// runs inside such a session, they'd make the person's `claude` act as part of that session
-/// instead of as their own install, so they're removed. The person's own settings (provider
-/// choice `CLAUDE_CODE_USE_*`, `CLAUDE_CONFIG_DIR`, `ANTHROPIC_*`) are kept.
-pub fn host_session_vars(vars: impl Iterator<Item = String>) -> Vec<String> {
-    let all: Vec<String> = vars.collect();
-    if !all.iter().any(|k| k == "CLAUDECODE") {
-        return Vec::new();
-    }
-    all.into_iter()
-        .filter(|k| {
-            matches!(k.as_str(), "CLAUDECODE" | "CLAUDE_PID" | "CLAUDE_EFFORT")
-                || k.starts_with("CLAUDE_AGENT_SDK_")
-                || k.starts_with("CLAUDE_PREVIEW_")
-                || (k.starts_with("CLAUDE_CODE_") && !k.starts_with("CLAUDE_CODE_USE_"))
-        })
-        .collect()
-}
-
-/// `program` as the person's own standalone Claude Code (see [`host_session_vars`]).
-fn standalone(program: &str) -> Process {
-    host_session_vars(std::env::vars().map(|(k, _)| k)).into_iter().fold(Process::new(program), |p, k| p.env_remove(k))
 }
 
 /// Parses one CLI's output stream: the adapter reads each line, this keeps what it learned.
@@ -875,9 +669,6 @@ pub struct StreamParser {
     pub session_missing: bool,
     /// A protocol fact about the failed turn, independent of the text shown to the person.
     pub failure: Option<TurnFailure>,
-    /// Claude Code said the plan's limit refused this turn: which limit (`five_hour`,
-    /// `seven_day`…) and when it resets, in Unix seconds.
-    pub plan_limit: Option<(String, Option<u64>)>,
     /// This run's stream carried a token count (`input_tokens`/`output_tokens` were read from it,
     /// zero or not). An agent that never reports one leaves it false, so its zeros mean "unknown".
     pub usage_reported: bool,
@@ -940,7 +731,6 @@ impl StreamParser {
             saw_result: false,
             session_missing: false,
             failure: None,
-            plan_limit: None,
             usage_reported: false,
             did_work: false,
             said_error: false,
@@ -1025,14 +815,11 @@ pub struct CliSpec {
     /// The backend's stored API key, for an ACP agent that asks the host to authenticate before a
     /// session opens (Devin). None for agents that sign in some other way.
     pub key: Option<String>,
-    /// Where Claude Code's session costs are kept, so a resumed turn's cost is what it added
-    /// ([`claude_cost`]). None: a resumed turn has no cost.
-    pub cost_totals: Option<PathBuf>,
-    /// A builder's ceiling for one of its own shell commands (`build.command_limit_minutes`);
-    /// Claude Code is told it. Unused without `builder`.
+    /// A builder's ceiling for one of its own shell commands (`build.command_limit_minutes`).
+    /// Unused without `builder`.
     pub command_limit: std::time::Duration,
     /// What a builder on an API key may spend in its next turn, in cents, set by the build before
-    /// each turn: an agent that takes a cap of its own (Claude Code's `--max-budget-usd`) is given it
+    /// each turn: an agent that takes a cap of its own is given it
     /// (R5.3). [`NO_SPENDING_CAP`], or `None`, gives none.
     pub spending_cap: Option<Arc<std::sync::atomic::AtomicU64>>,
 }
@@ -1083,7 +870,6 @@ impl CliSpec {
             deep: false,
             preamble: None,
             logs: None,
-            cost_totals: None,
             adapters: AgentAdapters::built_in(),
             question: false,
             key: None,
@@ -1158,8 +944,8 @@ fn acp_for(spec: &CliSpec) -> Option<AcpConversation> {
     )
 }
 
-/// Copilot's selectable models from a fresh local ACP session, with `auto` offered once at the
-/// front. No MCP server or model prompt is sent, and a stale model override can't prevent the
+/// Copilot's selectable models from a fresh local ACP session, without `auto`. No MCP server or
+/// model prompt is sent, and a stale model override can't prevent the
 /// catalogue from loading. Blocking, with a 15-second metadata wait: call off the UI thread.
 pub fn acp_model_choices(config: &BackendConfig, options: &BackendOptions) -> Result<Vec<String>, ToolError> {
     let mut spec = CliSpec::new(config.clone(), options.clone(), false, None);
@@ -1171,7 +957,6 @@ pub fn acp_model_choices(config: &BackendConfig, options: &BackendOptions) -> Re
     let conversation = acp_for(&spec).ok_or_else(|| ToolError::invalid("This agent needs a local ACP connection to list its models."))?;
     let mut models = conversation.model_choices(Duration::from_secs(15))?;
     models.retain(|model| model != "auto");
-    models.insert(0, "auto".into());
     Ok(models)
 }
 
@@ -1198,7 +983,7 @@ pub(crate) fn acp_model_metadata(
     conversation.model_metadata_with_stop(Duration::from_secs(15), stop)
 }
 
-/// A conversation backed by an agent CLI. Each message is one CLI run; Claude Code runs resume
+/// A conversation backed by an agent CLI. Each message is one CLI run; agents that resume continue
 /// the previous session.
 pub struct CliConversation {
     spec: CliSpec,
@@ -1280,40 +1065,17 @@ impl CliConversation {
     }
 }
 
-/// The environment an agent program runs with: Claude Code's limits raised for a long build, and
-/// the effort it thinks with. Other agents ignore these names. Ours carries the run's mode, so our
-/// CLI the agent runs stays in Clean room unless the run is `deep`. `command_limit` is a builder's
-/// ceiling for one shell command; `None` is not a builder.
-fn agent_env(command_limit: Option<std::time::Duration>, deep: bool, effort: Option<crate::model::Effort>) -> Vec<(&'static str, String)> {
-    let builder = command_limit.is_some();
-    // A builder's background subagents may work for hours (#2428), longer than any one command.
-    let (tool, shell, background) = match command_limit {
-        Some(ceiling) => (24 * 3600, ceiling.as_secs(), 8 * 3600),
-        None => (40 * 60, 10 * 60, 10 * 60),
-    };
-    let default_shell = match command_limit {
-        Some(ceiling) => ceiling.min(craft_anything_engine::settings::COMMAND_DEFAULT_LIMIT).as_secs(),
-        None => (shell / 2).min(20 * 60),
+/// The environment an agent program runs with. Our own CLI, started from inside the agent, gets
+/// the run's mode, so it stays in Clean room unless the run is `deep`. `command_limit` is a
+/// builder's ceiling for one shell command; `None` is not a builder.
+fn agent_env(command_limit: Option<std::time::Duration>, deep: bool) -> Vec<(&'static str, String)> {
+    let tool = match command_limit {
+        Some(_) => 24 * 3600,
+        None => 40 * 60,
     };
     let ms = |secs: u64| (secs * 1000).to_string();
     vec![
         ("MCP_TOOL_TIMEOUT", ms(tool)),
-        // Progress updates keep a long tool call alive; this also covers one that sends none.
-        ("CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT", "0".into()),
-        // A builder waits for every tool result (Ghidra above all) instead of carrying on without it.
-        ("CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS", if builder { "0" } else { "120000" }.into()),
-        // A command that names no timeout stops at 20 minutes (or the builder's ceiling, if lower);
-        // a stuck `find /` or an app left on its title screen held a builder for hours (#2429). A
-        // long build still asks for up to `shell`, the person's ceiling: the same limit
-        // `build_command_run` keeps.
-        ("BASH_DEFAULT_TIMEOUT_MS", ms(default_shell)),
-        ("BASH_MAX_TIMEOUT_MS", ms(shell)),
-        // After its last turn `claude -p` waits for the background subagents it started, but stops
-        // them after 10 quiet minutes by default (#2428); a builder's may work for hours.
-        ("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS", ms(background)),
-        // High effort for Claude Code unless chosen. An environment variable rather than
-        // `--effort`: it ranks highest, and an older Claude Code that doesn't know it ignores it.
-        ("CLAUDE_CODE_EFFORT_LEVEL", crate::prompt::choose_effort(effort).as_str().into()),
         // Our own CLI, started from inside the agent, calls tools as an agent (not the person),
         // in the run's mode.
         (craft_anything_engine::AGENT_ENV, craft_anything_engine::agent_env_value(deep).into()),
@@ -1358,7 +1120,7 @@ fn nothing_done(backend: &str) -> AgentEvent {
 }
 
 /// How long a turn's process may keep running after its stream already said the turn was done
-/// (Claude Code's final `result` line, or another adapter's equivalent) before we stop waiting on
+/// (its final `result` line, or another adapter's equivalent) before we stop waiting on
 /// it. The turn is over once the stream says so; a shutdown hook or cleanup step that hangs after
 /// that must not leave the build "Pausing" for as long as the idle timeout allows (hours, for a
 /// builder turn, since a hung hook alone never touches stdout again to reset it).
@@ -1469,7 +1231,7 @@ fn run_cli(spec: &CliSpec, text: &str, retry: bool, tx: &Sender<AgentEvent>, sto
     if spec.question && !adapter.answers_questions() {
         let _ = tx.send(AgentEvent::Error {
             message: format!("{name} can't be kept to only reading here, so it isn't asked questions about a build."),
-            remediation: Some("Ask with Claude Code, or with an AI that has an API key.".into()),
+            remediation: Some("Ask with Kimi Code, Grok or Copilot, or with an AI that has an API key.".into()),
             log: None,
         });
         return nothing_done(&name);
@@ -1502,11 +1264,9 @@ fn run_cli(spec: &CliSpec, text: &str, retry: bool, tx: &Sender<AgentEvent>, sto
     }
     let shown = FailureContext::new(&program, &args, text, remote.as_deref(), spec);
     // A builder turn may take hours and sit silent for long stretches: Ghidra's first look at a big
-    // game, an engine build, or the person answering a question. Claude Code's own limits are
-    // raised to match, so nothing cuts a long clone short (its defaults stop a quiet tool call at
-    // 30 minutes and a background build at 10).
+    // game, an engine build, or the person answering a question.
     let (turn, quiet) = if builder { (24 * 3600, 8 * 3600) } else { (30 * 60, 15 * 60) };
-    let mut env = agent_env(builder.then_some(spec.command_limit), spec.deep, spec.options.effort);
+    let mut env = agent_env(builder.then_some(spec.command_limit), spec.deep);
     let tool_env = match &remote {
         None => adapter.mcp_env(&mcp, access),
         Some(host) => adapter.remote_tool_server(host, &mcp, access),
@@ -1701,7 +1461,7 @@ fn run_cli(spec: &CliSpec, text: &str, retry: bool, tx: &Sender<AgentEvent>, sto
             }
         }
         // #2431: why an agent answers a turn with nothing isn't known, so the line that ended it
-        // (Claude Code's `result`: subtype, num_turns, result) is kept for the next report.
+        // is kept for the next report.
         Ok(out) if did_nothing => {
             let kept = craft_anything_platform::Output {
                 stdout: p.result_line.clone().unwrap_or_default().into_bytes(),
@@ -1745,13 +1505,7 @@ fn run_cli(spec: &CliSpec, text: &str, retry: bool, tx: &Sender<AgentEvent>, sto
     if gone && let Some(h) = held {
         h.done();
     }
-    // Claude Code's total is the session's running total (#1187); a question's copy is answered by
-    // question.rs, which keeps no cost for it.
-    let cost_usd = if adapter.ids().contains(&"claude-code") && !spec.question {
-        claude_cost::turn_cost(spec.cost_totals.as_deref(), resume.as_deref(), p.session_id.as_deref(), p.cost_usd)
-    } else {
-        p.cost_usd
-    };
+    let cost_usd = p.cost_usd;
     AgentEvent::TurnDone {
         backend: name,
         input_tokens: p.input_tokens,
@@ -1943,6 +1697,7 @@ impl Drop for CliConversation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::BackendKind;
 
     /// The Clean room label and lock follow the adapters' own refusals, nothing more.
     #[test]
@@ -1951,206 +1706,59 @@ mod tests {
         for deep_only in ["kimi-code", "grok", "aider"] {
             assert!(!holds_clean_room(&backend(crate::BackendKind::AgentCli, deep_only)), "{deep_only}");
         }
-        for clean in ["claude-code", "codex"] {
+        for clean in ["opencode", "hermes"] {
             assert!(holds_clean_room(&backend(crate::BackendKind::AgentCli, clean)), "{clean}");
         }
         assert!(holds_clean_room(&backend(crate::BackendKind::OpenaiCompatible, "grok")), "an API model runs in our own loop");
     }
-    /// #721: Codex's desktop app keeps its CLI in `bin/<build>/codex.exe` and moves it on every
+    /// #721: An agent's installer keeps its CLI in `bin/<build>/agent.exe` and moves it on every
     /// update; a backend set to the old path kept failing on a file that was gone.
     #[test]
     fn a_chosen_program_that_moved_with_an_update_is_found_again() {
         let d = tempfile::tempdir().unwrap();
-        let bin = d.path().join("Codex/bin");
-        let new = bin.join("build-2").join("codex.exe");
+        let bin = d.path().join("Kimi/bin");
+        let new = bin.join("build-2").join("kimi.exe");
         std::fs::create_dir_all(new.parent().unwrap()).unwrap();
         std::fs::write(&new, b"").unwrap();
-        let gone = bin.join("build-1").join("codex.exe");
+        let gone = bin.join("build-1").join("kimi.exe");
         let config = |ssh: Option<&str>| BackendConfig {
-            name: "Codex".into(),
+            name: "Kimi".into(),
             kind: crate::BackendKind::AgentCli,
-            model: "codex".into(),
+            model: "kimi".into(),
             base_url: None,
             ssh_host: ssh.map(str::to_string),
             enabled: true,
         };
         let chosen = |p: &Path| BackendOptions { command: Some(p.display().to_string()), ..Default::default() };
         // Look up with an empty search path and no desktop app, as on a machine with no agent
-        // installed: the expectations below must not depend on the developer's own (a Codex
-        // bundled with the ChatGPT app was found as "the usual name").
+        // installed: the expectations below must not depend on the developer's own agent.
         let lookup = |c: &BackendConfig, o: &BackendOptions| program_in_with_desktop(c, o, Some(std::ffi::OsString::new()), |_| None);
         assert_eq!(lookup(&config(None), &chosen(&gone)).unwrap(), new.display().to_string(), "the same file in the newer build folder");
         assert_eq!(lookup(&config(None), &chosen(&new)).unwrap(), new.display().to_string(), "a path that's there is used as it is");
         let program = lookup(&config(None), &chosen(&gone)).unwrap();
         assert_eq!(replaced_program(&chosen(&gone), &program), Some(gone.display().to_string()), "the gone path is named");
         assert_eq!(replaced_program(&chosen(&new), &new.display().to_string()), None, "nothing replaced");
-        assert_eq!(replaced_program(&BackendOptions::default(), "codex"), None, "nothing saved");
-        let bare = BackendOptions { command: Some("claude.exe".into()), ..Default::default() };
-        assert_eq!(replaced_program(&bare, "claude"), None, "a bare name found as the same agent");
+        assert_eq!(replaced_program(&BackendOptions::default(), "kimi"), None, "nothing saved");
+        let bare = BackendOptions { command: Some("kimi.exe".into()), ..Default::default() };
+        assert_eq!(replaced_program(&bare, "kimi"), None, "a bare name found as the same agent");
         let folder = new.parent().unwrap();
         assert_eq!(replaced_program(&chosen(folder), &new.display().to_string()), None, "a saved folder that's there isn't gone");
         assert_eq!(lookup(&config(Some("box")), &chosen(&gone)).unwrap(), gone.display().to_string(), "another computer's path isn't checked here");
-        assert_eq!(lookup(&config(None), &BackendOptions::default()).unwrap(), "codex", "nothing chosen: the usual name");
+        assert_eq!(lookup(&config(None), &BackendOptions::default()).unwrap(), "kimi", "nothing chosen: the usual name");
         // #467: a saved app bundle is never started; the usual name is looked up instead.
         let dir = tempfile::tempdir().unwrap();
-        let bundle = dir.path().join("Codex.app");
+        let bundle = dir.path().join("Kimi.app");
         std::fs::create_dir_all(&bundle).unwrap();
-        assert_eq!(lookup(&config(None), &chosen(&bundle)).unwrap(), "codex", "an app bundle is not the program");
+        assert_eq!(lookup(&config(None), &chosen(&bundle)).unwrap(), "kimi", "an app bundle is not the program");
         assert_eq!(lookup(&config(Some("box")), &chosen(&bundle)).unwrap(), bundle.display().to_string(), "another computer's path isn't checked here");
-        let bare = BackendOptions { command: Some("my-codex".into()), ..Default::default() };
-        assert_eq!(lookup(&config(None), &bare).unwrap(), "my-codex", "a bare name is left to PATH");
-    }
-
-    /// The Claude desktop app's older installer names its app `claude.exe`; with its folder on
-    /// PATH, it was offered as Claude Code (review of #781).
-    #[test]
-    fn the_claude_desktop_app_is_never_taken_for_claude_code() {
-        for app in [
-            r"C:\Users\x\AppData\Local\AnthropicClaude\claude.exe",
-            r"C:\Users\x\AppData\Local\AnthropicClaude\app-0.10.0\claude.exe",
-            r"C:\Program Files\WindowsApps\Claude_4.4212.0.0_x64__pzs8sxrjxfjjc\app\Claude.exe",
-            "/Applications/Claude.app/Contents/MacOS/Claude",
-            "/Users/x/Applications/Claude.app/Contents/MacOS/Claude",
-            // A `bundles` folder alone, or a `versions` folder alone, isn't Claude Code's layout.
-            "/Users/x/bundles/1.0@abc/Claude.app/Contents/MacOS/Claude",
-            "/Users/x/versions/1.0@abc/Claude.app/Contents/MacOS/Claude",
-        ] {
-            let app = PathBuf::from(app.replace('\\', std::path::MAIN_SEPARATOR_STR));
-            assert!(is_claude_desktop(&app), "{}", app.display());
-        }
-        for cli in [
-            r"C:\Users\x\.local\bin\claude.exe",
-            r"C:\Users\x\AppData\Roaming\npm\claude.cmd",
-            "/Users/x/.claude/local/claude",
-            // Claude Code's native installer on macOS since 2.1.349 (#3046), with the full-width
-            // at sign its folder names use.
-            "/Users/x/.local/share/claude/versions/bundles/2.1.352\u{FF20}0123abcd/claude.app/Contents/MacOS/claude",
-            "/Users/x/.local/share/claude/versions/bundles/2.1.352@0123abcd/claude.app/Contents/MacOS/claude",
-        ] {
-            let cli = PathBuf::from(cli.replace('\\', std::path::MAIN_SEPARATOR_STR));
-            assert!(!is_claude_desktop(&cli), "{}", cli.display());
-        }
-
-        let d = tempfile::tempdir().unwrap();
-        let file = if cfg!(windows) { "claude.exe" } else { "claude" };
-        let app = d.path().join("AnthropicClaude").join(file);
-        let cli = d.path().join("bin").join(file);
-        for p in [&app, &cli] {
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, b"").unwrap();
-            #[cfg(unix)]
-            std::fs::set_permissions(p, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-        }
-        let path = |dirs: &[&Path]| std::env::join_paths(dirs).ok();
-        let (app_dir, cli_dir) = (app.parent().unwrap(), cli.parent().unwrap());
-        assert_eq!(find_program_in("claude", path(&[app_dir, cli_dir])), Some(cli.clone()), "the desktop app is passed over");
-        assert_eq!(find_program_in("claude", path(&[app_dir])), None, "only the desktop app: no Claude Code");
-        // What a run starts (review of #858): never the desktop app.
-        let claude = BackendConfig {
-            name: "Claude Code".into(),
-            kind: crate::BackendKind::AgentCli,
-            model: "claude-code".into(),
-            base_url: None,
-            ssh_host: None,
-            enabled: true,
-        };
-        let none = BackendOptions::default();
-        let gone = BackendOptions { command: Some(d.path().join("old").join("claude").join(file).display().to_string()), ..Default::default() };
-        let real = cli.display().to_string();
-        assert_eq!(program_in(&claude, &none, path(&[app_dir, cli_dir])).unwrap(), real, "the real one, by path, when the app comes first");
-        assert_eq!(program_in(&claude, &gone, path(&[app_dir, cli_dir])).unwrap(), real, "a saved path that's gone falls back to the real one");
-        assert_eq!(program_in(&claude, &none, path(&[cli_dir, app_dir])).unwrap(), "claude", "the name, when it starts the real one");
-        let err = program_in(&claude, &none, path(&[app_dir])).unwrap_err();
-        assert_eq!(err.code, ErrorCode::EngineMissing);
-        assert!(err.message.contains("desktop app"), "{}", err.message);
-        assert_eq!(program_in(&claude, &gone, path(&[app_dir])).unwrap(), gone.command.clone().unwrap(), "only the app: the saved path, not the app");
-        // A saved `claude`, by name or as the app's own file (review of #1017), is filtered the same way.
-        let saved = |c: &str| BackendOptions { command: Some(c.into()), ..Default::default() };
-        let (by_name, the_app) = (saved(file), saved(&app.display().to_string()));
-        assert_eq!(program_in(&claude, &by_name, path(&[app_dir, cli_dir])).unwrap(), real, "a saved name, the app first");
-        assert_eq!(program_in(&claude, &by_name, path(&[cli_dir, app_dir])).unwrap(), file, "a saved name that starts the real one is kept");
-        assert_eq!(program_in(&claude, &by_name, path(&[app_dir])).unwrap_err().code, ErrorCode::EngineMissing);
-        assert_eq!(program_in(&claude, &by_name, path(&[])).unwrap(), file, "nothing found: the saved name, so the run says so");
-        assert_eq!(program_in(&claude, &the_app, path(&[app_dir, cli_dir])).unwrap(), real, "the app's own file saved: the real one");
-        let err = program_in(&claude, &the_app, path(&[])).unwrap_err();
-        assert!(err.code == ErrorCode::EngineMissing && err.message.contains("desktop app"), "{}", err.message);
-        let saved_cli = saved(&cli.display().to_string());
-        assert_eq!(program_in(&claude, &saved_cli, path(&[app_dir])).unwrap(), real, "a saved real path is kept");
-        // A wrapper saved by name (`claude.cmd`) stays, though another real `claude` comes first
-        // (review of #1036).
-        let wrapper = d.path().join("wrap").join(if cfg!(windows) { "claude.cmd" } else { "claude.sh" });
-        std::fs::create_dir_all(wrapper.parent().unwrap()).unwrap();
-        std::fs::write(&wrapper, b"").unwrap();
-        #[cfg(unix)]
-        std::fs::set_permissions(&wrapper, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-        let wrapper_name = wrapper.file_name().unwrap().to_string_lossy().to_string();
-        let wrap_dir = wrapper.parent().unwrap();
-        assert_eq!(program_in(&claude, &saved(&wrapper_name), path(&[cli_dir, wrap_dir])).unwrap(), wrapper_name);
-        assert_eq!(program_in(&claude, &saved(&wrapper_name), path(&[app_dir, wrap_dir])).unwrap(), wrapper_name, "the app doesn't hide it");
-        // A link to the desktop app is the desktop app (review of #1036). Making a link may need
-        // rights Windows doesn't give everyone; then there's nothing to check.
-        let link_dir = d.path().join("links");
-        std::fs::create_dir_all(&link_dir).unwrap();
-        let link = link_dir.join(file);
-        #[cfg(unix)]
-        let made = std::os::unix::fs::symlink(&app, &link).is_ok();
-        #[cfg(windows)]
-        let made = std::os::windows::fs::symlink_file(&app, &link).is_ok();
-        if made {
-            assert_eq!(find_program_in("claude", path(&[&link_dir, cli_dir])), Some(cli.clone()), "the link is passed over");
-            assert_eq!(program_in(&claude, &none, path(&[&link_dir, cli_dir])).unwrap(), real);
-            assert_eq!(program_in(&claude, &none, path(&[&link_dir])).unwrap_err().code, ErrorCode::EngineMissing);
-            let saved_link = saved(&link.display().to_string());
-            assert_eq!(program_in(&claude, &saved_link, path(&[cli_dir])).unwrap(), "claude", "a saved link to the app: the name starts the real one");
-            assert_eq!(program_in(&claude, &saved_link, path(&[app_dir, cli_dir])).unwrap(), real, "a saved link to the app, the app first");
-        }
-        // Another agent's program in such a folder is only filtered for Claude.
-        let other = app_dir.join(if cfg!(windows) { "codex.exe" } else { "codex" });
-        std::fs::write(&other, b"").unwrap();
-        #[cfg(unix)]
-        std::fs::set_permissions(&other, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-        assert_eq!(find_program_in("codex", path(&[app_dir])), Some(other));
-    }
-
-    /// #3046: Claude Code's native installer on macOS links `~/.local/bin/claude` to a version
-    /// file that links on into `versions/bundles/<version>@<hash>/claude.app/Contents/MacOS/claude`.
-    /// Following the links must find Claude Code, not the desktop app.
-    #[cfg(unix)]
-    #[test]
-    fn claude_codes_own_app_bundle_is_claude_code() {
-        let d = tempfile::tempdir().unwrap();
-        let data = d.path().join("share").join("claude").join("versions");
-        let real = data.join("bundles").join("2.1.352\u{FF20}0123abcd").join("claude.app").join("Contents").join("MacOS").join("claude");
-        std::fs::create_dir_all(real.parent().unwrap()).unwrap();
-        std::fs::write(&real, b"").unwrap();
-        std::fs::set_permissions(&real, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-        let version = data.join("2.1.352");
-        std::os::unix::fs::symlink(&real, &version).unwrap();
-        let bin = d.path().join("bin");
-        std::fs::create_dir_all(&bin).unwrap();
-        let link = bin.join("claude");
-        std::os::unix::fs::symlink(&version, &link).unwrap();
-
-        assert!(!leads_to_claude_desktop(&link), "{}", link.display());
-        assert_eq!(find_program_in("claude", std::env::join_paths([&bin]).ok()), Some(link.clone()));
-        let claude = BackendConfig {
-            name: "Claude Code".into(),
-            kind: crate::BackendKind::AgentCli,
-            model: "claude-code".into(),
-            base_url: None,
-            ssh_host: None,
-            enabled: true,
-        };
-        let path = || std::env::join_paths([&bin]).ok();
-        assert_eq!(program_in_with_desktop(&claude, &BackendOptions::default(), path(), |_| None).unwrap(), "claude", "the name starts Claude Code");
-        let saved = BackendOptions { command: Some(link.display().to_string()), ..Default::default() };
-        assert_eq!(program_in_with_desktop(&claude, &saved, path(), |_| None).unwrap(), link.display().to_string(), "a saved path to it is kept");
+        let bare = BackendOptions { command: Some("my-kimi".into()), ..Default::default() };
+        assert_eq!(lookup(&config(None), &bare).unwrap(), "my-kimi", "a bare name is left to PATH");
     }
 
     /// #1111: when an OpenCode 1.x binary comes first on PATH and an OpenCode 2.x binary is later
     /// on PATH (or in the desktop app's CLI folder), skip 1.x and pick the 2.x program; when only
     /// 1.x is present, keep returning it so the run shows the clear 1.x refusal instead of
-    /// claiming Claude desktop app.
+    /// reporting an unrelated error.
     #[test]
     fn opencode_lookup_skips_v1_to_find_v2_later_on_path_or_in_desktop_folder() {
         let d = tempfile::tempdir().unwrap();
@@ -2237,7 +1845,7 @@ mod tests {
         assert_eq!(program_in_with_desktop(&opencode, &none, path(&[&v1_dir, &broken_dir]), no_desktop).unwrap(), "opencode");
         assert_eq!(find_program_in("opencode", path(&[&broken_dir, &v1_dir])), Some(broken.clone()));
 
-        // Only 1.x on PATH: do not fail with Claude's desktop-app error; keep v1 so the run's
+        // Only 1.x on PATH: keep v1 so the run's
         // required_flags check gives the dedicated OpenCode 1.x refusal.
         assert_eq!(find_program_in("opencode", path(&[&v1_dir])), Some(v1.clone()));
         assert_eq!(program_in_with_desktop(&opencode, &none, path(&[&v1_dir]), no_desktop).unwrap(), "opencode");
@@ -2253,7 +1861,7 @@ mod tests {
         assert_eq!(usual_program_with_desktop("opencode", path(&[&v1_dir]), Some(desktop_v2.clone())).unwrap(), Some(desktop_v2.display().to_string()));
 
         // PATH has 1.x and the desktop CLI is also 1.x: keep the first PATH entry so the dedicated
-        // 1.x refusal still fires rather than throwing a Claude desktop error.
+        // 1.x refusal still fires rather than a generic missing-program error.
         let desktop_v1 = write_fake(&d.path().join("desktop-v1"), "opencode-cli", "Usage: opencode run --format --title --auto", 0);
         assert_eq!(find_program_with_desktop("opencode", path(&[&v1_dir]), Some(desktop_v1.clone()), OPENCODE_PROBE_TIMEOUT), Some(v1.clone()));
         assert_eq!(usual_program_with_desktop("opencode", path(&[&v1_dir]), Some(desktop_v1)).unwrap(), Some("opencode".to_string()));
@@ -2392,258 +2000,24 @@ mod tests {
         assert_eq!(seen_within, vec![(c1, Duration::from_millis(900)), (c2, Duration::from_millis(500))]);
     }
 
+    /// Over SSH our environment doesn't reach the other computer, so limits go in the remote command.
     #[test]
-    fn failed_craft_tool_server_is_reported_from_its_init_status() {
-        let mut p = StreamParser::new(adapter_for("claude-code"));
-        let events = p.line(r#"{"type":"system","subtype":"init","session_id":"cannot-build","mcp_servers":[{"name":"takumi-anything","status":"failed"}]}"#);
-        assert!(
-            events.iter().any(|e| matches!(e, AgentEvent::Error { message, .. } if message.contains("tools") && message.contains("start"))),
-            "a failed required tool server must end the turn with an actionable error: {events:?}"
-        );
-        assert_eq!(p.failure, Some(TurnFailure::new(FailureKind::ToolsUnavailable)));
-    }
-
-    #[test]
-    fn optional_or_pending_mcp_servers_do_not_block_the_builder() {
-        for status in ["connected", "pending"] {
-            let mut p = StreamParser::new(adapter_for("claude-code"));
-            let init = json!({"type":"system","subtype":"init","mcp_servers":[{"name":"takumi-anything","status":status},{"name":"optional-service","status":"failed"}]});
-            assert!(p.line(&init.to_string()).is_empty());
-            assert!(p.failure.is_none());
-        }
-        let mut p = StreamParser::new(adapter_for("claude-code"));
-        assert!(!p.line(r#"{"type":"system","subtype":"init","mcp_servers":[{"name":"takumi-anything","status":"needs-auth"}]}"#).is_empty());
-        assert_eq!(p.failure, Some(TurnFailure::new(FailureKind::ToolsUnavailable)));
-    }
-
-    /// #1919: a used-up weekly limit was retried as a per-minute rate limit, failing each time.
-    #[test]
-    fn a_used_up_claude_plan_limit_is_not_retried_and_says_when_it_resets() {
-        let error = json!({"type":"assistant","error":"rate_limit","message":{"content":[{"type":"text","text":"You've hit your weekly limit · resets 6pm"}]}});
-        let event =
-            |status: &str| json!({"type":"rate_limit_event","rate_limit_info":{"status":status,"resetsAt":4_102_444_800u64,"rateLimitType":"seven_day"}});
-        let mut p = StreamParser::new(adapter_for("claude-code"));
-        let said = p.line(&event("rejected").to_string());
-        assert!(matches!(said.as_slice(), [AgentEvent::PlanUsage { .. }]), "only the window's figures by itself (#941): {said:?}");
-        let events = p.line(&error.to_string());
-        assert_eq!(p.failure, Some(TurnFailure::new(FailureKind::UsageLimit)));
-        assert!(!p.failure.unwrap().retryable());
-        let [AgentEvent::Error { message, remediation: Some(fix), .. }] = events.as_slice() else { panic!("{events:?}") };
-        assert!(message.contains("weekly limit") && fix.contains("weekly limit is used up") && fix.contains("resets in about"), "{fix}");
-        // The turn's closing result is the error the run keeps (#1931 review).
-        let events = p.line(r#"{"type":"result","is_error":true,"result":"You've hit your weekly limit · resets 6pm"}"#);
-        let [AgentEvent::Error { remediation: Some(fix), .. }] = events.as_slice() else { panic!("{events:?}") };
-        assert!(fix.contains("weekly limit is used up"), "{fix}");
-        assert_eq!(p.failure, Some(TurnFailure::new(FailureKind::UsageLimit)));
-
-        // A turn its limits allowed, then a rate limit: a per-minute one, waited for and tried again.
-        let mut p = StreamParser::new(adapter_for("claude-code"));
-        p.line(&event("allowed").to_string());
-        p.line(&error.to_string());
-        assert_eq!(p.failure, Some(TurnFailure::new(FailureKind::RateLimited)));
-    }
-
-    /// #941: a `rate_limit_info` of an unexpected shape gives what it can and never fails: a field
-    /// of the wrong type or out of range is left out, an unknown status is unknown, and a window
-    /// named only in `unifiedWindows` is still read.
-    #[test]
-    fn claude_limit_windows_take_only_what_is_well_formed() {
-        use craft_anything_engine::workspace::LimitStatus;
-        let mut info = json!({
-            "status": "throttled",
-            "rateLimitType": "five_hour",
-            "utilization": "high",
-            "resetsAt": -5,
-            "unifiedWindows": {"seven_day": {"utilization": -1.0, "resetsAt": 7, "status": "rejected"}, "bad": 3}
-        });
-        info["unifiedWindows"]["x".repeat(65)] = json!({"utilization": 0.5, "resetsAt": 1});
-        let windows = adapters::claude_limit_windows(&info);
-        let names: Vec<_> = windows.iter().map(|w| w.window.as_str()).collect();
-        assert_eq!(names, ["five_hour", "seven_day"]);
-        assert_eq!((windows[0].status, windows[0].used, windows[0].resets_at), (LimitStatus::Unknown, None, None));
-        assert_eq!((windows[1].status, windows[1].used, windows[1].resets_at), (LimitStatus::Rejected, None, Some(7)));
-        assert!(adapters::claude_limit_windows(&json!({"status": "allowed"})).is_empty(), "no window named, nothing to keep");
-        assert!(adapters::claude_limit_windows(&json!("not an object")).is_empty());
-    }
-
-    /// #941 review: a unified window with no name is left out as a top-level one is; a top-level
-    /// status it can't read keeps the status the unified window gave, as its figures do; and a
-    /// full set of unified windows gives way to the top-level one instead of returning more than
-    /// the engine keeps.
-    #[test]
-    fn claude_limit_windows_merge_the_top_level_window_into_the_unified_ones() {
-        use craft_anything_engine::workspace::{LimitStatus, MAX_LIMIT_WINDOWS};
-        let info = json!({"rateLimitType": "", "unifiedWindows": {"": {"utilization": 0.5}, "five_hour": {"utilization": 0.1}}});
-        let names: Vec<_> = adapters::claude_limit_windows(&info).into_iter().map(|w| w.window).collect();
-        assert_eq!(names, ["five_hour"], "no window is named \"\"");
-
-        let unified = json!({"seven_day": {"utilization": 0.7, "resetsAt": 9, "status": "allowed_warning"}});
-        for status in [None, Some(json!(3)), Some(json!("throttled"))] {
-            let mut info = json!({"rateLimitType": "seven_day", "unifiedWindows": unified.clone()});
-            if let Some(s) = &status {
-                info["status"] = s.clone();
-            }
-            let windows = adapters::claude_limit_windows(&info);
-            assert_eq!((windows.len(), windows[0].status, windows[0].used, windows[0].resets_at), (1, LimitStatus::Warning, Some(0.7), Some(9)), "{status:?}");
-        }
-        let info = json!({"rateLimitType": "seven_day", "status": "rejected", "unifiedWindows": unified});
-        assert_eq!(adapters::claude_limit_windows(&info)[0].status, LimitStatus::Rejected, "a status it gives still wins");
-
-        let mut info = json!({"rateLimitType": "five_hour", "status": "rejected", "utilization": 1.0, "unifiedWindows": {}});
-        for i in 0..MAX_LIMIT_WINDOWS + 2 {
-            info["unifiedWindows"][format!("w{i}")] = json!({"utilization": 0.1});
-        }
-        let windows = adapters::claude_limit_windows(&info);
-        assert_eq!(windows.len(), MAX_LIMIT_WINDOWS);
-        assert_eq!((windows[0].window.as_str(), windows[0].status), ("five_hour", LimitStatus::Rejected), "the window the event is about is kept, first");
-        // Every window survives being recorded: none is dropped by the record's own cap.
-        let plan = craft_anything_engine::workspace::PlanUsage::record(None, "Claude Code", &windows, 1);
-        assert_eq!(plan.windows, windows);
-    }
-
-    #[test]
-    fn plan_limit_fix_names_the_limit_and_how_long() {
-        assert!(plan_limit_fix("five_hour", Some(10_000 + 3 * 3600), 10_000).contains("5-hour limit is used up"));
-        assert!(plan_limit_fix("five_hour", Some(10_000 + 3 * 3600), 10_000).contains("about 3 hours"));
-        assert!(plan_limit_fix("seven_day_opus", Some(10_000 + 90 * 60), 10_000).contains("weekly limit"));
-        assert!(plan_limit_fix("seven_day_opus", Some(10_000 + 90 * 60), 10_000).contains("about 90 minutes"));
-        assert!(plan_limit_fix("x", Some(5), 10_000).contains("a minute or so"), "a reset already past");
-        assert!(!plan_limit_fix("x", None, 10_000).contains("resets in"));
-    }
-
-    #[test]
-    fn claude_assistant_error_codes_survive_localized_display_messages() {
-        for (code, kind) in [
-            ("authentication_failed", FailureKind::Authentication),
-            ("billing_error", FailureKind::Billing),
-            ("rate_limit", FailureKind::RateLimited),
-            ("server_error", FailureKind::Transient),
-        ] {
-            let mut p = StreamParser::new(adapter_for("claude-code"));
-            let events = p.line(&json!({"type":"assistant","error":code,"message":{"content":[{"type":"text","text":"服务暂时不可用"}]}}).to_string());
-            assert!(matches!(events.as_slice(), [AgentEvent::Error { .. }]));
-            assert_eq!(p.failure, Some(TurnFailure::new(kind)));
-            p.line(r#"{"type":"result","is_error":true,"result":"the turn ended"}"#);
-            assert_eq!(p.failure, Some(TurnFailure::new(kind)), "result must keep the more specific code");
-        }
-    }
-
-    /// #506: under a Flatpak `~/.claude` is read-only, so Claude Code gets a folder of ours to save
-    /// its conversations in (so `--resume` finds them); the person's own `CLAUDE_CONFIG_DIR` and a
-    /// normal install are left as they are, and the sign-in hint says how to sign in there.
-    #[test]
-    fn under_a_flatpak_claude_code_keeps_its_conversations_in_a_folder_it_can_write() {
-        let data = || Some(std::path::PathBuf::from("/home/u/.var/app/io.github.mitroshenkov87.takumi-anything/data"));
-        let dir = adapters::flatpak_claude_dir_in(true, false, data()).unwrap();
-        assert!(dir.ends_with("takumi-anything/claude") && dir.starts_with("/home/u/.var/app/io.github.mitroshenkov87.takumi-anything/data"), "{dir:?}");
-        assert_eq!(adapters::flatpak_claude_dir_in(true, true, data()), None, "their own choice stays");
-        assert_eq!(adapters::flatpak_claude_dir_in(false, false, data()), None, "a normal install keeps ~/.claude");
-        assert_eq!(adapters::flatpak_claude_dir_in(true, false, None), None);
-        let hint = sign_in_hint_in("Not logged in", true, None).unwrap();
-        assert!(hint.contains("flatpak run") && hint.contains("CLAUDE_CONFIG_DIR") && hint.contains("auth login"), "{hint}");
-        assert!(sign_in_hint_in("Not logged in", false, None).unwrap().contains("`claude auth login`"));
-        assert_eq!(sign_in_hint_in("all fine", true, None), None);
-    }
-
-    /// Claude Code in a folder chosen for it signs in there: the fix names that folder, quoted.
-    #[test]
-    fn signing_in_claude_code_in_its_chosen_folder_names_the_folder() {
-        let folder = Path::new("/Users/someone/Claude work");
-        let hint = sign_in_hint_in("Not logged in", false, Some(folder)).unwrap();
-        if cfg!(windows) {
-            assert!(hint.contains("$env:CLAUDE_CONFIG_DIR='/Users/someone/Claude work'; claude auth login"), "{hint}");
-        } else {
-            assert!(hint.contains("`CLAUDE_CONFIG_DIR='/Users/someone/Claude work' claude auth login`"), "{hint}");
-        }
-        let hint = sign_in_hint_in("Not logged in", true, Some(folder)).unwrap();
-        assert!(hint.starts_with("Sign in to Claude Code inside this app's sandbox, in the folder") && hint.contains("Claude work"), "{hint}");
-        assert!(!hint.contains("XDG_DATA_HOME"), "the chosen folder, not the sandbox's own: {hint}");
-        let (_, fix) = claude_code_failure_in("Invalid API key · Please run /login", Some(folder));
-        assert!(fix.is_some_and(|f| f.contains("Claude work")));
-    }
-
-    /// Over SSH our environment doesn't reach the other computer, so the chosen effort (and Claude
-    /// Code's raised limits) go in the remote command itself.
-    #[test]
-    fn an_agent_over_ssh_gets_its_effort_on_the_other_computer() {
-        let env = agent_env(Some(std::time::Duration::from_secs(7200)), false, Some(crate::model::Effort::Max));
-        assert!(env.contains(&("CLAUDE_CODE_EFFORT_LEVEL", "max".to_string())));
-        assert!(env.contains(&("CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS", "0".to_string())));
-        let line = remote_command("claude", vec!["-p".into(), "it's".into()], &env);
-        assert!(line.starts_with("env ") && line.contains(" CLAUDE_CODE_EFFORT_LEVEL=max ") && line.ends_with(" claude -p 'it'\\''s'"), "{line}");
+    fn an_agent_over_ssh_gets_its_env_on_the_other_computer() {
+        let env = agent_env(Some(std::time::Duration::from_secs(7200)), false);
+        let line = remote_command("kimi", vec!["-p".into(), "it's".into()], &env);
+        assert!(line.starts_with("env ") && line.contains(" kimi -p "), "{line}");
         assert_eq!(crate::ssh::ssh_line_args("box", line.clone()).pop(), Some(line));
-        assert!(agent_env(None, false, None).contains(&("CLAUDE_CODE_EFFORT_LEVEL", "high".to_string())), "high unless chosen");
     }
 
-    /// #2429: Claude Code's shell is held to the person's command ceiling, as `build_command_run`
-    /// is. A ceiling under 20 minutes lowers the default too; a higher one lets a command ask for more.
-    #[test]
-    fn a_builders_shell_follows_the_command_ceiling() {
-        let limits = |minutes: u64| {
-            let env = agent_env(Some(std::time::Duration::from_secs(minutes * 60)), false, None);
-            let ms = |name: &str| env.iter().find(|(n, _)| *n == name).and_then(|(_, v)| v.parse::<u64>().ok()).unwrap();
-            (ms("BASH_DEFAULT_TIMEOUT_MS"), ms("BASH_MAX_TIMEOUT_MS"))
-        };
-        let (default, max) = limits(10);
-        assert!(default <= max && max == 10 * 60 * 1000, "{default} {max}");
-        assert!(limits(240).1 > limits(120).1, "raising the ceiling raises the most a command may ask for");
-    }
-
-    /// A folder under `~/` is in the other computer's home: its shell expands it, which it won't
-    /// do for a quoted `~`. Anything else stays quoted.
     #[test]
     fn a_folder_over_ssh_is_in_the_other_computers_home() {
-        let set = |v: &str| remote_command("claude", vec![], &[("CLAUDE_CONFIG_DIR", v.to_string())]);
-        assert_eq!(set("~/.claude-work"), "env CLAUDE_CONFIG_DIR=\"$HOME\"/.claude-work claude");
-        assert_eq!(set("~/Claude work"), "env CLAUDE_CONFIG_DIR=\"$HOME\"/'Claude work' claude");
-        assert_eq!(set("~"), "env CLAUDE_CONFIG_DIR=\"$HOME\" claude");
-        assert_eq!(set("/srv/claude/a b"), "env 'CLAUDE_CONFIG_DIR=/srv/claude/a b' claude");
-        assert_eq!(set("/x/~/$(rm)"), "env 'CLAUDE_CONFIG_DIR=/x/~/$(rm)' claude");
+        let set = |v: &str| remote_command("kimi", vec![], &[("AGENT_HOME", v.to_string())]);
+        assert_eq!(set("~/.kimi-work"), "env AGENT_HOME=\"$HOME\"/.kimi-work kimi");
+        assert_eq!(set("~/Kimi work"), "env AGENT_HOME=\"$HOME\"/'Kimi work' kimi");
+        assert_eq!(set("~"), "env AGENT_HOME=\"$HOME\" kimi");
+        assert_eq!(set("/srv/kimi/a b"), "env 'AGENT_HOME=/srv/kimi/a b' kimi");
+        assert_eq!(set("/x/~/$(rm)"), "env 'AGENT_HOME=/x/~/$(rm)' kimi");
     }
-
-    /// A sign-in that stopped working is told apart from none by the account `.claude.json` still
-    /// names; anything else there names none.
-    #[test]
-    fn claude_code_was_signed_in_when_its_settings_name_an_account() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join(".claude.json");
-        let names = |text: &[u8]| {
-            std::fs::write(&file, text).unwrap();
-            adapters::claude_names_account(&file)
-        };
-        assert!(names(br#"{"numStartups":3,"oauthAccount":{"accountUuid":"0000","emailAddress":"someone@example.com"}}"#));
-        for none in [&br#"{"numStartups":3}"#[..], br#"{"oauthAccount":null}"#, br#"{"oauthAccount":"x"}"#, b"not json", b"", b"[1,2]"] {
-            assert!(!names(none), "{}", String::from_utf8_lossy(none));
-        }
-        assert!(!adapters::claude_names_account(&dir.path().join("missing.json")));
-        assert!(!adapter_for("codex").signed_in_before());
-    }
-
-    /// Claude Code in a chosen folder runs, checks its sign-in and keeps its sessions there; an
-    /// agent without such a folder is the same as before.
-    #[test]
-    fn claude_code_uses_the_folder_chosen_for_it() {
-        let config = tempfile::tempdir().unwrap();
-        let id = "0e4a6b1c-1111-4222-8333-944455556666";
-        let folder = config.path().join("projects").join("-somewhere");
-        std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join(format!("{id}.jsonl")), "{}\n").unwrap();
-        let options = crate::BackendOptions { config_dir: Some(config.path().display().to_string()), ..Default::default() };
-        let claude = AgentAdapters::built_in().for_backend("claude-code", &options);
-        assert_eq!(claude.session_file(id), Some(folder.join(format!("{id}.jsonl"))));
-        assert!(claude.sign_in_fix().is_some_and(|f| f.contains(&config.path().display().to_string())), "signs in there");
-        assert_eq!(claude.folder_var(), Some("CLAUDE_CONFIG_DIR"));
-        assert!(!claude.signed_in_before(), "nothing there names an account");
-        std::fs::write(config.path().join(".claude.json"), r#"{"oauthAccount":{"accountUuid":"0000"},"projects":{}}"#).unwrap();
-        assert!(claude.signed_in_before(), "its own folder's .claude.json, not the usual one");
-        let codex = AgentAdapters::built_in().for_backend("codex", &options);
-        assert_eq!((codex.folder_var(), codex.ids()), (None, adapter_for("codex").ids()));
-        assert_eq!(crate::config::config_dir_in("~/a/b", Some("/home/u".into())), Some(std::path::PathBuf::from("/home/u/a/b")));
-        assert_eq!(crate::config::config_dir_in("~", Some("/home/u".into())), Some(std::path::PathBuf::from("/home/u")));
-        assert_eq!(crate::config::config_dir_in("~/a", None), None, "no home to put it in");
-        assert_eq!(crate::config::config_dir_in("/srv/c", None), Some(std::path::PathBuf::from("/srv/c")));
-    }
-    use crate::BackendKind;
 
     /// Explicit OpenCode picks run natively, where the tool server comes through inline config.
     #[test]
@@ -2651,7 +2025,7 @@ mod tests {
         let adapter = adapter_for("opencode");
         let defaults = BackendOptions { acp: Some(true), ..Default::default() };
         assert!(selected_acp_args(adapter.as_ref(), "opencode", &defaults).is_some());
-        for (model, thinking) in [(Some("test/model"), None), (None, Some(crate::Effort::High)), (Some("test/model"), Some(crate::Effort::Max))] {
+        for (model, thinking) in [(Some("test/model"), None), (None, Some(crate::Effort::High)), (Some("test/model"), Some(crate::Effort::Xhigh))] {
             for acp in [false, true] {
                 let options = BackendOptions { cli_model: model.map(str::to_string), cli_thinking: thinking, acp: Some(acp), ..Default::default() };
                 assert!(selected_acp_args(adapter.as_ref(), "opencode", &options).is_none());
@@ -2660,59 +2034,6 @@ mod tests {
         }
         let mcp = McpCommand { command: "takumi-anything-cli".into(), args: vec![], notes: None };
         assert!(adapter.mcp_env(&mcp, Access::Build).unwrap().is_some());
-    }
-
-    /// Reject non-executable candidates and prefer the user's application installation.
-    #[cfg(unix)]
-    #[test]
-    fn macos_bundled_codex_needs_an_executable_and_respects_application_root_order() {
-        use std::os::unix::fs::PermissionsExt;
-        let d = tempfile::tempdir().unwrap();
-        let user = d.path().join("User Applications");
-        let system = d.path().join("Applications");
-        let relative = "ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
-        let user_cli = user.join(relative);
-        let system_cli = system.join("Codex.app/Contents/Resources/codex");
-        assert!(macos_codex_in([user.clone(), system.clone()]).is_none());
-        std::fs::create_dir_all(user_cli.parent().unwrap()).unwrap();
-        std::fs::write(&user_cli, b"not executable").unwrap();
-        std::fs::set_permissions(&user_cli, std::fs::Permissions::from_mode(0o600)).unwrap();
-        assert!(macos_codex_in([user.clone()]).is_none());
-        std::fs::create_dir_all(system_cli.parent().unwrap()).unwrap();
-        std::fs::write(&system_cli, b"stand-in").unwrap();
-        std::fs::set_permissions(&system_cli, std::fs::Permissions::from_mode(0o700)).unwrap();
-        assert_eq!(macos_codex_in([user.clone(), system.clone()]), Some(system_cli));
-        std::fs::set_permissions(&user_cli, std::fs::Permissions::from_mode(0o700)).unwrap();
-        assert_eq!(macos_codex_in([user, system]), Some(user_cli));
-    }
-
-    /// Every supported bundle accepts its CLI, never its GUI or a directory at the CLI path.
-    #[cfg(unix)]
-    #[test]
-    fn every_supported_macos_codex_bundle_layout_is_found_without_the_gui() {
-        use std::os::unix::fs::PermissionsExt;
-        for relative in [
-            "ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
-            "ChatGPT.app/Contents/Resources/codex",
-            "Codex.app/Contents/Resources/codex",
-            "Codex.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
-        ] {
-            let d = tempfile::tempdir().unwrap();
-            let cli = d.path().join(relative);
-            std::fs::create_dir_all(cli.parent().unwrap()).unwrap();
-            // A directory and an app GUI executable are never CLI candidates.
-            std::fs::create_dir_all(&cli).unwrap();
-            assert!(macos_codex_in([d.path().into()]).is_none());
-            std::fs::remove_dir(&cli).unwrap();
-            let gui = d.path().join("ChatGPT.app/Contents/MacOS/ChatGPT");
-            std::fs::create_dir_all(gui.parent().unwrap()).unwrap();
-            std::fs::write(&gui, b"stand-in GUI, never run").unwrap();
-            std::fs::set_permissions(&gui, std::fs::Permissions::from_mode(0o700)).unwrap();
-            assert!(macos_codex_in([d.path().into()]).is_none());
-            std::fs::write(&cli, b"stand-in CLI, never run").unwrap();
-            std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o700)).unwrap();
-            assert_eq!(macos_codex_in([d.path().into()]), Some(cli));
-        }
     }
 
     /// Saved usual names share desktop lookup for every agent, while SSH names remain remote.
@@ -2743,7 +2064,7 @@ mod tests {
         std::fs::create_dir_all(cli.parent().unwrap()).unwrap();
         std::fs::write(&cli, b"").unwrap();
         assert_eq!(desktop_cli("opencode", Some(d.path())), Some(cli));
-        assert_eq!(desktop_cli("codex", Some(d.path())), None, "only the agents listed");
+        assert_eq!(desktop_cli("kimi", Some(d.path())), None, "only the agents listed");
     }
 
     /// #1781: ZCode's program is its desktop app, found only when its headless runtime is there.
@@ -2910,216 +2231,6 @@ mod tests {
     }
 
     #[test]
-    fn claude_args() {
-        let a = build_args(adapter_for("claude-code").as_ref(), &BackendOptions::default(), "-what?", "PRE", &mcp(), Some("sess-1"), Access::Analyse);
-        assert_eq!(a[0], "-p");
-        // #402: the message goes in on stdin, so a long one can't pass Windows' command-line limit.
-        assert!(adapter_for("claude-code").prompt_on_stdin() && !a.iter().any(|x| x.contains("what?")), "{a:?}");
-        let pos = |f: &str| a.iter().position(|x| x == f).unwrap();
-        assert_eq!(a[pos("--output-format") + 1], "stream-json");
-        assert!(a.contains(&"--verbose".to_string()));
-        assert_eq!(a[pos("--tools") + 1], "ToolSearch", "built-in tools are opt-in; ToolSearch only defers our tools' schemas");
-        for access in [Access::Build, Access::CleanRoomBuild] {
-            let builder = build_args(adapter_for("claude-code").as_ref(), &BackendOptions::default(), "build it", "PRE", &mcp(), None, access);
-            let builder_pos = builder.iter().position(|x| x == "--tools").unwrap();
-            let tools = &builder[builder_pos + 1];
-            assert!(tools.split(',').any(|tool| tool == "Bash"), "{access:?}: {tools}");
-            assert!(tools.split(',').any(|tool| tool == "Write"), "{access:?}: {tools}");
-            // #1105: a Deep builder can start subagents; Clean room keeps them out.
-            assert_eq!(tools.split(',').any(|tool| tool == "Agent"), access == Access::Build, "{access:?}: {tools}");
-            // Without ToolSearch, Claude Code puts every MCP tool's schema into every turn.
-            assert!(tools.split(',').any(|tool| tool == "ToolSearch"), "{access:?}: {tools}");
-            // #2428: and is told how to wait for them, which a builder without them isn't.
-            let prompt = &builder[builder.iter().position(|x| x == "--append-system-prompt").unwrap() + 1];
-            assert_eq!(prompt.starts_with("PRE") && prompt.contains("notification"), access == Access::Build, "{access:?}: {prompt}");
-        }
-        assert_eq!(a[pos("--resume") + 1], "sess-1");
-        assert_eq!(a[pos("--allowedTools") + 1], "mcp__takumi-anything__*");
-        assert!(!a.iter().any(|x| x == "--model"), "no --model by default: respect the user's Claude Code config");
-        let o = BackendOptions { cli_model: Some("opus".into()), ..Default::default() };
-        let b = build_args(adapter_for("claude-code").as_ref(), &o, "q", "PRE", &mcp(), None, Access::Analyse);
-        assert_eq!(b[b.iter().position(|x| x == "--model").unwrap() + 1], "opus");
-        // Any model string the user configured (including custom aliases) is passed through.
-        let custom = BackendOptions { cli_model: Some("my-custom-model".into()), ..Default::default() };
-        let c = build_args(adapter_for("claude-code").as_ref(), &custom, "q", "PRE", &mcp(), None, Access::Analyse);
-        assert_eq!(c[c.iter().position(|x| x == "--model").unwrap() + 1], "my-custom-model");
-        // A question (forked read-only session) also respects the configured/default model.
-        let q = build_args(adapter_for("claude-code").as_ref(), &BackendOptions::default(), "q", "PRE", &mcp(), Some("s1"), Access::Question);
-        assert!(!q.iter().any(|x| x == "--model"), "question: no --model by default");
-        let q2 = build_args(adapter_for("claude-code").as_ref(), &custom, "q", "PRE", &mcp(), Some("s1"), Access::Question);
-        assert_eq!(q2[q2.iter().position(|x| x == "--model").unwrap() + 1], "my-custom-model");
-        let cfg: Value = serde_json::from_str(&a[pos("--mcp-config") + 1]).unwrap();
-        assert_eq!(cfg["mcpServers"]["takumi-anything"]["args"][0], "mcp");
-        // variadic flags come last: nothing after them is read as one of their values
-        assert!(pos("--mcp-config") > pos("--resume"));
-    }
-
-    /// #540, #1464: only tools we limit ourselves are approved on Codex's side: one that asks for
-    /// consent, or one that spends only within the project's asset budget.
-    #[test]
-    fn every_tool_approved_for_codex_is_registered_and_limited_by_us() {
-        let e = craft_anything_engine::Engine::shared(craft_anything_engine::testing::session(), crate::rebuild::tools::specs());
-        for id in craft_anything_engine::AGENT_APP_PREAPPROVED_TOOLS {
-            let spec = e.registry().get(id).unwrap_or_else(|| panic!("{id} isn't registered"));
-            assert!(
-                spec.effects.needs_consent() || craft_anything_engine::ASSETS_SPENDING_TOOLS.contains(id),
-                "{id} must ask for consent itself or stay within the asset budget"
-            );
-        }
-        for id in craft_anything_engine::ASSETS_SPENDING_TOOLS {
-            assert!(craft_anything_engine::AGENT_APP_PREAPPROVED_TOOLS.contains(&id), "#1464: Codex refused {id}");
-        }
-    }
-
-    /// #540: a refused Codex tool call came back as "null"; it says why and how to fix it.
-    #[test]
-    fn a_codex_tool_refused_for_approval_explains_the_way_out() {
-        let mut p = StreamParser::new(adapter_for("codex"));
-        let line = r#"{"type":"item.completed","item":{"id":"i1","type":"mcp_tool_call","server":"takumi-anything","tool":"rebuild_start","status":"failed","result":null,"error":{"message":"tool rebuild_start requires approval, but approval policy is never"}}}"#;
-        let v: Value = serde_json::from_str(line).unwrap();
-        let events = adapter_for("codex").parse(&mut p, &v);
-        let text = format!("{events:?}");
-        assert!(text.contains("setup --client codex --yes"), "{text}");
-        // #1867: setup doesn't approve build_command_run, so the way out is Codex's own setting.
-        let mut p = StreamParser::new(adapter_for("codex"));
-        let other = line.replace("rebuild_start", "build_command_run");
-        let events = adapter_for("codex").parse(&mut p, &serde_json::from_str::<Value>(&other).unwrap());
-        let text = format!("{events:?}");
-        assert!(text.contains("inside `tools`") && !text.contains("setup --client codex"), "{text}");
-        let hint = adapters::codex_tool_text(&serde_json::from_str::<Value>(&other).unwrap()["item"], "build_command_run", true);
-        assert!(hint.contains("build_command_run = { approval_mode = \"approve\" }"), "{hint}");
-        assert!(!hint.contains("[mcp_servers.takumi-anything.tools.build_command_run]"), "{hint}");
-        assert!(hint.len() <= 200, "the feed keeps 200 characters: {} in {hint}", hint.len());
-        // Another server's refusal keeps Codex's words: our setup can't fix it.
-        let mut p = StreamParser::new(adapter_for("codex"));
-        let theirs = line.replace("takumi-anything", "other-server");
-        let text = format!("{:?}", adapter_for("codex").parse(&mut p, &serde_json::from_str::<Value>(&theirs).unwrap()));
-        assert!(text.contains("approval policy is never") && !text.contains("setup --client codex"), "{text}");
-        let mut p = StreamParser::new(adapter_for("codex"));
-        let v: Value = serde_json::from_str(line).unwrap();
-        let events = adapter_for("codex").parse(&mut p, &v);
-        let text = format!("{events:?}");
-        assert!(!text.contains("\"null\""), "{text}");
-        // Any other failure shows its own message, not the JSON around it.
-        let mut p = StreamParser::new(adapter_for("codex"));
-        let other =
-            r#"{"type":"item.completed","item":{"id":"i2","type":"mcp_tool_call","tool":"x","status":"failed","result":null,"error":{"message":"boom"}}}"#;
-        let text = format!("{:?}", adapter_for("codex").parse(&mut p, &serde_json::from_str::<Value>(other).unwrap()));
-        assert!(text.contains("boom") && !text.contains("null"), "{text}");
-    }
-
-    /// #1867: setup writes `tools` as one inline table, so the old dotted-table guidance failed
-    /// with "cannot extend value of type inline table with a dotted key". The hinted inline key
-    /// extends it, and a standard tools table takes the same key.
-    #[test]
-    fn the_codex_approval_hint_extends_the_inline_tools_table() {
-        let generated =
-            "[mcp_servers.takumi-anything]\ncommand = \"takumi-anything-cli\"\nargs = [\"mcp\"]\ntools = { rebuild_start = { approval_mode = \"approve\" } }\n";
-        let dotted = format!("{generated}\n[mcp_servers.takumi-anything.tools.build_command_run]\napproval_mode = \"approve\"\n");
-        assert!(toml::from_str::<toml::Value>(&dotted).is_err(), "the old guidance cannot extend an inline table");
-
-        let item: Value = serde_json::from_str(r#"{"error":{"message":"tool build_command_run requires approval, but approval policy is never"}}"#).unwrap();
-        let hint = adapters::codex_tool_text(&item, "build_command_run", true);
-        assert!(hint.contains("build_command_run = { approval_mode = \"approve\" }"), "{hint}");
-
-        let inline = "[mcp_servers.takumi-anything]\ncommand = \"takumi-anything-cli\"\nargs = [\"mcp\"]\ntools = { rebuild_start = { approval_mode = \"approve\" }, build_command_run = { approval_mode = \"approve\" } }\n";
-        let doc: toml::Value = toml::from_str(inline).unwrap();
-        let approved = |doc: &toml::Value| {
-            doc.get("mcp_servers")
-                .and_then(|v| v.get("takumi-anything"))
-                .and_then(|v| v.get("tools"))
-                .and_then(|v| v.get("build_command_run"))
-                .and_then(|v| v.get("approval_mode"))
-                .and_then(toml::Value::as_str)
-                .map(str::to_string)
-        };
-        assert_eq!(approved(&doc).as_deref(), Some("approve"), "the inline tools table takes the key");
-
-        let table =
-            "[mcp_servers.takumi-anything.tools]\nrebuild_start = { approval_mode = \"approve\" }\nbuild_command_run = { approval_mode = \"approve\" }\n";
-        let doc: toml::Value = toml::from_str(table).unwrap();
-        assert_eq!(approved(&doc).as_deref(), Some("approve"), "a standard tools table takes the same key");
-    }
-
-    #[test]
-    fn codex_and_gemini_args() {
-        let a = build_args(adapter_for("codex").as_ref(), &BackendOptions::default(), "q", "P:", &mcp(), None, Access::Analyse);
-        assert_eq!(&a[..2], &["exec".to_string(), "--json".to_string()]);
-        // #69: project folders aren't git repositories; the flag comes once, also when the
-        // backend's own args already have it.
-        let skip = |a: &[String]| a.iter().filter(|x| *x == "--skip-git-repo-check").count();
-        assert_eq!(skip(&a), 1);
-        let o = BackendOptions { args: vec!["--skip-git-repo-check".into()], ..Default::default() };
-        assert_eq!(skip(&build_args(adapter_for("codex").as_ref(), &o, "q", "P:", &mcp(), None, Access::Build)), 1);
-        assert!(a.contains(&"mcp_servers.takumi-anything.command=\"/opt/ca/takumi-anything-cli\"".to_string()));
-        // #538: Codex doesn't refresh its callable tools after enable_toolset, so list all permitted
-        // tools from startup. Clean room still filters what the server lists and allows.
-        assert!(a.contains(&"mcp_servers.takumi-anything.args=[\"mcp\", \"--project\", \"/p/x.cany\", \"--all-tools\"]".to_string()));
-        let mut already_all = mcp();
-        already_all.args.push("--all-tools".into());
-        let deep = build_args(adapter_for("codex").as_ref(), &BackendOptions::default(), "q", "P:", &already_all, None, Access::Build);
-        let args = deep.iter().find(|a| a.starts_with("mcp_servers.takumi-anything.args=")).unwrap();
-        assert_eq!(args.matches("--all-tools").count(), 1, "a Deep build already lists every tool");
-        // #528: the message goes in on stdin; `-` tells `codex exec` to read it there.
-        assert_eq!(a.last().unwrap(), "-");
-        // #540: `codex exec` can't ask, so the tools that ask for themselves are approved in the
-        // same -c list, and nothing wider.
-        assert!(a.contains(&"mcp_servers.takumi-anything.tools.rebuild_start.approval_mode=\"approve\"".to_string()));
-        assert!(a.contains(&"mcp_servers.takumi-anything.tools.assets_image_generate.approval_mode=\"approve\"".to_string()), "#1464");
-        assert!(!a.iter().any(|x| x.contains("default_tools_approval_mode")));
-        // #2854, #1867: only builders get the checklist and their build commands (which still ask
-        // the person through our own approval); no blanket tool approval.
-        for access in [Access::Analyse, Access::Question, Access::Build, Access::CleanRoomBuild] {
-            let args = build_args(adapter_for("codex").as_ref(), &BackendOptions::default(), "q", "P:", &mcp(), None, access);
-            for tool in ["build_checklist", "build_command_run"] {
-                let approved = args.iter().any(|arg| *arg == format!("mcp_servers.takumi-anything.tools.{tool}.approval_mode=\"approve\""));
-                assert_eq!(approved, matches!(access, Access::Build | Access::CleanRoomBuild), "{tool} {access:?}");
-            }
-            assert!(!args.iter().any(|arg| arg.contains("default_tools_approval_mode") || arg.contains("tools.build_file_write.approval_mode")));
-        }
-        let g = build_args(adapter_for("gemini-cli").as_ref(), &BackendOptions::default(), "q", "", &mcp(), None, Access::Analyse);
-        assert!(g.windows(2).any(|w| w[0] == "--output-format" && w[1] == "stream-json"));
-        let o = BackendOptions { args: vec!["run".into()], ..Default::default() };
-        assert_eq!(build_args(adapter_for("no-such-agent").as_ref(), &o, "q", "", &mcp(), None, Access::Analyse), vec!["run".to_string(), "q".to_string()]);
-    }
-
-    #[test]
-    fn codex_long_prompt_goes_in_on_stdin() {
-        // #528: a long message in argv passes Windows' command-line limit (os error 206).
-        let codex = adapter_for("codex");
-        let prompt = "x".repeat(40_831);
-        let a = build_args(codex.as_ref(), &BackendOptions::default(), &prompt, "P:", &mcp(), None, Access::Build);
-        assert!(codex.prompt_on_stdin(), "codex must read its message from stdin");
-        assert!(!a.iter().any(|x| x.contains(&prompt) || x.contains("P:")), "{a:?}");
-        assert!(a.iter().map(|x| x.len() + 1).sum::<usize>() < 4096, "argv stays short");
-        assert_eq!(a.last().unwrap(), "-", "codex exec reads stdin when told to");
-        assert_eq!(&a[..2], &["exec".to_string(), "--json".to_string()]);
-        assert!(a.contains(&"--skip-git-repo-check".to_string()));
-        assert!(a.windows(2).any(|w| w[0] == "--sandbox" && w[1] == "workspace-write"));
-        assert!(a.contains(&"mcp_servers.takumi-anything.command=\"/opt/ca/takumi-anything-cli\"".to_string()));
-        assert!(a.contains(&"mcp_servers.takumi-anything.args=[\"mcp\", \"--project\", \"/p/x.cany\", \"--all-tools\"]".to_string()));
-    }
-
-    #[test]
-    fn codex_resume_keeps_run_configuration_and_reads_prompt_from_stdin() {
-        let codex = adapter_for("codex");
-        assert!(codex.resumes());
-        let options =
-            BackendOptions { cli_model: Some("test-model".into()), args: vec!["-c".into(), "model_reasoning_effort=\"low\"".into()], ..Default::default() };
-        for access in [Access::Analyse, Access::Build] {
-            let fresh = build_args(codex.as_ref(), &options, "first", "P:", &mcp(), None, access);
-            let resumed = build_args(codex.as_ref(), &options, "follow-up", "P:", &mcp(), Some("saved-thread"), access);
-            let mut expected = fresh;
-            expected.pop();
-            expected.extend(["resume".into(), "--".into(), "saved-thread".into(), "-".into()]);
-            assert_eq!(resumed, expected, "resume keeps model, sandbox and MCP configuration");
-            assert_eq!(codex.stdin_text("P:", "follow-up"), "P:follow-up");
-        }
-        let args = build_args(codex.as_ref(), &options, "q", "", &mcp(), Some("--last"), Access::Build);
-        assert!(args.windows(4).any(|w| w == ["resume", "--", "--last", "-"]), "a saved id cannot select another thread");
-    }
-
-    #[test]
     fn gemini_long_prompt_goes_in_on_stdin() {
         // npm starts Gemini CLI through `gemini.cmd`, where cmd.exe allows 8,191 characters.
         let gemini = adapter_for("gemini-cli");
@@ -3134,44 +2245,6 @@ mod tests {
         assert_eq!(&a[a.len() - 2..], &["-p".to_string(), String::new()]);
         assert!(a.windows(2).any(|w| w[0] == "-m" && w[1] == "gemini-2.5-pro"));
         assert!(a.windows(2).any(|w| w[0] == "--output-format" && w[1] == "stream-json"));
-    }
-
-    /// R5.3: a builder on an API key with a spending limit is given what is left of it as Claude
-    /// Code's cap; with no limit, outside a build, or on an agent that takes no cap, nothing is added.
-    #[test]
-    fn claude_code_is_capped_only_when_a_builder_on_a_key_has_a_limit() {
-        use std::sync::atomic::AtomicU64;
-        let args = |agent: &str, cap: Option<u64>, builder: bool| {
-            let cell = cap.map(AtomicU64::new);
-            let mut a = vec!["-p".to_string()];
-            with_spending_cap(adapter_for(agent).as_ref(), cell.as_ref(), builder, &mut a);
-            a
-        };
-        let capped = args("claude-code", Some(512), true);
-        let at = capped.iter().position(|a| a == "--max-budget-usd").expect("capped");
-        assert_eq!(capped.get(at + 1).map(String::as_str), Some("5.12"));
-        assert!(!args("claude-code", Some(NO_SPENDING_CAP), true).contains(&"--max-budget-usd".to_string()), "no limit");
-        assert!(!args("claude-code", None, true).contains(&"--max-budget-usd".to_string()), "not on a key");
-        assert!(!args("claude-code", Some(512), false).contains(&"--max-budget-usd".to_string()), "not a build");
-        assert_eq!(args("codex", Some(512), true), ["-p"], "an agent with no cap of its own");
-    }
-
-    #[test]
-    fn nested_session_variables_are_dropped_but_user_settings_kept() {
-        let v = |names: &[&str]| names.iter().map(|s| s.to_string()).collect::<Vec<_>>().into_iter();
-        assert!(host_session_vars(v(&["CLAUDE_CODE_ENTRYPOINT", "PATH"])).is_empty(), "outside a session nothing is touched");
-        let mut dropped = host_session_vars(v(&[
-            "CLAUDECODE",
-            "CLAUDE_CODE_SDK_HAS_HOST_AUTH_REFRESH",
-            "CLAUDE_CODE_SESSION_ID",
-            "CLAUDE_AGENT_SDK_VERSION",
-            "CLAUDE_CODE_USE_BEDROCK",
-            "CLAUDE_CONFIG_DIR",
-            "ANTHROPIC_API_KEY",
-            "PATH",
-        ]));
-        dropped.sort();
-        assert_eq!(dropped, ["CLAUDECODE", "CLAUDE_AGENT_SDK_VERSION", "CLAUDE_CODE_SDK_HAS_HOST_AUTH_REFRESH", "CLAUDE_CODE_SESSION_ID"]);
     }
 
     fn failed(code: i32, stderr: &str) -> craft_anything_platform::Output {
@@ -3206,27 +2279,27 @@ mod tests {
         let config = BackendConfig {
             name: "Mine".into(),
             kind: BackendKind::AgentCli,
-            model: "claude-code".into(),
+            model: "gemini-cli".into(),
             base_url: None,
             ssh_host: host.map(str::to_string),
             enabled: true,
         };
         let spec = CliSpec { logs, ..CliSpec::new(config, BackendOptions::default(), false, None) };
         let args = ["-p".to_string(), "PRE private plans for my app".to_string(), "--verbose".to_string()];
-        FailureContext::new("claude", &args, "private plans for my app", host, &spec)
+        FailureContext::new("gemini", &args, "private plans for my app", host, &spec)
     }
 
     #[test]
     fn a_failed_ssh_run_says_what_happened_and_saves_a_log() {
         let dir = tempfile::tempdir().unwrap();
-        let ev = context(Some("github.com"), Some(dir.path().to_path_buf())).exit_event("claude-code", &failed(255, "exec request failed on channel 0\n"));
+        let ev = context(Some("github.com"), Some(dir.path().to_path_buf())).exit_event("gemini-cli", &failed(255, "exec request failed on channel 0\n"));
         let AgentEvent::Error { message, remediation, log } = ev else { panic!("not an error") };
         let help = remediation.unwrap();
-        assert!(message.contains("Couldn't run Claude Code on github.com: github.com is a git server"), "{message}");
-        assert!(help.contains("exec request failed on channel 0") && help.contains("ssh -o BatchMode=yes -T github.com -- claude --version"), "{help}");
+        assert!(message.contains("Couldn't run Gemini CLI on github.com: github.com is a git server"), "{message}");
+        assert!(help.contains("exec request failed on channel 0") && help.contains("ssh -o BatchMode=yes -T github.com -- gemini --version"), "{help}");
         assert!(!help.contains("by hand") && !help.contains("below"), "{help}");
         let text = std::fs::read_to_string(log.unwrap()).unwrap();
-        for part in ["Exit code: 255", "exec request failed on channel 0", "git server", "claude --version", "--verbose", "[your message, 24 characters]"] {
+        for part in ["Exit code: 255", "exec request failed on channel 0", "git server", "gemini --version", "--verbose", "[your message, 24 characters]"] {
             assert!(text.contains(part), "{part} is missing from:\n{text}");
         }
         assert!(!text.contains("private plans"), "the message stays out of the log:\n{text}");
@@ -3236,7 +2309,7 @@ mod tests {
     #[test]
     fn a_truncated_ssh_failure_is_read_from_its_end() {
         let ev = context(Some("github.com"), None)
-            .exit_event("claude-code", &failed_with_tail(255, "warning: lots of noise\n", "exec request failed on channel 0\n"));
+            .exit_event("gemini-cli", &failed_with_tail(255, "warning: lots of noise\n", "exec request failed on channel 0\n"));
         let AgentEvent::Error { message, remediation, .. } = ev else { panic!("not an error") };
         assert!(message.contains("github.com is a git server"), "{message}");
         let help = remediation.unwrap();
@@ -3254,7 +2327,7 @@ mod tests {
             stdout_tail: full.into_bytes(),
             ..failed_with_tail(1, "a warning\nwhy it", " stopped\n")
         };
-        let log = context(None, Some(dir.path().to_path_buf())).save("claude-code", Some(&out), None).0.unwrap();
+        let log = context(None, Some(dir.path().to_path_buf())).save("gemini-cli", Some(&out), None).0.unwrap();
         let text = std::fs::read_to_string(log).unwrap();
         assert!(text.contains("a warning\nwhy it stopped\n"), "nothing is missing from the errors:\n{text}");
         let line_of = |said: &str| text.lines().position(|l| l.contains(said)).unwrap_or_else(|| panic!("no {said:?} in the log"));
@@ -3265,96 +2338,32 @@ mod tests {
     #[test]
     fn a_failed_local_run_shows_its_output_and_command() {
         let dir = tempfile::tempdir().unwrap();
-        let ev = context(None, Some(dir.path().to_path_buf())).exit_event("claude-code", &failed(3, "first\nreal reason\n"));
+        let ev = context(None, Some(dir.path().to_path_buf())).exit_event("gemini-cli", &failed(3, "first\nreal reason\n"));
         let AgentEvent::Error { message, remediation, log } = ev else { panic!("not an error") };
         let help = remediation.unwrap();
         assert!(message.contains("exit code 3: real reason"), "{message}");
-        assert!(help.contains("first\nreal reason") && help.contains("claude -p '[your message, 24 characters]' --verbose"), "{help}");
+        assert!(help.contains("first\nreal reason") && help.contains("gemini -p '[your message, 24 characters]' --verbose"), "{help}");
         assert!(log.is_some());
     }
 
     #[test]
     fn without_a_log_folder_nothing_is_written_and_a_failed_write_is_reported() {
-        let ev = context(None, None).exit_event("claude-code", &failed(1, "x"));
+        let ev = context(None, None).exit_event("gemini-cli", &failed(1, "x"));
         assert!(matches!(ev, AgentEvent::Error { log: None, .. }));
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("a-file");
         std::fs::write(&file, "").unwrap();
-        let AgentEvent::Error { remediation, log, .. } = context(None, Some(file)).exit_event("claude-code", &failed(1, "x")) else { panic!("not an error") };
+        let AgentEvent::Error { remediation, log, .. } = context(None, Some(file)).exit_event("gemini-cli", &failed(1, "x")) else { panic!("not an error") };
         assert!(log.is_none());
         assert!(remediation.unwrap().contains("The details couldn't be saved"));
     }
 
     #[test]
-    fn sign_in_failures_get_a_plain_fix() {
-        let mut p = StreamParser::new(adapter_for("claude-code"));
-        let ev = p.line(&json!({"type":"result","subtype":"success","is_error":true,"result":"Failed to authenticate: OAuth session expired"}).to_string());
-        match &ev[0] {
-            AgentEvent::Error { message, remediation, .. } => {
-                assert_eq!(message, "Claude Code stopped: Failed to authenticate: OAuth session expired");
-                assert!(remediation.as_deref().unwrap_or_default().contains("claude auth login"));
-            }
-            other => panic!("{other:?}"),
-        }
-        assert!(sign_in_hint("rate limited").is_none());
-        // #165: an install too old for the model says so, and how to update it.
-        let raw =
-            r#"API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"Claude Code 2.1.81 does not support this model; version 2"}}"#;
-        let (message, fix) = claude_code_failure(raw);
-        assert!(message.starts_with("Claude Code is too old for the model it was asked to use") && message.contains("2.1.81"), "{message}");
-        let fix = fix.unwrap_or_default();
-        assert!(fix.contains("claude update") && fix.contains("desktop app") && fix.contains("Settings → AI"), "{fix}");
-        assert_eq!(claude_code_failure("rate limited"), ("Claude Code stopped: rate limited".to_string(), None));
-    }
-
-    #[test]
-    fn builder_args_route_permissions_and_questions_to_us() {
-        let a = build_args(adapter_for("claude-code").as_ref(), &BackendOptions::default(), "build it", "PRE", &mcp(), None, Access::Build);
-        let pos = |f: &str| a.iter().position(|x| x == f).unwrap();
-        assert_eq!(a[pos("--permission-prompt-tool") + 1], "mcp__takumi-anything__core_action_approve");
-        assert_eq!(a[pos("--disallowedTools") + 1], "AskUserQuestion");
-        assert!(a[pos("--allowedTools")..].contains(&"Read".to_string()));
-        assert!(!a.iter().any(|x| x == "Write" || x == "Bash"), "writes and commands always go through the approval tool");
-        let analysis = build_args(adapter_for("claude-code").as_ref(), &BackendOptions::default(), "q", "PRE", &mcp(), None, Access::Analyse);
-        assert!(!analysis.contains(&"--permission-prompt-tool".to_string()));
-        // A local builder gets the hook that hands over notes at its next step; analysis runs don't.
-        assert!(!a.contains(&"--settings".to_string()), "no notes folder, no hook");
-        let local = McpCommand { notes: Some(PathBuf::from(r"C:\p\inbox\notes")), ..mcp() };
-        let b = build_args(adapter_for("claude-code").as_ref(), &BackendOptions::default(), "build it", "PRE", &local, None, Access::Build);
-        let settings: serde_json::Value = serde_json::from_str(&b[b.iter().position(|x| x == "--settings").unwrap() + 1]).unwrap();
-        let hook = &settings["hooks"]["PostToolUse"][0];
-        assert_eq!(hook["matcher"], "*");
-        assert_eq!(hook["hooks"][0]["command"], "\"/opt/ca/takumi-anything-cli\" builder-notes \"C:/p/inbox/notes\"");
-        let no_hook = build_args(adapter_for("claude-code").as_ref(), &BackendOptions::default(), "q", "PRE", &local, None, Access::Analyse);
-        assert!(!no_hook.contains(&"--settings".to_string()));
+    fn mcp_command_carries_project_inbox_and_notes() {
         assert!(McpCommand::local_or_remote(true, None, Some(PathBuf::from("/p/inbox"))).notes.is_none(), "a remote builder can't reach this computer's files");
         let m = McpCommand::local_or_remote(false, Some("/p/inv.cany".into()), Some("/p/inbox".into()));
         assert!(m.args.windows(2).any(|w| w[0] == "--inbox" && w[1] == "/p/inbox"));
         assert!(!McpCommand::local_or_remote(true, None, Some("/p/inbox".into())).args.contains(&"--inbox".to_string()));
-    }
-
-    /// #564: in Clean room a chat's reads aren't left to Claude Code's defaults. Its own file, shell
-    /// and web tools are refused outright (a deny rule beats any allow), so only our tool server,
-    /// which keeps the original out of reach, is left; Deep mode is unchanged.
-    #[test]
-    fn a_clean_room_chat_refuses_the_agents_own_file_tools_outright() {
-        let args = |access| build_args(adapter_for("claude-code").as_ref(), &BackendOptions::default(), "q", "PRE", &mcp(), None, access);
-        let clean = args(Access::CleanRoomAnalyse);
-        let denied = &clean[clean.iter().position(|x| x == "--disallowedTools").expect("a deny list") + 1..];
-        for t in ["Read", "Glob", "Grep", "LS", "NotebookRead", "Write", "Edit", "Bash", "PowerShell", "WebFetch", "WebSearch"] {
-            assert!(denied.contains(&t.to_string()), "{t} is refused: {denied:?}");
-        }
-        let allowed = &clean[clean.iter().position(|x| x == "--allowedTools").unwrap() + 1..clean.iter().position(|x| x == "--disallowedTools").unwrap()];
-        assert_eq!(allowed, ["mcp__takumi-anything__*"], "only our tools are allowed");
-        let deep = args(Access::Analyse);
-        assert!(!deep.contains(&"--disallowedTools".to_string()), "Deep mode keeps its defaults: {deep:?}");
-        // A Clean room question refuses reading too (it used to leave that to the default).
-        let q = args(Access::CleanRoomQuestion);
-        let denied = &q[q.iter().position(|x| x == "--disallowedTools").unwrap() + 1..];
-        for t in ["Read", "Glob", "Grep", "LS", "NotebookRead", "Write", "Bash"] {
-            assert!(denied.contains(&t.to_string()), "{t} is refused in a Clean room question");
-        }
-        assert!(!q.contains(&"--allowedTools".to_string()));
     }
 
     /// #564: chats take their access from the mode, as builds and questions do.
@@ -3381,44 +2390,18 @@ mod tests {
     }
 
     #[test]
-    fn a_question_reads_a_copy_of_the_builders_session_and_changes_nothing() {
-        let q = build_args(adapter_for("claude-code").as_ref(), &BackendOptions::default(), "where?", "PRE", &mcp(), Some("sess-1"), Access::Question);
-        let has = |a: &[String], x: &str| a.iter().any(|y| y == x);
-        assert!(q.windows(3).any(|w| w[0] == "--resume" && w[1] == "sess-1" && w[2] == "--fork-session"), "a copy, never the session itself: {q:?}");
-        assert!(has(&q, "--no-session-persistence") && has(&q, "--strict-mcp-config"));
-        assert!(!has(&q, "--mcp-config") && !has(&q, "--permission-prompt-tool"), "no tool server: {q:?}");
-        let refused = &q[q.iter().position(|x| x == "--disallowedTools").unwrap()..];
-        for t in ["Write", "Edit", "Bash", "PowerShell", "WebFetch"] {
-            assert!(has(refused, t), "{t} is refused");
-        }
-        let allowed = &q[q.iter().position(|x| x == "--allowedTools").unwrap()..];
-        assert_eq!(&allowed[1..], ["Read", "Glob", "Grep"]);
-        // Clean room: no file tools at all; no session: a fresh one, still not kept.
-        let clean = build_args(adapter_for("claude-code").as_ref(), &BackendOptions::default(), "where?", "PRE", &mcp(), None, Access::CleanRoomQuestion);
-        assert!(!has(&clean, "--allowedTools") && !has(&clean, "--fork-session") && has(&clean, "--no-session-persistence"));
-        // Only agents that can be held to reading are asked.
-        assert!(adapter_for("claude-code").answers_questions());
-        assert!(!adapter_for("codex").answers_questions() && !adapter_for("gemini-cli").answers_questions() && !adapter_for("aider").answers_questions());
+    fn only_read_only_agents_answer_questions() {
+        assert!(adapter_for("kimi-code").answers_questions() && adapter_for("copilot").answers_questions() && adapter_for("grok").answers_questions());
+        assert!(!adapter_for("gemini-cli").answers_questions() && !adapter_for("aider").answers_questions() && !adapter_for("opencode").answers_questions());
     }
 
     #[test]
-    fn a_clean_room_builder_reads_through_us_and_a_deep_one_sees_every_tool() {
-        let clean = build_args(adapter_for("claude-code").as_ref(), &BackendOptions::default(), "build it", "PRE", &mcp(), None, Access::CleanRoomBuild);
-        let allowed = &clean[clean.iter().position(|x| x == "--allowedTools").unwrap()..];
-        assert!(allowed.contains(&"TodoWrite".to_string()));
-        assert!(!["Read", "Glob", "Grep"].iter().any(|t| allowed.contains(&t.to_string())), "every read goes through the approval tool: {allowed:?}");
+    fn mcp_for_sets_mode_and_tool_flags() {
         let spec = |deep, builder: bool| CliSpec {
             deep,
             builder: builder.then(|| Builder { investigation: None, inbox: PathBuf::from("/p/inbox") }),
             ..CliSpec::new(
-                BackendConfig {
-                    name: "Claude".into(),
-                    kind: BackendKind::AgentCli,
-                    model: "claude-code".into(),
-                    base_url: None,
-                    ssh_host: None,
-                    enabled: true,
-                },
+                BackendConfig { name: "OpenCode".into(), kind: BackendKind::AgentCli, model: "opencode".into(), base_url: None, ssh_host: None, enabled: true },
                 BackendOptions::default(),
                 false,
                 None,
@@ -3427,161 +2410,12 @@ mod tests {
         let args = |deep, builder| mcp_for(&spec(deep, builder), false).args;
         assert!(args(true, true).contains(&"--all-tools".to_string()) && args(true, true).contains(&"--deep".to_string()));
         assert!(!args(false, true).contains(&"--all-tools".to_string()) && args(false, true).contains(&"--clean-room".to_string()));
-        // A chat's server runs in the chat's mode too, whatever was saved.
         assert!(args(true, false).contains(&"--deep".to_string()) && !args(true, false).contains(&"--all-tools".to_string()));
         assert!(args(false, false).contains(&"--clean-room".to_string()));
     }
 
     #[test]
-    fn parses_claude_stream() {
-        let ev = format!("ev_{}", "a".repeat(64));
-        let lines = [
-            json!({"type":"system","subtype":"init","session_id":"s1"}).to_string(),
-            json!({"type":"assistant","message":{"content":[{"type":"text","text":"Looking"},{"type":"tool_use","id":"t1","name":"mcp__takumi-anything__core_session_show","input":{}}]}}).to_string(),
-            json!({"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":[{"type":"text","text":format!("{{\"evidence_id\":\"{ev}\"}}")}]}]}}).to_string(),
-            json!({"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.12,"usage":{"input_tokens":5,"cache_read_input_tokens":5,"cache_creation_input_tokens":3,"output_tokens":7}}).to_string(),
-            "not json warning".to_string(),
-        ];
-        let mut p = StreamParser::new(adapter_for("claude-code"));
-        let events: Vec<AgentEvent> = lines.iter().flat_map(|l| p.line(l)).collect();
-        assert_eq!(p.session_id.as_deref(), Some("s1"));
-        assert!(matches!(&events[0], AgentEvent::TextDelta { text } if text == "Looking"));
-        assert!(matches!(&events[1], AgentEvent::ToolStarted { tool, .. } if tool == "core_session_show"));
-        assert!(matches!(&events[2], AgentEvent::ToolFinished { tool, ok: true, evidence_id: Some(id), .. } if tool == "core_session_show" && *id == ev));
-        assert!(matches!(&events[3], AgentEvent::Status { .. }));
-        // Every prompt token counts as input: uncached, read from the cache and written to it.
-        assert_eq!((p.input_tokens, p.output_tokens, p.cost_usd), (13, 7, Some(0.12)));
-    }
-
-    /// #446: a project copied from another computer names a session this one doesn't have. The
-    /// result line is Claude Code 2.1's own.
-    #[test]
-    fn a_session_that_is_not_on_this_computer_is_told_apart() {
-        let missing = json!({"type":"result","subtype":"error_during_execution","is_error":true,"num_turns":0,"session_id":"39b5b312-5678-1234-961c-32112666ffab","total_cost_usd":0,"errors":["No conversation found with session ID: 39b5b312-5678-1234-961c-32112666ffab"]});
-        let mut p = StreamParser::new(adapter_for("claude-code"));
-        let events = p.line(&missing.to_string());
-        assert!(p.session_missing);
-        let [AgentEvent::Error { message, remediation: Some(fix), .. }] = events.as_slice() else { panic!("{events:?}") };
-        assert!(message.contains("isn't on this computer") && fix.contains("Ask again"), "{message} / {fix}");
-        // Any other failure is still that failure.
-        let other = json!({"type":"result","subtype":"error_during_execution","is_error":true,"num_turns":3,"errors":["Something else"]});
-        let mut p = StreamParser::new(adapter_for("claude-code"));
-        let events = p.line(&other.to_string());
-        assert!(!p.session_missing);
-        assert!(matches!(events.as_slice(), [AgentEvent::Error { message, .. }] if message.contains("error_during_execution")), "{events:?}");
-    }
-
-    /// #2042: a conversation too long to take another message is refused the same way however
-    /// often it's resumed, so it is left behind like one that isn't here.
-    #[test]
-    fn a_session_that_has_grown_too_long_is_left_behind() {
-        let full = json!({"type":"result","subtype":"success","is_error":true,"num_turns":1,"session_id":"39b5b312-5678-1234-961c-32112666ffab","total_cost_usd":0,"result":"Prompt is too long"});
-        let mut p = StreamParser::new(adapter_for("claude-code"));
-        let events = p.line(&full.to_string());
-        assert!(p.session_missing);
-        let [AgentEvent::Error { message, remediation: Some(fix), .. }] = events.as_slice() else { panic!("{events:?}") };
-        assert!(message.contains("grown too long") && fix.contains("Ask again"), "{message} / {fix}");
-        // The words inside another failure's text aren't that refusal.
-        let other = json!({"type":"result","subtype":"success","is_error":true,"num_turns":3,"result":"The tool said: Prompt is too long"});
-        let mut p = StreamParser::new(adapter_for("claude-code"));
-        p.line(&other.to_string());
-        assert!(!p.session_missing);
-    }
-
-    /// #451: Claude Code's session is found wherever it ran, and only by a real id.
-    #[test]
-    fn a_claude_code_session_is_found_by_its_id_alone() {
-        let config = tempfile::tempdir().unwrap();
-        let folder = config.path().join("projects").join("-Users-someone-Documents-Craft-Anything-notes");
-        std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join("0e4a6b1c-1111-4222-8333-944455556666.jsonl"), "{}\n").unwrap();
-        std::fs::write(config.path().join("projects").join("stray.jsonl"), "{}\n").unwrap();
-        let found = adapters::claude_session_file(config.path(), "0e4a6b1c-1111-4222-8333-944455556666");
-        assert_eq!(found, Some(folder.join("0e4a6b1c-1111-4222-8333-944455556666.jsonl")));
-        assert_eq!(adapters::claude_session_file(config.path(), "1b70e5c4-0000-0000-0000-000000000000"), None);
-        for bad in ["", "../stray", "a/b", &"a".repeat(65)] {
-            assert_eq!(adapters::claude_session_file(config.path(), bad), None, "{bad:?}");
-        }
-        assert_eq!(adapters::claude_session_file(&config.path().join("nowhere"), "0e4a6b1c-1111-4222-8333-944455556666"), None);
-    }
-
-    /// #451: a session kept in the project is put back where Claude Code finds it, once, and
-    /// only as the session it was.
-    #[test]
-    fn a_kept_claude_code_session_is_put_back_on_another_computer() {
-        let config = tempfile::tempdir().unwrap();
-        let id = "0e4a6b1c-1111-4222-8333-944455556666";
-        let saved = format!("{{\"type\":\"user\",\"sessionId\":\"{id}\",\"message\":{{\"content\":\"Make a notes app.\"}}}}\n");
-        let cwd = Path::new("/home/someone/Takumi Anything/notes.app");
-        assert!(adapters::claude_restore(config.path(), id, saved.as_bytes(), cwd).unwrap());
-        let put = config.path().join("projects").join("-home-someone-Takumi-Anything-notes-app").join(format!("{id}.jsonl"));
-        assert_eq!(std::fs::read_to_string(&put).unwrap(), saved);
-        assert_eq!(adapters::claude_session_file(config.path(), id), Some(put.clone()), "Claude Code finds it by its id");
-        // There already: left as it is (it may have moved on since the copy was kept).
-        std::fs::write(&put, "newer").unwrap();
-        assert!(!adapters::claude_restore(config.path(), id, saved.as_bytes(), cwd).unwrap());
-        assert_eq!(std::fs::read_to_string(&put).unwrap(), "newer");
-        // A copy of another session, or an id that isn't one, puts nothing back.
-        let other = "1b70e5c4-0000-0000-0000-000000000000";
-        assert!(adapters::claude_restore(config.path(), other, saved.as_bytes(), cwd).unwrap_err().message.contains("another session"));
-        assert!(adapters::claude_restore(config.path(), "../../x", saved.as_bytes(), cwd).is_err());
-        assert_eq!(adapters::claude_session_file(config.path(), other), None);
-        assert!(!adapter_for("codex").restore_session(id, saved.as_bytes(), cwd).unwrap());
-    }
-
-    /// #451: a kept session read back as a handoff: what was asked and answered, nothing else.
-    /// The line shapes are Claude Code 2.1's.
-    #[test]
-    fn a_kept_claude_code_session_reads_back_as_its_requests_and_replies() {
-        let lines = [
-            json!({"type":"queue-operation","operation":"enqueue","content":"queued copy"}),
-            json!({"type":"user","isSidechain":false,"message":{"role":"user","content":"Make a notes app."}}),
-            json!({"type":"assistant","isSidechain":false,"message":{"content":[{"type":"thinking","thinking":"secret plan"}]}}),
-            json!({"type":"assistant","isSidechain":false,"message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls"}}]}}),
-            json!({"type":"user","isSidechain":false,"message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"app/"}]}}),
-            json!({"type":"assistant","isSidechain":true,"message":{"content":[{"type":"text","text":"side task"}]}}),
-            json!({"type":"assistant","isSidechain":false,"message":{"content":[{"type":"text","text":"Built a notes app with a sidebar."}]}}),
-            json!({"type":"assistant","isSidechain":false,"message":{"content":[{"type":"text","text":"No response requested."}]}}),
-            json!({"type":"user","isSidechain":false,"message":{"content":"The person asks: \"make it blue\""}}),
-            json!({"type":"assistant","isSidechain":false,"message":{"content":[{"type":"text","text":"Made it blue."}]}}),
-        ];
-        let saved = lines.iter().map(Value::to_string).collect::<Vec<_>>().join("\n") + "\nnot json\n";
-        let all = adapters::claude_handoff(&saved, 10_000).unwrap();
-        assert_eq!(
-            all,
-            "Takumi Anything asked you: Make a notes app.\n\nYou answered: Built a notes app with a sidebar.\n\nTakumi Anything asked you: The person asks: \"make it blue\"\n\nYou answered: Made it blue."
-        );
-        // Short of room, the newest is kept.
-        let short = adapters::claude_handoff(&saved, 80).unwrap();
-        assert!(short.ends_with("You answered: Made it blue.") && !short.contains("notes app"), "{short}");
-        // A first brief runs long: it's cut short.
-        let long = json!({"type":"user","message":{"content":"x".repeat(10_000)}}).to_string();
-        assert!(adapters::claude_handoff(&long, 10_000).unwrap().chars().count() < 1600);
-        assert_eq!(adapters::claude_handoff("", 10_000), None);
-        assert_eq!(adapters::claude_handoff("\u{0}garbage", 10_000), None);
-        assert!(adapter_for("claude-code").handoff(&saved, 10_000).is_some() && adapter_for("codex").handoff(&saved, 10_000).is_none());
-    }
-
-    /// Native stream events preserve text, tool results and usage for both adapters.
-    #[test]
-    fn parses_codex_and_gemini_streams() {
-        let mut p = StreamParser::new(adapter_for("codex"));
-        let mut ev = Vec::new();
-        for l in [
-            json!({"type":"thread.started","thread_id":"th"}),
-            json!({"type":"item.started","item":{"id":"i1","type":"mcp_tool_call","server":"takumi-anything","tool":"core_target_open","arguments":{"path":"/bin/ls"}}}),
-            json!({"type":"item.completed","item":{"id":"i1","type":"mcp_tool_call","tool":"core_target_open","status":"completed","result":{"ok":true}}}),
-            json!({"type":"item.completed","item":{"id":"i2","type":"agent_message","text":"It lists files."}}),
-            json!({"type":"turn.completed","usage":{"input_tokens":3,"output_tokens":4}}),
-        ] {
-            ev.extend(p.line(&l.to_string()));
-        }
-        assert!(matches!(&ev[0], AgentEvent::ToolStarted { tool, .. } if tool == "core_target_open"));
-        assert!(matches!(&ev[1], AgentEvent::ToolFinished { ok: true, .. }));
-        assert!(matches!(&ev[2], AgentEvent::TextDelta { text } if text.starts_with("It lists")));
-        assert!(p.saw_result && p.output_tokens == 4);
-        let auth = p.line(&json!({"type":"turn.failed","error":{"message":"authentication expired"}}).to_string());
-        assert!(auth.iter().any(|event| matches!(event, AgentEvent::Error { remediation: Some(fix), .. } if fix.contains("Sign in with ChatGPT"))));
+    fn parses_gemini_stream() {
         let mut g = StreamParser::new(adapter_for("gemini-cli"));
         let ev: Vec<_> = [
             json!({"type":"message","role":"assistant","content":"Hi","delta":true}),
@@ -3611,34 +2445,6 @@ mod tests {
         let mut ok = StreamParser::new(adapter_for("gemini-cli"));
         let ev = ok.line(&json!({"type":"result","status":"success","stats":{"input_tokens":1,"output_tokens":1}}).to_string());
         assert!(ok.saw_result && ev.is_empty(), "{ev:?}");
-    }
-
-    /// Login-shell, tool and network failures are not evidence that the account needs sign-in.
-    #[test]
-    fn codex_sign_in_guidance_only_matches_authentication_failures() {
-        for kind in ["turn.failed", "error"] {
-            for (message, needs_login) in [
-                ("login required", true),
-                ("Authentication expired", true),
-                ("authentication failed", true),
-                ("authentication required", true),
-                ("Unauthorized", true),
-                ("not logged in", true),
-                ("token expired", true),
-                ("login shell failed", false),
-                ("authentication service unavailable", false),
-                ("tool execution failed", false),
-                ("network timeout", false),
-            ] {
-                let mut parser = StreamParser::new(adapter_for("codex"));
-                let events = parser.line(&json!({"type":kind,"error":{"message":message}}).to_string());
-                assert!(
-                    matches!(events.as_slice(), [AgentEvent::Error { remediation, message: shown, .. }]
-                    if remediation.is_some() == needs_login && shown == &format!("Codex: {message}")),
-                    "{kind}: {message}: {events:?}"
-                );
-            }
-        }
     }
 
     #[cfg(unix)]
@@ -3728,73 +2534,6 @@ mod tests {
         }
     }
 
-    /// #402: a 34,641-character message in argv passed Windows' command-line limit (os error 206);
-    /// Claude Code reads it from stdin instead.
-    #[cfg(unix)]
-    #[test]
-    fn claude_code_reads_a_long_message_on_stdin() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        let program = dir.path().join("claude");
-        let reply = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"read %s bytes"}]}}\n"#;
-        std::fs::write(&program, format!("#!/bin/sh\nn=$(wc -c)\nprintf '{reply}' $n\n")).unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let config =
-            BackendConfig { name: "Claude".into(), kind: BackendKind::AgentCli, model: "claude-code".into(), base_url: None, ssh_host: None, enabled: true };
-        let options = BackendOptions { command: Some(program.display().to_string()), ..Default::default() };
-        let mut c = CliConversation::new(CliSpec::new(config, options, false, None));
-        c.send(&"a".repeat(40_000));
-        let deadline = std::time::Instant::now() + Duration::from_secs(10);
-        let mut all = Vec::new();
-        while std::time::Instant::now() < deadline && !all.iter().any(|e| matches!(e, AgentEvent::TurnDone { .. })) {
-            all.extend(c.poll());
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        let text: String = all.iter().filter_map(|e| if let AgentEvent::TextDelta { text } = e { Some(text.clone()) } else { None }).collect();
-        assert_eq!(text, "read 40000 bytes", "{all:?}");
-    }
-
-    /// #528: a stand-in `codex` gets the whole message (preamble first) on stdin and only short
-    /// options in argv, for a normal message and for one longer than Windows' command line.
-    #[cfg(unix)]
-    #[test]
-    fn codex_reads_its_message_on_stdin() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        let program = dir.path().join("codex");
-        let script = r#"#!/bin/sh
-d=$(dirname "$0")
-if [ "$2" = "--help" ]; then echo "--json"; exit 0; fi
-printf '%s\n' "$@" > "$d/argv"
-cat > "$d/stdin"
-echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
-"#;
-        std::fs::write(&program, script).unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-        for prompt in ["q".to_string(), "x".repeat(40_831)] {
-            let config =
-                BackendConfig { name: "Codex".into(), kind: BackendKind::AgentCli, model: "codex".into(), base_url: None, ssh_host: None, enabled: true };
-            let options = BackendOptions { command: Some(program.display().to_string()), ..Default::default() };
-            let mut spec = CliSpec::new(config, options, false, None);
-            spec.preamble = Some("P:".into());
-            let mut c = CliConversation::new(spec);
-            c.send(&prompt);
-            let deadline = std::time::Instant::now() + Duration::from_secs(10);
-            let mut all = Vec::new();
-            while std::time::Instant::now() < deadline && !all.iter().any(|e| matches!(e, AgentEvent::TurnDone { .. })) {
-                all.extend(c.poll());
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            let stdin = std::fs::read_to_string(dir.path().join("stdin")).unwrap_or_default();
-            let argv = std::fs::read_to_string(dir.path().join("argv")).unwrap_or_default();
-            assert_eq!(stdin.len(), prompt.len() + 2, "{all:?}");
-            assert!(stdin == format!("P:{prompt}"), "the whole message, preamble first");
-            assert!(!argv.contains("P:"), "{argv}");
-            assert_eq!(argv.lines().last(), Some("-"), "{argv}");
-            assert_eq!(argv.lines().take(2).collect::<Vec<_>>(), ["exec", "--json"]);
-        }
-    }
-
     /// #402 for Aider: a stand-in `aider` finds the whole message (preamble first) in the file
     /// `--message-file` names, for a short message and one longer than Windows' command line, and
     /// the file is gone once the run is over.
@@ -3815,8 +2554,7 @@ while [ $# -gt 1 ]; do if [ "$1" = "--message-file" ]; then cp "$2" "$d/message"
         for prompt in ["q".to_string(), "x".repeat(40_831)] {
             let config =
                 BackendConfig { name: "Aider".into(), kind: BackendKind::AgentCli, model: "aider".into(), base_url: None, ssh_host: None, enabled: true };
-            let options =
-                BackendOptions { command: Some(program.display().to_string()), cli_model: Some("anthropic/claude-sonnet-4".into()), ..Default::default() };
+            let options = BackendOptions { command: Some(program.display().to_string()), cli_model: Some("deepseek/deepseek-r1".into()), ..Default::default() };
             let mut spec = CliSpec::new(config, options, false, None);
             // Aider's reads can't be checked, so only a Deep run starts it.
             spec.deep = true;
@@ -3850,192 +2588,6 @@ while [ $# -gt 1 ]; do if [ "$1" = "--message-file" ]; then cp "$2" "$d/message"
         assert!(!path.exists(), "removed when the run is over");
         std::fs::write(dir.path().join("a-file"), "").unwrap();
         assert!(MessageFile::write(&dir.path().join("a-file"), "x").is_none(), "a folder that can't be written: the message goes in argv");
-    }
-
-    #[test]
-    fn codex_missing_thread_diagnostics_are_specific() {
-        let adapter = adapter_for("codex");
-        for diagnostic in ["Error: network timeout", "Error: thread/resume: authentication failed", "warning: no rollout found for thread id example"] {
-            let mut p = StreamParser::new(adapter.clone());
-            assert!(adapter.parse_stderr(&mut p, diagnostic).is_empty());
-            assert!(!p.session_missing);
-        }
-        for diagnostic in [
-            "Error: no rollout found for thread id missing",
-            "Error: thread/resume: thread/resume failed: no rollout found for thread id missing (code -32600)",
-        ] {
-            let mut p = StreamParser::new(adapter.clone());
-            assert!(
-                matches!(adapter.parse_stderr(&mut p, diagnostic).as_slice(), [AgentEvent::Error { remediation: Some(fix), .. }] if fix.contains("Ask again"))
-            );
-            assert!(p.session_missing);
-            assert!(adapter.parse_stderr(&mut p, diagnostic).is_empty());
-        }
-    }
-
-    #[test]
-    fn codex_refuses_worktree_before_starting_a_conversation() {
-        let adapter = adapter_for("codex");
-        let options = BackendOptions { args: vec!["--worktree".into()], ..Default::default() };
-        let error = adapter.check_native_options(&options, None).unwrap_err();
-        assert!(error.message.contains("--worktree"));
-        assert!(error.remediation.as_deref().unwrap_or_default().contains("existing folder"));
-        assert!(adapter.check_native_options(&BackendOptions::default(), None).is_ok());
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn codex_ephemeral_is_refused_on_two_turns_without_starting_a_process() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        let program = dir.path().join("codex");
-        std::fs::write(
-            &program,
-            "#!/bin/sh\nd=$(dirname \"$0\")\ntouch \"$d/started\"\necho '{\"type\":\"thread.started\",\"thread_id\":\"not-persisted\"}'\n",
-        )
-        .unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let config = BackendConfig { name: "Codex".into(), kind: BackendKind::AgentCli, model: "codex".into(), base_url: None, ssh_host: None, enabled: true };
-        let options = BackendOptions { command: Some(program.display().to_string()), args: vec!["--ephemeral".into()], ..Default::default() };
-        let mut c = CliConversation::new(CliSpec::new(config, options, false, None));
-        for prompt in ["first turn", "follow-up turn"] {
-            c.send(prompt);
-            let deadline = std::time::Instant::now() + Duration::from_secs(10);
-            let mut events = Vec::new();
-            while std::time::Instant::now() < deadline && !events.iter().any(|e| matches!(e, AgentEvent::TurnDone { .. })) {
-                events.extend(c.poll());
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            c.stop();
-            assert!(events.iter().any(|e| matches!(e, AgentEvent::TurnDone { .. })), "{events:?}");
-            assert!(events.iter().any(|e| matches!(e, AgentEvent::Error { message, remediation: Some(fix), .. } if message.contains("--ephemeral") && fix.contains("Remove --ephemeral"))), "{events:?}");
-            assert_eq!(c.session_id(), None, "no unpersisted thread can be saved for resume");
-            assert!(!dir.path().join("started").exists(), "even preflight must not start Codex");
-        }
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn codex_unknown_thread_is_cleared_and_the_next_turn_starts_fresh() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        let program = dir.path().join("codex");
-        std::fs::write(
-            &program,
-            r#"#!/bin/sh
-d=$(dirname "$0")
-if [ "$2" = "--help" ]; then echo "--json"; exit 0; fi
-printf '%s\n' "$@" > "$d/argv"
-cat > "$d/stdin"
-for arg in "$@"; do
-  if [ "$arg" = missing-thread ]; then
-    echo 'Error: thread/resume: thread/resume failed: no rollout found for thread id missing-thread (code -32600)' >&2
-    exit 1
-  fi
-done
-echo '{"type":"thread.started","thread_id":"new-thread"}'
-echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
-"#,
-        )
-        .unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let config = BackendConfig { name: "Codex".into(), kind: BackendKind::AgentCli, model: "codex".into(), base_url: None, ssh_host: None, enabled: true };
-        let options = BackendOptions { command: Some(program.display().to_string()), ..Default::default() };
-        let mut spec = CliSpec::new(config, options, false, None);
-        spec.resume = Some("missing-thread".into());
-        let mut c = CliConversation::new(spec);
-        for missing in [true, false] {
-            c.send("the original request");
-            let deadline = std::time::Instant::now() + Duration::from_secs(10);
-            let mut events = Vec::new();
-            while std::time::Instant::now() < deadline && !events.iter().any(|e| matches!(e, AgentEvent::TurnDone { .. })) {
-                events.extend(c.poll());
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            c.stop();
-            assert!(events.iter().any(|e| matches!(e, AgentEvent::TurnDone { .. })), "{events:?}");
-            assert_eq!(c.session_lost(), missing);
-            assert_eq!(c.session_id().as_deref(), if missing { None } else { Some("new-thread") });
-            assert_eq!(events.iter().filter(|e| matches!(e, AgentEvent::Error { .. })).count(), usize::from(missing));
-            let argv = std::fs::read_to_string(dir.path().join("argv")).unwrap();
-            assert_eq!(argv.lines().any(|arg| arg == "resume"), missing);
-        }
-    }
-
-    /// A reported Codex thread is used on the next turn and after reopening the conversation.
-    #[cfg(unix)]
-    #[test]
-    fn codex_resumes_reported_and_saved_threads_through_the_runner() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        let program = dir.path().join("codex");
-        std::fs::write(
-            &program,
-            r#"#!/bin/sh
-d=$(dirname "$0")
-if [ "$2" = "--help" ]; then echo "--json"; exit 0; fi
-printf '%s\n' "$@" > "$d/argv"
-cat > "$d/stdin"
-echo '{"type":"thread.started","thread_id":"saved-thread"}'
-echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
-"#,
-        )
-        .unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let config = BackendConfig { name: "Codex".into(), kind: BackendKind::AgentCli, model: "codex".into(), base_url: None, ssh_host: None, enabled: true };
-        let options = BackendOptions { command: Some(program.display().to_string()), ..Default::default() };
-        let mut spec = CliSpec::new(config, options, false, None);
-        spec.preamble = Some("P:".into());
-        let mut c = CliConversation::new(spec.clone());
-        let finish = |c: &mut CliConversation, prompt: &str| {
-            c.send(prompt);
-            let deadline = std::time::Instant::now() + Duration::from_secs(10);
-            let mut all = Vec::new();
-            while std::time::Instant::now() < deadline && !all.iter().any(|e| matches!(e, AgentEvent::TurnDone { .. })) {
-                all.extend(c.poll());
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            c.stop();
-            assert!(all.iter().any(|e| matches!(e, AgentEvent::TurnDone { .. })), "{all:?}");
-            assert!(!all.iter().any(|e| matches!(e, AgentEvent::Error { .. })), "{all:?}");
-            assert_eq!(c.session_id().as_deref(), Some("saved-thread"));
-            assert_eq!(std::fs::read_to_string(dir.path().join("stdin")).unwrap(), format!("P:{prompt}"));
-            std::fs::read_to_string(dir.path().join("argv")).unwrap()
-        };
-        let first = finish(&mut c, "first");
-        assert!(!first.lines().any(|a| a == "resume"));
-        let next = finish(&mut c, "second");
-        assert!(next.ends_with("resume\n--\nsaved-thread\n-\n"), "{next}");
-        spec.resume = c.session_id();
-        drop(c);
-        let reopened = finish(&mut CliConversation::new(spec), "third");
-        assert!(reopened.ends_with("resume\n--\nsaved-thread\n-\n"), "{reopened}");
-    }
-
-    /// #528, on every platform: the Codex command line stays short, and a child process started
-    /// with a message longer than Windows' 32,767-character limit gets all of it on stdin. The
-    /// child is this test binary, running `stdin_echo_child`.
-    #[test]
-    fn codex_long_message_reaches_a_child_process_whole() {
-        let prompt = "x".repeat(40_831);
-        let codex = adapter_for("codex");
-        let a = build_args(codex.as_ref(), &BackendOptions::default(), &prompt, "P:", &mcp(), None, Access::Build);
-        assert!(a.iter().map(|x| x.len() + 1).sum::<usize>() < 32_767, "argv must fit Windows' command line");
-        assert!(codex.prompt_on_stdin());
-        let dir = tempfile::tempdir().unwrap();
-        let out = dir.path().join("received");
-        let exe = std::env::current_exe().unwrap();
-        let message = format!("P:{prompt}");
-        let run = Process::new(exe.as_os_str())
-            // The Codex argv rides along after `--` (extra name filters that match no test).
-            .args(["--exact", "--test-threads=1", "--", "cli_agents::tests::stdin_echo_child"])
-            .args(&a)
-            .env(STDIN_ECHO_ENV, out.as_os_str())
-            .stdin_bytes(message.clone())
-            .timeout(Duration::from_secs(60))
-            .run();
-        assert!(run.is_ok(), "{run:?}");
-        assert_eq!(std::fs::read_to_string(&out).unwrap_or_default(), message);
     }
 
     /// A stand-in `gemini.cmd`, started the way npm installs Gemini CLI on Windows, gets the whole
@@ -4149,7 +2701,7 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
     fn a_turn_is_said_to_be_done_only_once_the_next_message_can_be_taken() {
         let busy = AtomicBool::new(true);
         let mut sent = None;
-        end_turn(&busy, nothing_done("Claude"), |e| {
+        end_turn(&busy, nothing_done("Kimi"), |e| {
             assert!(!busy.load(Ordering::SeqCst), "TurnDone sent while still busy");
             sent = Some(e);
         });
@@ -4163,12 +2715,16 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
     fn the_next_message_is_taken_as_soon_as_a_turn_is_done() {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
-        let program = dir.path().join("claude");
-        let reply = r#"{"type":"result","subtype":"success","is_error":false,"num_turns":1,"session_id":"s1"}"#;
-        std::fs::write(&program, format!("#!/bin/sh\ncat >/dev/null\necho '{reply}'\n")).unwrap();
+        let program = dir.path().join("gemini");
+        let reply = r#"{"type":"result","status":"success","stats":{"input_tokens":1,"output_tokens":1},"session_id":"s1"}"#;
+        std::fs::write(
+            &program,
+            format!("#!/bin/sh\nif [ \"$1\" = \"--help\" ]; then echo \"--output-format stream-json\"; exit 0; fi\ncat >/dev/null\necho '{reply}'\n"),
+        )
+        .unwrap();
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
         let config =
-            BackendConfig { name: "Claude".into(), kind: BackendKind::AgentCli, model: "claude-code".into(), base_url: None, ssh_host: None, enabled: true };
+            BackendConfig { name: "Gemini".into(), kind: BackendKind::AgentCli, model: "gemini-cli".into(), base_url: None, ssh_host: None, enabled: true };
         let options = BackendOptions { command: Some(program.display().to_string()), ..Default::default() };
         let mut c = CliConversation::new(CliSpec::new(config, options, false, None));
         for round in 0..25 {
@@ -4190,25 +2746,33 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
         }
     }
 
-    /// A fake `claude` that prints the turn's `result` line, then hangs well past it (standing in
-    /// for a shutdown hook or cleanup step that got stuck after Claude Code's own turn was done).
+    /// A fake agent that prints the turn's `result` line, then hangs well past it (standing in
+    /// for a shutdown hook or cleanup step that got stuck after the turn was done).
     #[cfg(unix)]
     fn hangs_after_its_result(dir: &std::path::Path) -> PathBuf {
         use std::os::unix::fs::PermissionsExt;
-        let program = dir.join("claude");
-        let reply = r#"{"type":"result","subtype":"success","is_error":false,"num_turns":1,"session_id":"s1"}"#;
+        let program = dir.join("gemini");
+        let reply = r#"{"type":"result","status":"success","stats":{"input_tokens":1,"output_tokens":1},"session_id":"s1"}"#;
         // `exec`: sleep replaces the shell rather than running as its child, so the group kill
         // that ends this stand-in doesn't depend on also reaching a grandchild process.
-        std::fs::write(&program, format!("#!/bin/sh\necho '{reply}'\nexec sleep 20\n")).unwrap();
+        std::fs::write(
+            &program,
+            format!("#!/bin/sh\nif [ \"$1\" = \"--help\" ]; then echo \"--output-format stream-json\"; exit 0; fi\necho '{reply}'\nexec sleep 20\n"),
+        )
+        .unwrap();
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
         program
     }
 
     #[cfg(windows)]
     fn hangs_after_its_result(dir: &std::path::Path) -> PathBuf {
-        let program = dir.join("claude.cmd");
-        let reply = r#"{"type":"result","subtype":"success","is_error":false,"num_turns":1,"session_id":"s1"}"#;
-        std::fs::write(&program, format!("@echo off\r\necho {reply}\r\nping -n 21 127.0.0.1 >nul\r\n")).unwrap();
+        let program = dir.join("gemini.cmd");
+        let reply = r#"{"type":"result","status":"success","stats":{"input_tokens":1,"output_tokens":1},"session_id":"s1"}"#;
+        std::fs::write(
+            &program,
+            format!("@echo off\r\nif \"%1\"==\"--help\" (echo --output-format stream-json & exit /b 0)\r\necho {reply}\r\nping -n 21 127.0.0.1 >nul\r\n"),
+        )
+        .unwrap();
         program
     }
 
@@ -4221,7 +2785,7 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
         let dir = tempfile::tempdir().unwrap();
         let program = hangs_after_its_result(dir.path());
         let config =
-            BackendConfig { name: "Claude".into(), kind: BackendKind::AgentCli, model: "claude-code".into(), base_url: None, ssh_host: None, enabled: true };
+            BackendConfig { name: "Gemini".into(), kind: BackendKind::AgentCli, model: "gemini-cli".into(), base_url: None, ssh_host: None, enabled: true };
         let options = BackendOptions { command: Some(program.display().to_string()), ..Default::default() };
         let mut spec = CliSpec::new(config, options, false, None);
         // A short, single-line preamble: on Windows, a `.cmd` stand-in can't take the real
@@ -4255,7 +2819,7 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
         let dir = tempfile::tempdir().unwrap();
         let program = hangs_after_its_result(dir.path());
         let config =
-            BackendConfig { name: "Claude".into(), kind: BackendKind::AgentCli, model: "claude-code".into(), base_url: None, ssh_host: None, enabled: true };
+            BackendConfig { name: "Gemini".into(), kind: BackendKind::AgentCli, model: "gemini-cli".into(), base_url: None, ssh_host: None, enabled: true };
         // Shorter than RESULT_GRACE: the result is parsed almost at once, but the process (asleep
         // for 20 s) is still alive when this deadline, not our own grace period, ends the run.
         let options = BackendOptions { command: Some(program.display().to_string()), timeout_secs: Some(2), ..Default::default() };
@@ -4279,7 +2843,7 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
         assert!(!events.iter().any(bad), "a result parsed before the wall deadline must not be reported as a failure: {events:?}");
     }
 
-    /// #91: a Mac app with no CLI beside it reached Claude Code, which stopped with a stack trace.
+    /// #91: a Mac app with no CLI beside it reached Gemini CLI, which stopped with a stack trace.
     #[test]
     fn a_missing_or_broken_helper_is_said_plainly() {
         let stop = CancelToken::default();
@@ -4336,7 +2900,7 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
     fn only_agents_handed_the_tool_server_need_the_helper() {
         // Aider is handed no tool server, so it needs no helper; it still needs a model or key
         // before it runs (#72), which its own tests cover.
-        let aider = BackendOptions { cli_model: Some("anthropic/claude-sonnet-4".into()), ..Default::default() };
+        let aider = BackendOptions { cli_model: Some("deepseek/deepseek-r1".into()), ..Default::default() };
         for (agent, options) in [("gemini-cli", BackendOptions::default()), ("aider", aider), ("no-such-agent", BackendOptions::default())] {
             assert!(check_builder_tools(adapter_for(agent).as_ref(), agent, &options, Path::new("."), &CancelToken::default()).is_ok(), "{agent}");
         }
@@ -4366,25 +2930,6 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
             std::thread::sleep(Duration::from_millis(10));
         }
         assert!(all.iter().any(|e| matches!(e, AgentEvent::Error { message, .. } if message.contains("isn't installed"))), "{all:?}");
-    }
-
-    /// #199: plain `codex <prompt>` is its interactive TUI ("stdin is not a terminal"), so a
-    /// failed check of `codex exec --help` keeps Codex's own adapter.
-    #[test]
-    fn codex_is_never_run_plain() {
-        assert!(!adapter_for("codex").plain_fallback() && adapters::Plain.plain_fallback());
-        let options = BackendOptions { command: Some("no-such-codex-xyz".into()), ..Default::default() };
-        let config = BackendConfig { name: "Codex".into(), kind: BackendKind::AgentCli, model: "codex".into(), base_url: None, ssh_host: None, enabled: true };
-        let mut c = CliConversation::new(CliSpec::new(config, options, false, None));
-        c.send("What does this program do?");
-        let deadline = std::time::Instant::now() + Duration::from_secs(10);
-        let mut all = Vec::new();
-        while std::time::Instant::now() < deadline && !all.iter().any(|e| matches!(e, AgentEvent::TurnDone { .. })) {
-            all.extend(c.poll());
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        let said = |w: &str| all.iter().any(|e| matches!(e, AgentEvent::Status { text } if text.contains(w)));
-        assert!(said("trying it anyway") && !said("plain adapter"), "{all:?}");
     }
 
     /// #1111: OpenCode 1.x's `run --help` lists no `--standalone` and rejects it, so the turn is
@@ -4511,12 +3056,12 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
         assert!(matches!(p.line(r#"{"say":"hello"}"#).as_slice(), [AgentEvent::TextDelta { text }] if text == "hello"));
         // Unknown agents stream their output as text; the built-ins keep their own adapters.
         assert!(!reg.for_agent("no-such-agent").streams_json());
-        assert!(reg.for_agent("claude").resumes() && reg.for_agent("codex").resumes() && reg.for_agent("antigravity").resumes());
+        assert!(reg.for_agent("antigravity").resumes() && !reg.for_agent("no-such-agent").resumes());
         // Registering an adapter for an existing id replaces that one.
         reg.register(Arc::new(EchoAgent));
         assert_eq!(
             format!("{reg:?}"),
-            r#"["claude-code", "codex", "gemini-cli", "opencode", "antigravity", "hermes", "maki", "aider", "copilot", "grok", "dsh", "devin", "kimi-code", "zcode", "echo-agent"]"#
+            r#"["gemini-cli", "opencode", "antigravity", "hermes", "maki", "aider", "copilot", "grok", "dsh", "devin", "kimi-code", "zcode", "echo-agent"]"#
         );
     }
 
@@ -4547,8 +3092,7 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
 
     /// A remote host runs whichever takumi-anything-cli it has, of any release. Every release, from
     /// 0.1.0 on, knows the global `--deep` and `--clean-room` and applies them in `mcp`, and has
-    /// `mcp --all-tools`, so a remote tool server gets only those (adapters add nothing else, Codex
-    /// only `--all-tools`). A flag outside them needs the remote CLI checked first, or an older one
+    /// `mcp --all-tools`, so a remote tool server gets only those. A flag outside them needs the remote CLI checked first, or an older one
     /// stops the build at its first tool. Of our own variables the remote side gets only
     /// `CRAFT_ANYTHING_AGENT`, which no release up to 0.5.0 reads (R2.8 keeps that open).
     #[test]
@@ -4559,7 +3103,7 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
                 let config = BackendConfig {
                     name: "Remote".into(),
                     kind: BackendKind::AgentCli,
-                    model: "claude-code".into(),
+                    model: "opencode".into(),
                     base_url: None,
                     ssh_host: Some("build-box".into()),
                     enabled: true,
@@ -4575,7 +3119,7 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
             }
         }
         for builder in [false, true] {
-            let ours: Vec<&str> = agent_env(builder.then_some(std::time::Duration::from_secs(7200)), false, None)
+            let ours: Vec<&str> = agent_env(builder.then_some(std::time::Duration::from_secs(7200)), false)
                 .iter()
                 .map(|(name, _)| *name)
                 .filter(|name| name.starts_with("CRAFT_"))
@@ -4583,7 +3127,7 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
             assert_eq!(ours, [craft_anything_engine::AGENT_ENV]);
             // The value is the run's mode: only a Deep run lets our CLI inside the agent go Deep.
             for deep in [false, true] {
-                let env = agent_env(builder.then_some(std::time::Duration::from_secs(7200)), deep, None);
+                let env = agent_env(builder.then_some(std::time::Duration::from_secs(7200)), deep);
                 let value = env.iter().find(|(name, _)| *name == craft_anything_engine::AGENT_ENV).map(|(_, v)| std::ffi::OsString::from(v));
                 let mode = craft_anything_engine::cli_run_mode(value.as_deref(), Some(true));
                 assert_eq!(mode.deep_for_run, Some(deep), "{builder} {deep}: {value:?}");
@@ -4610,15 +3154,13 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
         assert!(err.remediation.unwrap_or_default().contains("PATH"));
     }
 
-    /// Claude Code and Codex hand a remote host's own takumi-anything-cli the tool server, so a build
-    /// over SSH asks the host for it first, as one here checks this computer's.
+    /// Agents with remote tool servers ask the host for the helper first, as local runs check it here.
     #[cfg(unix)]
     #[test]
     fn a_remote_builder_checks_the_hosts_tool_server_first() {
-        for agent in ["claude-code", "codex"] {
-            let err = adapter_for(agent).check_remote_tool_server("no-such-host.invalid", &CancelToken::default()).expect_err(agent);
-            assert_eq!(err.code, ErrorCode::EngineMissing, "{agent}: {}", err.message);
-        }
+        let agent = "opencode";
+        let err = adapter_for(agent).check_remote_tool_server("no-such-host.invalid", &CancelToken::default()).expect_err(agent);
+        assert_eq!(err.code, ErrorCode::EngineMissing, "{agent}: {}", err.message);
     }
 
     #[test]
@@ -4730,30 +3272,5 @@ echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
         }
         assert!(all.iter().any(|e| matches!(e, AgentEvent::Error { message, .. } if message.contains("Clean room"))), "{all:?}");
         assert!(!dir.path().join("runs").exists(), "Aider must not start in a Clean room run");
-    }
-
-    /// The scan for several programs answers as one lookup does: the Claude desktop app is passed
-    /// over, and with only the app on the path there is no Claude Code. Other names asked on the same
-    /// `Lookup` don't disturb it.
-    #[test]
-    fn a_scan_passes_over_the_claude_desktop_app_as_a_single_lookup_does() {
-        use craft_anything_platform::which::Lookup;
-        let d = tempfile::tempdir().unwrap();
-        let file = if cfg!(windows) { "claude.exe" } else { "claude" };
-        let (app, cli) = (d.path().join("AnthropicClaude").join(file), d.path().join("bin").join(file));
-        for p in [&app, &cli] {
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, b"").unwrap();
-            #[cfg(unix)]
-            std::fs::set_permissions(p, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-        }
-        let (app_dir, cli_dir) = (app.parent().unwrap(), cli.parent().unwrap());
-        for dirs in [vec![app_dir, cli_dir], vec![cli_dir, app_dir], vec![app_dir]] {
-            let path = std::env::join_paths(&dirs).ok();
-            let mut lookup = Lookup::new(path.clone());
-            assert_eq!(find_program_scan("claude", &mut lookup, OPENCODE_PROBE_BUDGET), find_program_in("claude", path), "{dirs:?}");
-        }
-        let mut lookup = Lookup::new(std::env::join_paths([app_dir, cli_dir]).ok());
-        assert_eq!(find_program_scan("claude", &mut lookup, OPENCODE_PROBE_BUDGET), Some(cli));
     }
 }

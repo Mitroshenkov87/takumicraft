@@ -832,7 +832,7 @@ mod tests {
         apply_event(
             &mut chat,
             AgentEvent::TurnDone {
-                backend: "Claude".into(),
+                backend: "OpenRouter".into(),
                 input_tokens: 1,
                 output_tokens: 2,
                 tokens_unknown: false,
@@ -844,7 +844,7 @@ mod tests {
             ChatItem::Assistant { text, streaming, backend } => {
                 assert_eq!(text, "Hello");
                 assert!(!streaming);
-                assert_eq!(backend.as_deref(), Some("Claude"));
+                assert_eq!(backend.as_deref(), Some("OpenRouter"));
             }
             other => panic!("{other:?}"),
         }

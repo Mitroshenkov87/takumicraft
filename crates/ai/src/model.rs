@@ -52,12 +52,19 @@ pub enum Block {
     },
 }
 
-/// The largest picture sent to a model, in bytes: base64 makes it 5 MB, the most Anthropic
-/// takes for one picture (OpenAI-style servers take more).
+/// The largest picture sent to a model, in bytes: base64 makes it about 5 MB.
 pub const MAX_IMAGE_BYTES: usize = 3_750_000;
 
+/// Key marking a tool input whose JSON arguments could not be parsed.
+pub const INVALID_INPUT_KEY: &str = "__invalid_json_input";
+
+/// Placeholder input kept for a tool call whose arguments weren't valid JSON.
+pub fn invalid_input(raw: &str) -> Value {
+    serde_json::json!({ INVALID_INPUT_KEY: raw.chars().take(200).collect::<String>() })
+}
+
 /// About how many tokens a picture takes in a model's context (a screenshot of about 1,100 ×
-/// 1,100 at Anthropic's 750 pixels a token; local vision models are in the same range).
+/// 1,100; local vision models are in the same range).
 pub const IMAGE_TOKENS: u64 = 1_600;
 
 /// The kind of picture `bytes` hold, read from their first bytes, or `None` for anything else.
@@ -160,8 +167,8 @@ pub struct ToolDef {
 }
 
 /// Shared thinking levels for API backends and agent CLI variants, ordered least to most.
-/// Claude maps unsupported levels down with [`Effort::within`]; OpenCode requires the exact
-/// variant in its live catalogue. The `effort` and `cli_thinking` settings remain independent.
+/// OpenCode requires the exact variant in its live catalogue. The `effort` and `cli_thinking`
+/// settings remain independent.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Effort {
@@ -173,15 +180,13 @@ pub enum Effort {
     High,
     /// Longer-horizon work than `high`.
     Xhigh,
-    /// The deepest reasoning, with no limit on tokens spent.
-    Max,
 }
 
 impl Effort {
-    /// The API/Claude levels, least to most.
-    pub const ALL: [Effort; 5] = [Effort::Low, Effort::Medium, Effort::High, Effort::Xhigh, Effort::Max];
+    /// The standard API levels, least to most.
+    pub const ALL: [Effort; 4] = [Effort::Low, Effort::Medium, Effort::High, Effort::Xhigh];
 
-    pub const CLI_ALL: [Effort; 7] = [Effort::None, Effort::Minimal, Effort::Low, Effort::Medium, Effort::High, Effort::Xhigh, Effort::Max];
+    pub const CLI_ALL: [Effort; 6] = [Effort::None, Effort::Minimal, Effort::Low, Effort::Medium, Effort::High, Effort::Xhigh];
 
     /// The stable lowercase id used in settings, API requests and agent model references.
     pub fn as_str(self) -> &'static str {
@@ -192,7 +197,6 @@ impl Effort {
             Effort::Medium => "medium",
             Effort::High => "high",
             Effort::Xhigh => "xhigh",
-            Effort::Max => "max",
         }
     }
 
@@ -211,12 +215,11 @@ impl Effort {
             Self::Medium => "Medium",
             Self::High => "High",
             Self::Xhigh => "Xhigh",
-            Self::Max => "Max",
         }
     }
 
-    /// This level on a model that offers only `levels`: the nearest one at or below it (as Claude
-    /// Code does), else the lowest it has. Unchanged when `levels` is empty.
+    /// This level on a model that offers only `levels`: the nearest one at or below it, else the
+    /// lowest it has. Unchanged when `levels` is empty.
     pub fn within(self, levels: &[Effort]) -> Effort {
         levels.iter().copied().filter(|l| *l <= self).max().or_else(|| levels.iter().copied().min()).unwrap_or(self)
     }
@@ -386,7 +389,6 @@ mod tests {
         big.push(0);
         let e = Block::image("big.png", &big).unwrap_err();
         assert!(e.message.contains("more than the 3.75 MB"), "{e:?}");
-        // Base64 of the largest picture fits Anthropic's 5 MB.
         assert!(MAX_IMAGE_BYTES.div_ceil(3) * 4 <= 5 * 1024 * 1024);
     }
 

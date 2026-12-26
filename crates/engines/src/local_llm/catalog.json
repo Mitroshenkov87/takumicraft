@@ -1,5 +1,5 @@
 {
-  "_about": "Models offered in Settings > AI > Local model: five with refusals removed and five official ones, one per video-memory tier. vram_gb is the estimate with a 32k context fully on the card; runs_on_gb the smallest card it still runs on with part of it in system memory. Sizes and SHA-256 are the Hugging Face files on main, checked 2026-11-25. sampling, when set, is passed to llama-server as its defaults (the model card's recommendation).",
+  "_about": "Models offered in Settings > AI > Local model: uncensored and official models by video-memory tier. vram_gb is the estimate with a 32k context fully on the card; runs_on_gb the smallest card it still runs on with part of it in system memory. Sizes and SHA-256 are the Hugging Face files on main, checked 2026-11-25. sampling, when set, is passed to llama-server as its defaults (the model card's recommendation).",
   "models": [
     {
       "id": "uncensored-8",
@@ -36,24 +36,6 @@
       "preset": null,
       "min_build": null,
       "note": "Refusals removed. Calls tools; modest on long builds."
-    },
-    {
-      "id": "uncensored-16",
-      "category": "uncensored",
-      "tier_gb": 16,
-      "name": "Huihui gpt-oss-20b Abliterated MXFP4",
-      "repo": "bartowski/huihui-ai_Huihui-gpt-oss-20b-BF16-abliterated-GGUF",
-      "file": "huihui-ai_Huihui-gpt-oss-20b-BF16-abliterated-MXFP4_MOE.gguf",
-      "size_bytes": 12109565600,
-      "sha256": "abca50d1bd95c49d71db36aad0f38090ea5465ce148634c496a48bc87030bdd9",
-      "license": "apache-2.0-plus-openai-usage-policy",
-      "base_model": "openai/gpt-oss-20b",
-      "vram_gb": 13.2,
-      "runs_on_gb": null,
-      "tools": true,
-      "preset": null,
-      "min_build": null,
-      "note": "Refusals removed. Strong tool use; fits a 16 GB card with a 32k context."
     },
     {
       "id": "uncensored-24",
@@ -132,24 +114,6 @@
       "preset": null,
       "min_build": null,
       "note": "Calls tools; modest on long builds."
-    },
-    {
-      "id": "classic-16",
-      "category": "classic",
-      "tier_gb": 16,
-      "name": "gpt-oss-20b MXFP4",
-      "repo": "ggml-org/gpt-oss-20b-GGUF",
-      "file": "gpt-oss-20b-MXFP4.gguf",
-      "size_bytes": 12109566624,
-      "sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901",
-      "license": "apache-2.0-plus-openai-usage-policy",
-      "base_model": "openai/gpt-oss-20b",
-      "vram_gb": 13.2,
-      "runs_on_gb": null,
-      "tools": true,
-      "preset": null,
-      "min_build": null,
-      "note": "Strong tool use; fits a 16 GB card with a 32k context."
     },
     {
       "id": "classic-24",

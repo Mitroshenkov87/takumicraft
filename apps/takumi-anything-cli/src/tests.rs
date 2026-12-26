@@ -59,10 +59,10 @@ fn usage_errors_exit_2_with_the_message_on_stderr_and_nothing_on_stdout() {
 #[test]
 fn a_documented_repeatable_flag_is_accepted_twice() {
     // `--client` is repeatable: both values reach the command.
-    let matches = super::command().try_get_matches_from(["takumi-anything-cli", "doctor", "--client", "claude_code", "--client", "codex"]).unwrap();
+    let matches = super::command().try_get_matches_from(["takumi-anything-cli", "doctor", "--client", "gemini_cli", "--client", "cursor"]).unwrap();
     let cli = <super::Cli as clap::FromArgMatches>::from_arg_matches(&matches).unwrap();
     let super::Command::Doctor(args) = cli.command else { panic!("not the doctor command") };
-    assert_eq!(args.clients, ["claude_code", "codex"]);
+    assert_eq!(args.clients, ["gemini_cli", "cursor"]);
 }
 
 #[test]
@@ -306,35 +306,35 @@ fn chat_and_rebuild_say_what_is_missing() {
 #[test]
 fn setup_doctor_and_uninstall_work_on_the_given_home() {
     let (dir, cx) = sandbox();
-    let claude = dir.path().join("home/.claude.json");
+    let gemini = dir.path().join("home/.gemini/settings.json");
     let program = dir.path().join("absent/takumi-anything-cli").display().to_string();
-    let planned = invoke_in(&cx, &["setup", "--dry-run", "--client", "claude_code"]);
+    let planned = invoke_in(&cx, &["setup", "--dry-run", "--client", "gemini_cli"]);
     assert_eq!(planned.code, 0, "{}", planned.err);
     assert_eq!(json(&planned)["status"], "planned");
-    assert!(!claude.exists(), "a dry run writes nothing");
-    let text = invoke_in(&cx, &["--format", "text", "setup", "--dry-run", "--client", "claude_code"]);
+    assert!(!gemini.exists(), "a dry run writes nothing");
+    let text = invoke_in(&cx, &["--format", "text", "setup", "--dry-run", "--client", "gemini_cli"]);
     assert!(text.out.contains(&format!("Register: {program} mcp")), "{}", text.out);
-    let done = invoke_in(&cx, &["setup", "--yes", "--client", "claude_code"]);
+    let done = invoke_in(&cx, &["setup", "--yes", "--client", "gemini_cli"]);
     assert_eq!(done.code, 0, "{}", done.err);
     assert_eq!(json(&done)["status"], "configured");
     // JSON doubles the backslashes of a Windows path, so look for the program as JSON writes it.
     let program_json = serde_json::Value::String(program.clone()).to_string();
-    assert!(std::fs::read_to_string(&claude).unwrap_or_default().contains(&program_json));
-    assert_eq!(json(&invoke_in(&cx, &["setup", "--yes", "--client", "claude_code"]))["status"], "unchanged");
-    let text = invoke_in(&cx, &["--format", "text", "setup", "--client", "claude_code"]);
+    assert!(std::fs::read_to_string(&gemini).unwrap_or_default().contains(&program_json));
+    assert_eq!(json(&invoke_in(&cx, &["setup", "--yes", "--client", "gemini_cli"]))["status"], "unchanged");
+    let text = invoke_in(&cx, &["--format", "text", "setup", "--client", "gemini_cli"]);
     assert!(text.out.contains("status: unchanged"), "{}", text.out);
     let unknown = invoke_in(&cx, &["setup", "--client", "nope"]);
     assert_eq!(unknown.code, 1);
     assert!(unknown.err.contains("Unknown client nope"), "{}", unknown.err);
     // The registered program is not there (whether or not this computer has its own), so the doctor reports a problem.
-    let doctor = invoke_in(&cx, &["doctor", "--client", "claude_code"]);
+    let doctor = invoke_in(&cx, &["doctor", "--client", "gemini_cli"]);
     assert_eq!(doctor.code, 1, "{}", doctor.err);
-    assert!(json(&doctor)["checks"].as_array().is_some_and(|c| c.iter().any(|c| c["name"] == "registration:claude_code" && c["status"] == "fail")));
+    assert!(json(&doctor)["checks"].as_array().is_some_and(|c| c.iter().any(|c| c["name"] == "registration:gemini_cli" && c["status"] == "fail")));
     let text = invoke_in(&cx, &["--format", "text", "doctor"]);
-    assert!(text.out.contains("[FAIL] registration:claude_code") && text.out.contains("problems found"), "{}", text.out);
+    assert!(text.out.contains("[FAIL] registration:gemini_cli") && text.out.contains("problems found"), "{}", text.out);
     let removed = invoke_in(&cx, &["--format", "text", "uninstall"]);
     assert_eq!(removed.code, 0, "{}", removed.err);
-    assert!(removed.out.contains("removed claude_code"), "{}", removed.out);
+    assert!(removed.out.contains("removed gemini_cli"), "{}", removed.out);
     assert_eq!(json(&invoke_in(&cx, &["uninstall"]))["status"], "nothing_to_remove");
 }
 
@@ -423,11 +423,11 @@ fn setup_asks_before_it_changes_anything() {
     let (dir, cx) = sandbox();
     // An input that answers nothing declines, whether or not this process has a terminal.
     let cx = with_input(&cx, "");
-    let text = invoke_in(&cx, &["--format", "text", "setup", "--client", "claude_code"]);
+    let text = invoke_in(&cx, &["--format", "text", "setup", "--client", "gemini_cli"]);
     assert_eq!(text.code, 1, "{}", text.err);
-    assert!(text.out.contains("[create] Claude Code"), "{}", text.out);
-    assert!(!dir.path().join("home/.claude.json").exists());
-    let json_plan = invoke_in(&cx, &["setup", "--client", "claude_code"]);
+    assert!(text.out.contains("[create] Gemini CLI"), "{}", text.out);
+    assert!(!dir.path().join("home/.gemini/settings.json").exists());
+    let json_plan = invoke_in(&cx, &["setup", "--client", "gemini_cli"]);
     assert_eq!(json(&json_plan)["status"], "needs_confirmation");
     let all = invoke_in(&cx, &["setup", "--dry-run", "--all-detected"]);
     assert_eq!(json(&all)["status"], "planned");
@@ -643,19 +643,19 @@ fn mcp_is_refused_over_a_given_input() {
 #[test]
 fn setup_and_uninstall_say_what_they_did_and_what_blocks_them() {
     let (dir, cx) = sandbox();
-    let claude = dir.path().join("home/.claude.json");
-    let done = invoke_in(&cx, &["--format", "text", "setup", "--yes", "--client", "claude_code"]);
+    let gemini = dir.path().join("home/.gemini/settings.json");
+    let done = invoke_in(&cx, &["--format", "text", "setup", "--yes", "--client", "gemini_cli"]);
     assert_eq!(done.code, 0, "{}", done.err);
     assert!(done.out.contains("status: configured") && done.out.contains("Restart"), "{}", done.out);
     // A config that is not JSON is not touched: the plan says why, and nothing is applied.
-    std::fs::write(&claude, "{ not json").unwrap();
-    let blocked = invoke_in(&cx, &["--format", "text", "setup", "--yes", "--client", "claude_code"]);
+    std::fs::write(&gemini, "{ not json").unwrap();
+    let blocked = invoke_in(&cx, &["--format", "text", "setup", "--yes", "--client", "gemini_cli"]);
     assert_eq!(blocked.code, 1, "{}", blocked.out);
     assert!(blocked.out.contains("[blocked]") || blocked.out.contains("blocked"), "{}", blocked.out);
     let removed = invoke_in(&cx, &["--format", "text", "uninstall"]);
     assert_eq!(removed.code, 1, "{}", removed.out);
-    assert!(removed.out.contains("blocked by Claude Code") && removed.out.contains("status: blocked") && removed.out.contains("Back up"), "{}", removed.out);
-    assert_eq!(std::fs::read_to_string(&claude).unwrap(), "{ not json", "the file is left as it was");
+    assert!(removed.out.contains("blocked by Gemini CLI") && removed.out.contains("status: blocked") && removed.out.contains("Back up"), "{}", removed.out);
+    assert_eq!(std::fs::read_to_string(&gemini).unwrap(), "{ not json", "the file is left as it was");
 }
 
 #[test]
@@ -721,14 +721,14 @@ fn a_key_is_read_from_the_given_input() {
 #[test]
 fn setup_applies_what_the_given_input_confirms() {
     let (dir, cx) = sandbox();
-    let claude = dir.path().join("home/.claude.json");
-    let no = invoke_in(&with_input(&cx, "n\n"), &["--format", "text", "setup", "--client", "claude_code"]);
+    let gemini = dir.path().join("home/.gemini/settings.json");
+    let no = invoke_in(&with_input(&cx, "n\n"), &["--format", "text", "setup", "--client", "gemini_cli"]);
     assert_eq!(no.code, 1, "{}", no.out);
-    assert!(!claude.exists());
-    let yes = invoke_in(&with_input(&cx, "y\n"), &["--format", "text", "setup", "--client", "claude_code"]);
+    assert!(!gemini.exists());
+    let yes = invoke_in(&with_input(&cx, "y\n"), &["--format", "text", "setup", "--client", "gemini_cli"]);
     assert_eq!(yes.code, 0, "{}", yes.err);
     assert!(yes.err.contains("Apply these") && yes.out.contains("status: configured"), "{}{}", yes.err, yes.out);
-    assert!(claude.is_file());
+    assert!(gemini.is_file());
 }
 
 #[test]

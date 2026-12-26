@@ -1723,7 +1723,7 @@ mod tests {
         assert!(v["result"]["saved_evidence"]["evidence_id"].is_string());
         assert_eq!(v["result"]["counts"]["ambiguous_groups"], 1);
 
-        // The summary names the lists it can page, with their lengths: a live Claude Code run
+        // The summary names the lists it can page, with their lengths: a live agent run
         // asked for `list: "changed"` (a count, and a `show` value) and ran the line-up again.
         let lists = &v["result"]["record"]["lists"];
         for list in ["pairs", "ambiguous", "only_left", "only_right"] {

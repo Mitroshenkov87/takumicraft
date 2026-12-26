@@ -11,7 +11,7 @@ pub struct SetupArgs {
     /// Show what would change without writing anything.
     #[arg(long)]
     pub dry_run: bool,
-    /// Client to configure (repeatable): claude_code, codex, cursor, …
+    /// Client to configure (repeatable): gemini_cli, cursor, opencode, …
     #[arg(long = "client")]
     pub clients: Vec<String>,
     /// Configure every detected client.

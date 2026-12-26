@@ -41,7 +41,7 @@ fn exit_save_preserves_latest_ai_and_pending_app_settings() {
 
     // Commit the newer selection through the hub, leaving the app's AI snapshot stale.
     entry.options.cli_model = Some("test/new".into());
-    entry.options.cli_thinking = Some(Effort::Max);
+    entry.options.cli_thinking = Some(Effort::Xhigh);
     hub.add_backend_with(entry.clone(), None).unwrap();
     let mut latest_ai = engine.session().settings.ai.clone();
     assert_ne!(app.settings.ai, latest_ai);

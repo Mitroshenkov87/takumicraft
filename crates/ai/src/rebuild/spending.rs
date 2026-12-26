@@ -33,7 +33,7 @@ pub(super) struct SpendWatch {
     /// between turns (one turn may go over, unless the agent takes a cap of its own).
     pub agent_on_key: bool,
     /// What is left of the limit for the agent's next turn, in cents, shared with its runs: an agent
-    /// that takes a cap (Claude Code's `--max-budget-usd`) is given it. `NO_SPENDING_CAP`: no limit.
+    /// that takes a cap is given it. `NO_SPENDING_CAP`: no limit.
     pub cap: Option<Arc<AtomicU64>>,
     /// A turn the agent ended at that cap, for the run to ask about.
     pub capped: Option<Spend>,

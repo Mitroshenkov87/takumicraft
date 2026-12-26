@@ -1,8 +1,8 @@
 //! A builder's own hands, for coding agents that don't bring their own (an API-key model driven
 //! by our agent loop): list, read, write and edit files in the project it's building, and run its
 //! build commands. They work in the session's workspace (the one a rebuild run attached), paths
-//! relative to its folder. Writes and commands go through the same approval policy as Claude
-//! Code's (`interaction_tools::approve`): edits inside app/ and the usual build commands go ahead,
+//! relative to its folder. Writes and commands go through the same approval policy
+//! (`interaction_tools::approve`): edits inside app/ and the usual build commands go ahead,
 //! dev servers are refused, anything else asks the person (or goes ahead in Auto mode, except
 //! what's never done unasked). Ids follow docs/tool-ids.md.
 

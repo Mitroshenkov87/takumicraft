@@ -330,7 +330,7 @@ mod tests {
         // Agents whose adapter here deletes nothing: one no adapter knows (the plain adapter), and
         // a built-in one a fork's adapter may have recorded under its id.
         drop(Held::record(d.path(), &Entry::new("no-such-agent", "agent-cli", None, "ses_other")).unwrap());
-        drop(Held::record(d.path(), &Entry::new("claude", "agent-cli", None, "ses_fork")).unwrap());
+        drop(Held::record(d.path(), &Entry::new("kimi-code", "agent-cli", None, "ses_fork")).unwrap());
         let (a, asked) = adapters(false);
         assert!(sweep(d.path(), &a).is_empty());
         assert!(asked.lock().unwrap_or_else(PoisonError::into_inner).is_empty());

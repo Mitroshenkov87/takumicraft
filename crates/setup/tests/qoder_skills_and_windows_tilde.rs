@@ -58,7 +58,7 @@ fn windows_host_expands_backslash_tilde_prefixes_without_literal_tilde_segment()
     let dir = tempfile::tempdir().unwrap();
     let home = dir.path().join("Users").join("dev");
     let mut env = BTreeMap::new();
-    env.insert("CODEX_HOME".into(), r"~\.codex-custom".into());
+    env.insert("OPENCODE_CONFIG".into(), r"~\.opencode-custom\config.json".into());
     env.insert("HERMES_HOME".into(), r"~\AppData\Local\hermes-custom".into());
     env.insert("GROK_HOME".into(), r"~/AppData\Local\grok-mixed".into());
     env.insert("KIMI_CODE_HOME".into(), r"~\sub1/sub2\kimi".into());
@@ -68,14 +68,14 @@ fn windows_host_expands_backslash_tilde_prefixes_without_literal_tilde_segment()
     env.insert("QODER_CONFIG_DIR".into(), r"~\.qoder-win".into());
     env.insert("COPILOT_HOME".into(), r"~/D:\copilot-abs".into());
     env.insert("PI_CODING_AGENT_DIR".into(), r"~\sub\C:\other".into());
-    env.insert("CLAUDE_CONFIG_DIR".into(), "~/C:rel".into());
+    env.insert("FACTORY_HOME_OVERRIDE".into(), "~/C:rel".into());
     env.insert("DSH_HOME".into(), r"~/\sub:name".into());
     let host = Host { home: home.clone(), env, os: Os::Windows };
 
     let cs = clients(&host);
     let of = |id: &str| cs.iter().find(|c| c.id == id).unwrap_or_else(|| panic!("missing {id}"));
 
-    assert_eq!(of("codex").config, home.join(".codex-custom").join("config.toml"));
+    assert_eq!(of("opencode").config, home.join(".opencode-custom").join("config.json"));
     assert_eq!(of("hermes").config, home.join("AppData").join("Local").join("hermes-custom").join("config.yaml"));
     assert_eq!(of("grok_build").config, home.join("AppData").join("Local").join("grok-mixed").join("config.toml"));
     assert_eq!(of("kimi_code").config, home.join("sub1").join("sub2").join("kimi").join("mcp.json"));
@@ -89,7 +89,7 @@ fn windows_host_expands_backslash_tilde_prefixes_without_literal_tilde_segment()
     #[cfg(windows)]
     assert!(of("copilot_cli").config.is_absolute());
 
-    for id in ["codex", "hermes", "grok_build", "kimi_code", "qwen_code", "gemini_cli", "antigravity", "qoder", "pi", "claude_code", "dsh"] {
+    for id in ["opencode", "hermes", "grok_build", "kimi_code", "qwen_code", "gemini_cli", "antigravity", "qoder", "pi", "factory_droid", "dsh"] {
         let cfg = &of(id).config;
         assert!(cfg.is_absolute(), "{id} must stay absolute under home: {}", cfg.display());
         assert!(!cfg.components().any(|c| c.as_os_str() == Path::new("~").as_os_str()), "{id} retained a literal `~` path component: {}", cfg.display());
@@ -102,7 +102,7 @@ fn windows_host_expands_backslash_tilde_prefixes_without_literal_tilde_segment()
 fn unix_hosts_keep_forward_tilde_and_leave_other_tilde_forms_relative() {
     for os in [Os::Linux, Os::Macos] {
         let mut env = BTreeMap::new();
-        env.insert("CODEX_HOME".into(), "~/codex-unix".into());
+        env.insert("OPENCODE_CONFIG".into(), "~/opencode-unix/config.json".into());
         env.insert("HERMES_HOME".into(), "~//hermes-double".into());
         env.insert("QWEN_HOME".into(), "~/".into());
         env.insert("GROK_HOME".into(), "~other/grok".into());
@@ -112,7 +112,7 @@ fn unix_hosts_keep_forward_tilde_and_leave_other_tilde_forms_relative() {
 
         let cs = clients(&host);
         let of = |id: &str| cs.iter().find(|c| c.id == id).unwrap();
-        assert_eq!(of("codex").config, home.join("codex-unix").join("config.toml"));
+        assert_eq!(of("opencode").config, home.join("opencode-unix/config.json"));
         assert_eq!(of("hermes").config, home.join("hermes-double").join("config.yaml"));
         assert_eq!(of("qwen_code").config, home.join("settings.json"));
         assert_eq!(of("qwen_code").markers[0].as_os_str(), home.as_os_str());

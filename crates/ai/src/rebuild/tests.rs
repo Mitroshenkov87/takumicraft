@@ -17,10 +17,6 @@ mod brief_stage;
 #[path = "empty_turn_tests.rs"]
 mod empty_turn;
 
-#[cfg(unix)]
-#[path = "plan_usage_tests.rs"]
-mod plan_usage;
-
 // Helpers that take a built-in kind's id, so each test reads as one line.
 fn kind(id: &str) -> Arc<dyn TargetKind> {
     KindRegistry::built_in().get(id).unwrap()
@@ -1416,33 +1412,6 @@ mod typed_retries {
     }
 
     #[cfg(unix)]
-    /// A failed required tool server stops the owned CLI instead of resuming its session.
-    #[test]
-    fn a_failed_required_tool_server_stops_the_owned_cli_without_resuming_it() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut ws = Workspace::create(dir.path(), "x", "Build a thing", TargetRef::None).unwrap();
-        let mut worker = check_worker(&ws, false);
-        let (tx, rx) = std::sync::mpsc::channel();
-        worker.tx = tx;
-        let mut cli = executable_cli(
-            &ws,
-            "claude-code",
-            concat!(
-                "#!/bin/sh\ncat >/dev/null\nprintf 'attempt\\n' >> attempts\n",
-                "printf '%s\\n' '{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"cannot-build\",\"mcp_servers\":[{\"name\":\"takumi-anything\",\"status\":\"failed\"}]}'\n",
-                "sleep 5\nprintf 'unreachable' > continued-without-tools\n"
-            ),
-        );
-        let error = worker.turn_with_wait(&mut ws, &mut cli, "Build the app", true, None, |_, _| panic!("missing tools must not be retried")).unwrap_err();
-        assert!(error.message.contains("tools did not start"), "{error:?}");
-        assert_eq!(cli.last_failure().unwrap().kind, FailureKind::ToolsUnavailable);
-        assert!(!cli.is_busy());
-        assert_eq!(std::fs::read_to_string(ws.root.join("attempts")).unwrap(), "attempt\n");
-        assert!(!ws.root.join("continued-without-tools").exists(), "the owned child was stopped at the failed init");
-        assert_eq!(rx.try_iter().filter(|e| matches!(e, RunEvent::Agent(AgentEvent::TurnDone { .. }))).count(), 1);
-    }
-
-    #[cfg(unix)]
     /// A plain CLI's non-zero exit is retried by resuming the session it saved.
     #[test]
     fn a_plain_nonzero_cli_exit_resumes_its_saved_session() {
@@ -1453,13 +1422,13 @@ mod typed_retries {
         worker.tx = tx;
         let mut cli = executable_cli(
             &ws,
-            "claude-code",
+            "antigravity",
             concat!(
-                "#!/bin/sh\ncat >> prompts\nprintf '\\n' >> prompts\nprintf 'attempt\\n' >> attempts\n",
-                "case \" $* \" in *\" --resume interrupted-session \"*)\n",
-                "printf '%s\\n' '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Built after the interruption\"}]}}'\n",
-                "printf '%s\\n' '{\"type\":\"result\",\"is_error\":false,\"result\":\"Built after the interruption\"}'\nexit 0;; esac\n",
-                "printf '%s\\n' '{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"interrupted-session\"}'\nexit 1\n"
+                "#!/bin/sh\nif [ \"$1\" = \"--help\" ]; then echo \"--output-format stream-json\"; exit 0; fi\nprintf '%s\\n' \"$@\" >> args\nprintf '%s\\n' --- >> args\nprintf 'attempt\\n' >> attempts\n",
+                "case \" $* \" in *\" --conversation interrupted-session \"*)\n",
+                "printf '%s\\n' '{\"event\":\"step_update\",\"step_update\":{\"step_type\":\"agent_response\",\"text_delta\":\"Built after the interruption\",\"conversation_id\":\"interrupted-session\"}}'\n",
+                "printf '%s\\n' '{\"event\":\"result\",\"result\":{\"status\":\"SUCCESS\",\"usage\":{\"input_tokens\":5,\"output_tokens\":5}}}'\nexit 0;; esac\n",
+                "printf '%s\\n' '{\"event\":\"init\",\"conversation_id\":\"interrupted-session\"}'\nexit 1\n"
             ),
         );
         let mut waits = Vec::new();
@@ -1470,32 +1439,12 @@ mod typed_retries {
         assert_eq!(std::fs::read_to_string(ws.root.join("attempts")).unwrap(), "attempt\nattempt\n", "a plain nonzero exit must resume the reported session");
         assert_eq!(result.unwrap(), "Built after the interruption");
         assert_eq!(waits, [30]);
-        assert_eq!(std::fs::read_to_string(ws.root.join("prompts")).unwrap(), format!("Make a notes app\n{}\n", crate::failure::CONTINUE_TURN));
+        let sent = std::fs::read_to_string(ws.root.join("args")).unwrap();
+        assert!(sent.contains(crate::failure::CONTINUE_TURN) && sent.contains("--conversation"), "{sent}");
         assert_eq!(cli.session_id().as_deref(), Some("interrupted-session"));
         assert!(cli.last_failure().is_none(), "successful recovery clears the process failure");
         assert!(!cli.is_busy());
         assert_eq!(rx.try_iter().filter(|e| matches!(e, RunEvent::Agent(AgentEvent::TurnDone { .. }))).count(), 2);
-    }
-
-    #[cfg(unix)]
-    /// A typed setup error is reported ahead of a non-zero exit.
-    #[test]
-    fn typed_cli_setup_errors_take_precedence_over_a_nonzero_exit() {
-        for (code, kind) in
-            [("authentication_failed", FailureKind::Authentication), ("billing_error", FailureKind::Billing), ("model_not_found", FailureKind::Configuration)]
-        {
-            let dir = tempfile::tempdir().unwrap();
-            let mut ws = Workspace::create(dir.path(), "x", "Build a thing", TargetRef::None).unwrap();
-            let mut worker = check_worker(&ws, false);
-            let error = json!({"type":"assistant","error":code,"message":{"content":[{"type":"text","text":"Please retry in 1s."}]}});
-            let script = format!("#!/bin/sh\ncat >/dev/null\nprintf 'attempt\\n' >> attempts\nprintf '%s\\n' '{error}'\nexit 1\n");
-            let mut cli = executable_cli(&ws, "claude-code", &script);
-            let result = worker.turn_with_wait(&mut ws, &mut cli, "Make a notes app", true, None, |_, _| panic!("typed setup failures must not retry"));
-            assert!(result.is_err(), "{kind:?}");
-            assert_eq!(cli.last_failure().unwrap().kind, kind);
-            assert_eq!(std::fs::read_to_string(ws.root.join("attempts")).unwrap(), "attempt\n");
-            assert!(!cli.is_busy());
-        }
     }
 
     #[cfg(unix)]
@@ -2566,8 +2515,8 @@ mod picking_up_a_build {
     /// request had been carried out.
     #[test]
     fn a_follow_up_the_builder_never_received_ends_with_a_problem_in_the_feed() {
-        struct ClaudeLike;
-        impl crate::cli_agents::AgentAdapter for ClaudeLike {
+        struct GeminiLike;
+        impl crate::cli_agents::AgentAdapter for GeminiLike {
             fn ids(&self) -> &'static [&'static str] {
                 &["stand-in"]
             }
@@ -2575,12 +2524,12 @@ mod picking_up_a_build {
                 vec![cx.prompt.to_string()]
             }
             fn parse(&self, p: &mut crate::cli_agents::StreamParser, v: &Value) -> Vec<AgentEvent> {
-                crate::cli_agents::AgentAdapter::parse(&crate::cli_agents::adapters::ClaudeCode::default(), p, v)
+                crate::cli_agents::AgentAdapter::parse(&crate::cli_agents::adapters::GeminiCli, p, v)
             }
         }
         let b = bench();
         let ws = worked_on(&b);
-        let empty = r#"{"type":"result","subtype":"success","is_error":false,"num_turns":1,"result":"","session_id":"s1","usage":{"input_tokens":0,"output_tokens":0}}"#;
+        let empty = r#"{"type":"result","status":"success","stats":{"input_tokens":0,"output_tokens":0},"session_id":"s1"}"#;
         let agent = b.prompts.parent().unwrap().join("agent.sh");
         std::fs::write(
             &agent,
@@ -2588,7 +2537,7 @@ mod picking_up_a_build {
         )
         .unwrap();
         let mut adapters = crate::cli_agents::AgentAdapters::built_in();
-        adapters.register(Arc::new(ClaudeLike));
+        adapters.register(Arc::new(GeminiLike));
         let (ok, feed) = try_with(&b, &ws, RunOptions { adapters, message: Some("Make the buttons blue".into()), ..RunOptions::default() });
         assert!(!ok, "{feed:?}");
         assert_eq!(prompts_given(&b), 2, "sent once more, and only once");
@@ -3127,7 +3076,7 @@ mod picking_up_a_build {
     fn another_agents_session_is_not_continued() {
         let b = bench();
         let mut ws = worked_on(&b);
-        ws.manifest.agent_session_by = Some("claude-code".into());
+        ws.manifest.agent_session_by = Some("opencode".into());
         ws.save().unwrap();
         let (ok, feed) = try_it(&b, &ws);
         assert!(ok, "{feed:?}");
@@ -3167,7 +3116,7 @@ mod picking_up_a_build {
         }
     }
 
-    /// A resumable stand-in that keeps a handoff, as Claude Code's kept session gives one.
+    /// A resumable stand-in that keeps a handoff from its kept session.
     struct HandingOverStandIn {
         seen: Arc<craft_anything_platform::sync::Mutex<Vec<Option<String>>>>,
     }
@@ -3542,67 +3491,6 @@ mod picking_up_a_build {
         }
     }
 
-    /// R2.9: a saved Claude `--resume` or `--continue` that would reuse the project's Deep session
-    /// is refused in Clean room; other agents' sessions, other ids, Deep runs and unrelated
-    /// arguments are left alone.
-    #[test]
-    fn a_saved_deep_session_in_claude_arguments_is_refused_in_clean_room() {
-        let d = tempfile::tempdir().unwrap();
-        let mut ws = Workspace::create(d.path(), "x", "A thing", TargetRef::None).unwrap();
-        ws.manifest.agent_session = Some("deep".into());
-        ws.manifest.agent_session_deep = Some(true);
-        let args = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert!(refuse_deep_session_reuse_in_clean_room(&ws, "claude-code", &args(&["--resume", "deep"]), false).is_err());
-        assert!(refuse_deep_session_reuse_in_clean_room(&ws, "claude-code", &args(&["--resume=deep"]), false).is_err());
-        assert!(refuse_deep_session_reuse_in_clean_room(&ws, "claude-code", &args(&["-r", "deep"]), false).is_err());
-        assert!(refuse_deep_session_reuse_in_clean_room(&ws, "claude-code", &args(&["--resume", "other"]), false).is_ok());
-        assert!(refuse_deep_session_reuse_in_clean_room(&ws, "claude-code", &args(&["--resume", "deep"]), true).is_ok());
-        assert!(
-            refuse_deep_session_reuse_in_clean_room(&ws, "claude-code", &args(&["--resume", "other", "--resume", "deep"]), false).is_err(),
-            "any saved resume is checked"
-        );
-        assert!(refuse_deep_session_reuse_in_clean_room(&ws, "claude-code", &args(&["--continue"]), false).is_err());
-        assert!(refuse_deep_session_reuse_in_clean_room(&ws, "claude-code", &args(&["-c"]), false).is_err());
-        assert!(refuse_deep_session_reuse_in_clean_room(&ws, "claude-code", &args(&["--continue"]), true).is_ok());
-        assert!(refuse_deep_session_reuse_in_clean_room(&ws, "codex", &args(&["--resume", "deep"]), false).is_ok(), "only Claude's flag is checked");
-        ws.manifest.agent_session_by = Some("codex".into());
-        assert!(
-            refuse_deep_session_reuse_in_clean_room(&ws, "claude-code", &args(&["--resume", "deep"]), false).is_ok(),
-            "another agent's session isn't Claude's"
-        );
-        ws.manifest.agent_session_by = None;
-        ws.manifest.agent_session_deep = None;
-        assert!(refuse_deep_session_reuse_in_clean_room(&ws, "claude-code", &args(&["--resume", "deep"]), false).is_err(), "a legacy session counts as Deep");
-    }
-
-    /// R2.9: the build path itself refuses a saved Deep resume in Clean room and allows it in
-    /// Deep, so removing the guard from `agent_spec` fails this test.
-    #[test]
-    fn the_build_path_refuses_a_saved_deep_resume_in_clean_room() {
-        let d = tempfile::tempdir().unwrap();
-        let mut ws = Workspace::create(d.path(), "x", "A thing", TargetRef::None).unwrap();
-        ws.manifest.agent_session = Some("deep".into());
-        ws.manifest.agent_session_by = Some("claude-code".into());
-        ws.manifest.agent_session_deep = Some(true);
-        ws.save().unwrap();
-        let entry = crate::BackendEntry {
-            config: crate::BackendConfig {
-                name: "Claude".into(),
-                kind: BackendKind::AgentCli,
-                model: "claude-code".into(),
-                base_url: None,
-                ssh_host: None,
-                enabled: true,
-            },
-            options: crate::BackendOptions { args: vec!["--resume".into(), "deep".into()], ..Default::default() },
-        };
-        let clean = check_worker(&ws, false);
-        let err = clean.agent_spec(&ws, &entry, &RunOptions::default()).unwrap_err();
-        assert!(err.message.contains("saved in Deep mode"), "{}", err.message);
-        let deep = check_worker(&ws, true);
-        assert!(deep.agent_spec(&ws, &entry, &RunOptions::default()).is_ok(), "a Deep run may resume its session");
-    }
-
     /// Add the local API backend the transcript tests start.
     fn local_api(b: &Bench) {
         b.hub
@@ -3860,7 +3748,7 @@ mod picking_up_a_build {
 fn just_ask_is_told_to_the_builder_shortly_and_cut_on_a_character() {
     use craft_anything_engine::questions::AskedQuestion;
     assert_eq!(super::just_asked(&[]), "", "nothing asked, nothing added");
-    let q = |n: usize, answer: String| AskedQuestion::new(format!("question {n}"), answer, true, "Claude".into(), None, 0);
+    let q = |n: usize, answer: String| AskedQuestion::new(format!("question {n}"), answer, true, "Gemini".into(), None, 0);
     let mut asked: Vec<_> = (0..7).map(|n| q(n, "short".into())).collect();
     asked.push(q(7, "é".repeat(3000)));
     let told = super::just_asked(&asked);
@@ -3869,7 +3757,7 @@ fn just_ask_is_told_to_the_builder_shortly_and_cut_on_a_character() {
     assert!(told.contains("A: short\n"), "a short one isn't marked as cut");
     // The most a person can ask, five times over, still leaves room on a Windows command line, which
     // counts UTF-16 units: an emoji is two.
-    let longest: Vec<_> = (0..5).map(|_| AskedQuestion::new("😀".repeat(4000), "😀".repeat(100_000), true, "Claude".into(), None, 0)).collect();
+    let longest: Vec<_> = (0..5).map(|_| AskedQuestion::new("😀".repeat(4000), "😀".repeat(100_000), true, "Gemini".into(), None, 0)).collect();
     assert!(super::just_asked(&longest).encode_utf16().count() < 20_000);
 }
 
@@ -4351,9 +4239,9 @@ fn a_coding_agents_builder_gets_the_projects_command_limit() {
     let mut ws = Workspace::create(d.path(), "x", "A thing", craft_anything_engine::workspace::TargetRef::None).unwrap();
     let entry = crate::BackendEntry {
         config: crate::BackendConfig {
-            name: "Claude".into(),
+            name: "OpenCode".into(),
             kind: crate::BackendKind::AgentCli,
-            model: "claude-code".into(),
+            model: "opencode".into(),
             base_url: None,
             ssh_host: None,
             enabled: true,
@@ -5011,7 +4899,7 @@ fn preparing_the_builders_agent_does_not_lock_up() {
         config: crate::BackendConfig {
             name: "x".into(),
             kind: crate::BackendKind::AgentCli,
-            model: "claude-code".into(),
+            model: "opencode".into(),
             base_url: None,
             ssh_host: None,
             enabled: true,
@@ -5268,7 +5156,7 @@ fn a_stopped_check_does_not_wait_for_a_busy_session() {
     assert!(took < Duration::from_secs(20), "the stop waited {took:?} for the session");
 }
 
-/// A builder that reads one decompiled function (by its MCP name, as Claude Code calls it) and ends
+/// A builder that reads one decompiled function (by its MCP name) and ends
 /// its turn.
 struct Decompiles {
     events: Vec<AgentEvent>,
@@ -5784,18 +5672,18 @@ fn reattaching_keeps_the_projects_saved_settings() {
     let session = craft_anything_engine::testing::session();
     let d = tempfile::tempdir().unwrap();
     let folder = d.path().join("mine");
-    let mut ws = project::new_project(&session.settings, "-", "Initial app", project::Place::At(&folder, None), None, false, Some("Claude")).unwrap();
+    let mut ws = project::new_project(&session.settings, "-", "Initial app", project::Place::At(&folder, None), None, false, Some("Gemini")).unwrap();
     ws.set_person(|m| {
         m.asset_budget_usd = 42.0;
         m.generate_assets = true;
-        m.builder = Some("Claude".into());
+        m.builder = Some("Gemini".into());
     })
     .unwrap();
     ws.manifest.stack = "Godot".into();
     ws.save().unwrap();
 
     let reattached = project::new_project(&session.settings, "-", "Add a jump", project::Place::At(&folder, None), Some("unity"), false, None).unwrap();
-    assert_eq!(reattached.manifest.builder.as_deref(), Some("Claude"), "the saved builder is kept");
+    assert_eq!(reattached.manifest.builder.as_deref(), Some("Gemini"), "the saved builder is kept");
     assert_eq!(reattached.manifest.asset_budget_usd, 42.0, "the saved asset budget is kept");
     assert!(reattached.manifest.generate_assets, "the saved asset setting is kept");
     assert_eq!(reattached.manifest.stack, "Godot", "the saved stack is kept");
@@ -5816,9 +5704,9 @@ fn a_new_project_gets_the_settings_it_started_with() {
     let session = craft_anything_engine::testing::session();
     let d = tempfile::tempdir().unwrap();
     let folder = d.path().join("new");
-    let ws = project::new_project(&session.settings, "-", "A game", project::Place::At(&folder, None), Some("godot"), true, Some("Claude")).unwrap();
+    let ws = project::new_project(&session.settings, "-", "A game", project::Place::At(&folder, None), Some("godot"), true, Some("Gemini")).unwrap();
     assert_eq!(ws.manifest.stack, "Godot", "the picked stack is written");
-    assert_eq!(ws.manifest.builder.as_deref(), Some("Claude"), "the picked builder is written");
+    assert_eq!(ws.manifest.builder.as_deref(), Some("Gemini"), "the picked builder is written");
     assert!(ws.manifest.generate_assets, "the asset choice is written");
     assert_eq!(ws.manifest.asset_budget_usd, session.settings.assets.budget(), "the budget comes from settings");
     let limit = ws.manifest.build_budget();
@@ -6087,18 +5975,18 @@ fn a_project_is_built_by_the_ai_it_was_started_with_while_that_one_is_on() {
     use crate::{AiConfig, BackendConfig, BackendEntry, BackendKind};
     let d = tempfile::tempdir().unwrap();
     let mut ws = Workspace::create(d.path(), "Notes", "A notes app", TargetRef::None).unwrap();
-    ws.manifest.builder = Some("Codex".into());
+    ws.manifest.builder = Some("Kimi".into());
     let mut cfg = AiConfig::default();
-    for (name, enabled) in [("Claude Code", true), ("Codex", true)] {
+    for (name, enabled) in [("Gemini", true), ("Kimi", true)] {
         let c = BackendConfig { name: name.into(), kind: BackendKind::AgentCli, model: String::new(), base_url: None, ssh_host: None, enabled };
         cfg.upsert(BackendEntry { config: c, options: Default::default() });
     }
-    assert_eq!(super::project_builder(&cfg, &ws), Some("Codex"));
-    assert_eq!(builder_backend(&cfg, super::project_builder(&cfg, &ws)).unwrap().config.name, "Codex");
+    assert_eq!(super::project_builder(&cfg, &ws), Some("Kimi"));
+    assert_eq!(builder_backend(&cfg, super::project_builder(&cfg, &ws)).unwrap().config.name, "Kimi");
     // Turned off (or removed): the default builds it instead of failing.
-    cfg.backends.iter_mut().for_each(|b| b.config.enabled = b.config.name != "Codex");
+    cfg.backends.iter_mut().for_each(|b| b.config.enabled = b.config.name != "Kimi");
     assert_eq!(super::project_builder(&cfg, &ws), None);
-    assert_eq!(builder_backend(&cfg, super::project_builder(&cfg, &ws)).unwrap().config.name, "Claude Code");
+    assert_eq!(builder_backend(&cfg, super::project_builder(&cfg, &ws)).unwrap().config.name, "Gemini");
 }
 
 /// The headless surfaces (CLI, MCP, a question) use the same replacement report as the app.
@@ -6107,55 +5995,49 @@ fn a_saved_builder_that_is_off_or_gone_is_named_for_headless_starts() {
     use crate::{AiConfig, BackendConfig, BackendEntry, BackendKind};
     let d = tempfile::tempdir().unwrap();
     let mut ws = Workspace::create(d.path(), "Notes", "A notes app", TargetRef::None).unwrap();
-    ws.manifest.builder = Some("Codex".into());
+    ws.manifest.builder = Some("Kimi".into());
     let mut cfg = AiConfig::default();
-    for (name, enabled) in [("Claude Code", true), ("Codex", true)] {
+    for (name, enabled) in [("Gemini", true), ("Kimi", true)] {
         let c = BackendConfig { name: name.into(), kind: BackendKind::AgentCli, model: String::new(), base_url: None, ssh_host: None, enabled };
         cfg.upsert(BackendEntry { config: c, options: Default::default() });
     }
     assert_eq!(super::builder_replacement(&cfg, &ws, None), None, "an enabled saved builder is not a replacement");
-    assert_eq!(super::builder_replacement(&cfg, &ws, Some("Codex")), None, "an explicit name is never a replacement");
+    assert_eq!(super::builder_replacement(&cfg, &ws, Some("Kimi")), None, "an explicit name is never a replacement");
 
-    cfg.backends.iter_mut().for_each(|b| b.config.enabled = b.config.name != "Codex");
+    cfg.backends.iter_mut().for_each(|b| b.config.enabled = b.config.name != "Kimi");
     let r = super::builder_replacement(&cfg, &ws, None).expect("a turned-off saved builder is replaced");
-    assert_eq!((r.saved.as_str(), r.used.as_str()), ("Codex", "Claude Code"));
+    assert_eq!((r.saved.as_str(), r.used.as_str()), ("Kimi", "Gemini"));
     let notice = super::replaced_builder_notice(&r.saved, &r.used);
-    assert!(notice.contains("Codex") && notice.contains("Claude Code") && notice.contains("instead"), "{notice}");
+    assert!(notice.contains("Kimi") && notice.contains("Gemini") && notice.contains("instead"), "{notice}");
 
     ws.manifest.builder = Some("Gone".into());
     let r = super::builder_replacement(&cfg, &ws, None).expect("a removed saved builder is replaced");
-    assert_eq!((r.saved.as_str(), r.used.as_str()), ("Gone", "Claude Code"));
+    assert_eq!((r.saved.as_str(), r.used.as_str()), ("Gone", "Gemini"));
 }
 
-/// A question answered by the default AI still says which saved builder it replaced.
-#[cfg(unix)]
 #[test]
 fn a_question_names_a_replaced_saved_builder() {
-    use std::os::unix::fs::PermissionsExt;
+    let reply = crate::tests::chat_sse(&[
+        serde_json::json!({"choices":[{"delta":{"content":"In app/src."}}]}),
+        serde_json::json!({"choices":[{"delta":{},"finish_reason":"stop"}]}),
+    ]);
+    let (url, _) = crate::tests::mock(vec![(200, "text/event-stream", reply)]);
     let d = tempfile::tempdir().unwrap();
-    let script = d.path().join("claude");
-    std::fs::write(
-        &script,
-        "#!/bin/sh\ncat >/dev/null\nprintf '%s\\n' '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"In app/src.\"}]}}'\nprintf '%s\\n' '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"num_turns\":1}'\n",
-    )
-    .unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     let engine = std::sync::Arc::new(Engine::new(craft_anything_engine::testing::session()));
     let hub = crate::AiHub::with_stores(engine, d.path().join("config.toml"), crate::KeyStore::file_only(d.path().join("keys.toml")));
     let mut settings = craft_anything_engine::testing::session().settings;
     settings.ai = toml::from_str(&format!(
-        "[[backends]]\nname = \"Off\"\nkind = \"anthropic\"\nmodel = \"claude-test\"\nenabled = false\n\n[[backends]]\nname = \"Claude\"\nkind = \"agent_cli\"\nmodel = \"claude-code\"\ncommand = \"{}\"\nenabled = true\n",
-        script.display()
+        "[[backends]]\nname = \"Off\"\nkind = \"openai_compatible\"\nmodel = \"test\"\nenabled = false\n\n[[backends]]\nname = \"Local\"\nkind = \"openai_compatible\"\nmodel = \"test\"\nbase_url = \"{url}/v1\"\nenabled = true\n",
     ))
     .unwrap();
     let mut ws = Workspace::create(d.path(), "Notes", "A notes app", TargetRef::None).unwrap();
     ws.set_person(|m| m.builder = Some("Off".into())).unwrap();
     let answered = super::question::ask(&hub, &settings, None, &ws, "where is it?", None, &CancelToken::default()).unwrap();
-    assert_eq!(answered.backend, "Claude");
+    assert_eq!(answered.backend, "Local");
     let notice = answered.builder_notice.as_deref().unwrap_or_default();
-    assert_eq!(notice, "The AI chosen for this project (Off) is turned off or no longer set up. Claude builds instead.");
+    assert_eq!(notice, "The AI chosen for this project (Off) is turned off or no longer set up. Local builds instead.");
     let response = serde_json::to_value(&answered).unwrap();
-    assert_eq!(response["builder_replacement"], serde_json::json!({"saved": "Off", "used": "Claude"}));
+    assert_eq!(response["builder_replacement"], serde_json::json!({"saved": "Off", "used": "Local"}));
 }
 
 /// #3102: a question can go to another AI than the project's builder, so an agent that can't be
@@ -6189,141 +6071,20 @@ fn a_question_goes_to_the_ai_named_for_it_instead_of_the_builder() {
 fn a_named_backend_that_is_off_or_unknown_is_refused() {
     use crate::{AiConfig, BackendConfig, BackendEntry, BackendKind};
     let mut cfg = AiConfig::default();
-    for (name, enabled) in [("Claude Code", true), ("Codex", false)] {
+    for (name, enabled) in [("Gemini", true), ("Kimi", false)] {
         let c = BackendConfig { name: name.into(), kind: BackendKind::AgentCli, model: String::new(), base_url: None, ssh_host: None, enabled };
         cfg.upsert(BackendEntry { config: c, options: Default::default() });
     }
-    assert_eq!(builder_backend(&cfg, Some("Claude Code")).unwrap().config.name, "Claude Code");
+    assert_eq!(builder_backend(&cfg, Some("Gemini")).unwrap().config.name, "Gemini");
 
-    let off = builder_backend(&cfg, Some("Codex")).unwrap_err();
+    let off = builder_backend(&cfg, Some("Kimi")).unwrap_err();
     assert_eq!(off.code, ErrorCode::BadSettings);
-    assert!(off.message.contains("Codex") && off.message.contains("turned off"), "{off:?}");
+    assert!(off.message.contains("Kimi") && off.message.contains("turned off"), "{off:?}");
     assert!(off.remediation.as_deref().is_some_and(|r| r.contains("Turn it on")), "{off:?}");
 
     let unknown = builder_backend(&cfg, Some("No Such AI")).unwrap_err();
     assert!(unknown.message.contains("No AI backend named"), "{unknown:?}");
     assert!(unknown.remediation.as_deref().is_some_and(|r| r.contains("ai list")), "{unknown:?}");
-}
-
-/// #446: a project copied from another computer keeps the id of a Claude Code session that lives
-/// only there. The builder (a stand-in that answers like Claude Code 2.1) can't resume it, so the
-/// turn starts a new session from the brief and what's in app/, and keeps the new id.
-#[cfg(unix)]
-#[test]
-fn a_session_left_on_another_computer_starts_a_new_one_from_the_project() {
-    use std::os::unix::fs::PermissionsExt;
-    let d = tempfile::tempdir().unwrap();
-    let mut ws = Workspace::create(d.path(), "Notes", "A notes app", TargetRef::None).unwrap();
-    ws.manifest.agent_session = Some("39b5b312-5678-1234-961c-32112666ffab".into());
-    ws.manifest.last_reply = "Built a notes app with a sidebar.".into();
-    ws.save().unwrap();
-    let bin = tempfile::tempdir().unwrap();
-    let program = bin.path().join("claude");
-    let missing = r#"{"type":"result","subtype":"error_during_execution","is_error":true,"num_turns":0,"session_id":"39b5b312-5678-1234-961c-32112666ffab","errors":["No conversation found with session ID: 39b5b312-5678-1234-961c-32112666ffab"]}"#;
-    let fresh = r#"{"type":"system","subtype":"init","session_id":"new-1"}
-{"type":"assistant","message":{"content":[{"type":"text","text":"Carried on: %s"}]}}
-{"type":"result","subtype":"success","is_error":false,"num_turns":1,"session_id":"new-1"}
-"#;
-    // Like Claude Code: `--resume` of a session it doesn't have fails at once; otherwise it starts
-    // one. It keeps what it was sent, so the test can read the new session's first message.
-    let script = format!(
-        "#!/bin/sh\ncase \" $* \" in *\" --resume \"*) cat >/dev/null; echo '{missing}'; echo 'No conversation found' >&2; exit 1;; esac\ncat > \"$0.last\"\nprintf '{fresh}' yes\n"
-    );
-    std::fs::write(&program, script).unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let config =
-        crate::BackendConfig { name: "Claude".into(), kind: BackendKind::AgentCli, model: "claude-code".into(), base_url: None, ssh_host: None, enabled: true };
-    let options = crate::config::BackendOptions { command: Some(program.display().to_string()), ..Default::default() };
-    let spec = crate::cli_agents::CliSpec { resume: ws.manifest.agent_session.clone(), ..crate::cli_agents::CliSpec::new(config, options, false, None) };
-    let mut agent = crate::cli_agents::CliConversation::new(spec);
-    let (tx, rx) = std::sync::mpsc::channel();
-    let mut w = Worker {
-        wake: Default::default(),
-        engine: Arc::new(Engine::new(craft_anything_engine::testing::session())),
-        tx,
-        stop: CancelToken::default(),
-        preview: Arc::default(),
-        seen: HashSet::new(),
-        inbox: Inbox::new(ws.inbox_dir()),
-        editor: None,
-        notes: Arc::default(),
-        feed: Arc::new(Mutex::new(feed::FeedLog::open(&ws))),
-        keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
-        kept_checks: Mutex::default(),
-        long_step: Default::default(),
-        spend: Default::default(),
-        gate: None,
-        assets: false,
-        usage: None,
-        self_check: None,
-        reset_progress_after_notes: false,
-        taken_in_turn: Vec::new(),
-    };
-    let first = resumed_elsewhere("THE BRIEF", &ws.manifest.last_reply, None);
-    let reply = w.turn(&mut ws, &mut agent, "The person asks: make it blue", true, Some(first)).unwrap();
-    assert_eq!(reply.trim(), "Carried on: yes");
-    let sent = std::fs::read_to_string(bin.path().join("claude.last")).unwrap();
-    assert!(
-        sent.starts_with("THE BRIEF") && sent.contains("already under way") && sent.contains("app/") && sent.contains("notes app with a sidebar"),
-        "{sent}"
-    );
-    assert_eq!(ws.manifest.agent_session.as_deref(), Some("new-1"), "the new session is the one kept");
-    assert_eq!(Workspace::open(&ws.root).unwrap().manifest.agent_session.as_deref(), Some("new-1"));
-    let events: Vec<RunEvent> = rx.try_iter().collect();
-    assert!(!events.iter().any(|e| matches!(e, RunEvent::Agent(AgentEvent::Error { .. }))), "nothing failed, as far as the person can see: {events:?}");
-    assert!(
-        events.iter().any(|e| matches!(e, RunEvent::Step { text, .. } if text.contains("isn't on this computer"))),
-        "but they're told why it starts afresh"
-    );
-}
-
-/// Without anything to start a new session from, the run stops and says why, and the id it
-/// couldn't find is forgotten so the next run starts afresh.
-#[cfg(unix)]
-#[test]
-fn a_missing_session_with_nothing_to_start_from_is_said_plainly() {
-    use std::os::unix::fs::PermissionsExt;
-    let d = tempfile::tempdir().unwrap();
-    let mut ws = Workspace::create(d.path(), "Notes", "A notes app", TargetRef::None).unwrap();
-    ws.manifest.agent_session = Some("gone".into());
-    let bin = tempfile::tempdir().unwrap();
-    let program = bin.path().join("claude");
-    let missing = r#"{"type":"result","subtype":"error_during_execution","is_error":true,"num_turns":0,"session_id":"gone","errors":["No conversation found with session ID: gone"]}"#;
-    std::fs::write(&program, format!("#!/bin/sh\ncat >/dev/null\necho '{missing}'\nexit 1\n")).unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let config =
-        crate::BackendConfig { name: "Claude".into(), kind: BackendKind::AgentCli, model: "claude-code".into(), base_url: None, ssh_host: None, enabled: true };
-    let options = crate::config::BackendOptions { command: Some(program.display().to_string()), ..Default::default() };
-    let spec = crate::cli_agents::CliSpec { resume: Some("gone".into()), ..crate::cli_agents::CliSpec::new(config, options, false, None) };
-    let mut agent = crate::cli_agents::CliConversation::new(spec);
-    let (tx, _rx) = std::sync::mpsc::channel();
-    let mut w = Worker {
-        wake: Default::default(),
-        engine: Arc::new(Engine::new(craft_anything_engine::testing::session())),
-        tx,
-        stop: CancelToken::default(),
-        preview: Arc::default(),
-        seen: HashSet::new(),
-        inbox: Inbox::new(ws.inbox_dir()),
-        editor: None,
-        notes: Arc::default(),
-        feed: Arc::new(Mutex::new(feed::FeedLog::open(&ws))),
-        keys: crate::KeyStore::file_only(ws.root.join("keys.toml")),
-        kept_checks: Mutex::default(),
-        long_step: Default::default(),
-        spend: Default::default(),
-        gate: None,
-        assets: false,
-        usage: None,
-        self_check: None,
-        reset_progress_after_notes: false,
-        taken_in_turn: Vec::new(),
-    };
-    let e = w
-        .turn_with_wait(&mut ws, &mut agent, "Carry on.", true, None, |_, _| panic!("a missing session without a fresh start must not be retried"))
-        .unwrap_err();
-    assert!(e.message.contains("isn't on this computer"), "{e:?}");
-    assert!(ws.manifest.agent_session.is_none());
 }
 
 /// #451: after each turn the project keeps a copy of the builder's session, and a new session on
@@ -6342,9 +6103,16 @@ fn the_builders_conversation_travels_with_the_project() {
         fn session_file(&self, id: &str) -> Option<PathBuf> {
             Some(self.0.join(format!("{id}.jsonl"))).filter(|p| p.is_file())
         }
-        /// Read back as Claude Code's are.
-        fn handoff(&self, saved: &str, max: usize) -> Option<String> {
-            crate::cli_agents::adapters::claude_handoff(saved, max)
+        fn handoff(&self, saved: &str, _max: usize) -> Option<String> {
+            let mut out = Vec::new();
+            for line in saved.lines() {
+                if let Some(t) = line.strip_prefix("Q: ") {
+                    out.push(format!("Takumi Anything asked you: {t}"));
+                } else if let Some(t) = line.strip_prefix("A: ") {
+                    out.push(format!("You answered: {t}"));
+                }
+            }
+            (!out.is_empty()).then(|| out.join("\n\n"))
         }
         /// Put back into the stand-in store, never over one that's there.
         fn restore_session(&self, id: &str, saved: &[u8], _cwd: &Path) -> Result<bool, ToolError> {
@@ -6358,14 +6126,7 @@ fn the_builders_conversation_travels_with_the_project() {
     let d = tempfile::tempdir().unwrap();
     let mut ws = Workspace::create(d.path(), "Notes", "A notes app", TargetRef::None).unwrap();
     let store = tempfile::tempdir().unwrap();
-    let session = [
-        serde_json::json!({"type":"user","message":{"content":"Make a notes app."}}),
-        serde_json::json!({"type":"assistant","message":{"content":[{"type":"text","text":"Built it with a sidebar."}]}}),
-    ]
-    .iter()
-    .map(|v| v.to_string())
-    .collect::<Vec<_>>()
-    .join("\n");
+    let session = "Q: Make a notes app.\nA: Built it with a sidebar.".to_string();
     std::fs::write(store.path().join("s-1.jsonl"), &session).unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
     let w = Worker {
@@ -6430,8 +6191,8 @@ fn the_builders_conversation_travels_with_the_project() {
 /// which reads as if the person never did.
 #[test]
 fn a_sign_in_that_stopped_working_is_called_that() {
-    assert_eq!(not_signed_in("claude-code", false), "Claude Code isn't signed in on this computer.");
-    assert_eq!(not_signed_in("claude-code", true), "Claude Code's sign-in on this computer has expired or was signed out.");
+    assert_eq!(not_signed_in("gemini-cli", false), "Gemini CLI isn't signed in on this computer.");
+    assert_eq!(not_signed_in("gemini-cli", true), "Gemini CLI's sign-in on this computer has expired or was signed out.");
 }
 
 /// #2890: a Ghidra with no decompiler program for this computer answers nothing, so the builder
@@ -6995,22 +6756,27 @@ fn a_cancelled_notes_step_is_logged_apart_from_a_failed_status_save() {
     }
 }
 
-/// R5.3: a signed-out remote Claude Code stops before its first turn, as locally; a Codex status
-/// can't see another provider's key, so a signed-out Codex leaves the error to its run.
 #[test]
-fn a_remote_signed_out_claude_build_stops_before_it_starts_but_codex_does_not() {
-    use crate::cli_agents::AgentAdapters;
-    let adapters = AgentAdapters::built_in();
+fn a_remote_signed_out_error_follows_the_adapters_block_setting() {
+    struct Blocks;
+    impl crate::cli_agents::AgentAdapter for Blocks {
+        fn ids(&self) -> &'static [&'static str] {
+            &["blocks"]
+        }
+        fn args(&self, _cx: &crate::cli_agents::ArgsCx) -> Vec<String> {
+            Vec::new()
+        }
+        fn remote_signed_out_blocks(&self) -> bool {
+            true
+        }
+        fn remote_sign_in_fix(&self, _host: &str, _program: &str, _options: &crate::BackendOptions) -> Option<String> {
+            Some("sign in".into())
+        }
+    }
     let status = |signed_in| crate::SignIn { signed_in, ..Default::default() };
-    let claude = adapters.for_agent("claude-code");
     let options = crate::BackendOptions::default();
-    let error = super::remote_signed_out_error("claude-code", "box", "claude", &options, claude.as_ref(), &status(false)).expect("refused");
-    assert!(error.message.contains("Claude Code isn't signed in on box"), "{}", error.message);
-    assert!(error.remediation.unwrap_or_default().contains("auth login"));
-    assert!(super::remote_signed_out_error("claude-code", "box", "claude", &options, claude.as_ref(), &status(true)).is_none(), "a signed-in one goes on");
-    let codex = adapters.for_agent("codex");
-    assert!(
-        super::remote_signed_out_error("codex", "box", "codex", &options, codex.as_ref(), &status(false)).is_none(),
-        "Codex may use another provider's key"
-    );
+    let blocks = Blocks;
+    let error = super::remote_signed_out_error("blocks", "box", "agent", &options, &blocks, &status(false)).expect("refused");
+    assert!(error.message.contains("isn't signed in on box"), "{}", error.message);
+    assert!(super::remote_signed_out_error("blocks", "box", "agent", &options, &blocks, &status(true)).is_none(), "a signed-in one goes on");
 }

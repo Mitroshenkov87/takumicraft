@@ -708,9 +708,9 @@ mod tests {
     /// The worst case is the input at its dearer rate plus every output token allowed.
     #[test]
     fn the_worst_case_grows_with_input_and_output() {
-        let small = worst_case("claude-opus-5-5", 1_000, 1_000, &BTreeMap::new()).unwrap();
-        assert!(worst_case("claude-opus-5-5", 100_000, 1_000, &BTreeMap::new()).unwrap() > small);
-        assert!(worst_case("claude-opus-5-5", 1_000, 64_000, &BTreeMap::new()).unwrap() > small);
+        let small = worst_case("kimi-k3.1-pro", 1_000, 1_000, &BTreeMap::new()).unwrap();
+        assert!(worst_case("kimi-k3.1-pro", 100_000, 1_000, &BTreeMap::new()).unwrap() > small);
+        assert!(worst_case("kimi-k3.1-pro", 1_000, 64_000, &BTreeMap::new()).unwrap() > small);
         assert_eq!(worst_case("unpriced", 1, 1, &BTreeMap::new()), None);
     }
 }

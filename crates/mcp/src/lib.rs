@@ -36,10 +36,6 @@ pub const SERVER_NAME: &str = "takumi-anything";
 pub const DEFAULT_MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 /// Smallest budget accepted from the environment.
 pub const MIN_MAX_RESPONSE_BYTES: usize = 64 * 1024;
-/// The response budget for Claude Code, whose own limit on a tool's output is about 25k tokens by
-/// default (`MAX_MCP_OUTPUT_TOKENS`): a result carries its JSON twice (text and
-/// `structuredContent`), so 80 KB stays well inside it, and bigger results come back summary-first.
-pub const CLAUDE_CODE_RESPONSE_BYTES: usize = 80 * 1024;
 /// Longest accepted request line.
 const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 const RPC_LIMITS: craft_jsonrpc::Limits =
@@ -68,9 +64,6 @@ pub struct ServerOptions {
     /// Allow website capture tools (`web_site_capture`, `web_page_states_capture`) in restricted mode.
     pub allow_capture: bool,
     pub max_response_bytes: usize,
-    /// Lower the budget for a client known to take less (Claude Code), from its name in
-    /// `initialize`. Off when the budget was set explicitly.
-    pub budget_for_client: bool,
 }
 
 /// Tools that change the machine without an effect that says so.
@@ -93,7 +86,6 @@ impl Default for ServerOptions {
             allow_web: false,
             allow_capture: false,
             max_response_bytes: DEFAULT_MAX_RESPONSE_BYTES,
-            budget_for_client: true,
         }
     }
 }
@@ -127,7 +119,6 @@ impl ServerOptions {
         }
         if let Some(n) = lookup("CRAFT_ANYTHING_MCP_MAX_RESPONSE_BYTES").and_then(|v| v.trim().parse::<usize>().ok()) {
             o.max_response_bytes = n.max(MIN_MAX_RESPONSE_BYTES);
-            o.budget_for_client = false;
         }
         o
     }
@@ -332,11 +323,6 @@ impl Server {
     }
 
     fn initialize(&self, params: &Value) -> Value {
-        // Claude Code takes about 25k tokens of a tool's output; keep results inside it.
-        let client = params.pointer("/clientInfo/name").and_then(Value::as_str).unwrap_or_default().to_ascii_lowercase();
-        if self.opts.budget_for_client && client.starts_with("claude-code") {
-            self.budget.fetch_min(CLAUDE_CODE_RESPONSE_BYTES, std::sync::atomic::Ordering::SeqCst);
-        }
         let requested = params.get("protocolVersion").and_then(Value::as_str).unwrap_or_default();
         let version = PROTOCOL_VERSIONS.iter().find(|v| **v == requested).copied().unwrap_or(PROTOCOL_VERSIONS[0]);
         json!({

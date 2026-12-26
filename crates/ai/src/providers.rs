@@ -22,8 +22,7 @@ pub struct Provider {
 }
 
 /// The priced APIs we can talk to over an OpenAI-compatible endpoint. Pay-as-you-go services are
-/// offered only when their key is already set, like OpenAI and Anthropic, so nobody is advertised
-/// a service they cannot use.
+/// offered only when their key is already set, so nobody is advertised a service they cannot use.
 pub const PROVIDERS: &[Provider] = &[
     Provider {
         name: "Moonshot",
@@ -58,7 +57,7 @@ pub const PROVIDERS: &[Provider] = &[
         base_url: "https://api.groq.com/openai/v1",
         key_env: "GROQ_API_KEY",
         alt_key_env: None,
-        default_model: "openai/gpt-oss-120b",
+        default_model: "llama-3.3-70b-versatile",
         catalog_id: "groq",
     },
     Provider {
@@ -85,7 +84,7 @@ pub const PROVIDERS: &[Provider] = &[
         base_url: "https://api.fireworks.ai/inference/v1",
         key_env: "FIREWORKS_API_KEY",
         alt_key_env: None,
-        default_model: "accounts/fireworks/models/gpt-oss-120b",
+        default_model: "accounts/fireworks/models/deepseek-v3",
         catalog_id: "fireworks-ai",
     },
     Provider {
@@ -103,7 +102,7 @@ pub const PROVIDERS: &[Provider] = &[
         base_url: "https://router.requesty.ai/v1",
         key_env: "REQUESTY_API_KEY",
         alt_key_env: None,
-        default_model: "anthropic/claude-opus-5-5",
+        default_model: "moonshotai/kimi-k3.1-pro",
         catalog_id: "requesty",
     },
 ];
@@ -137,8 +136,6 @@ pub fn services() -> Vec<Service> {
     let mut out = vec![
         Service { name: "Your own server", kind: BackendKind::OpenaiCompatible, base_url: None, default_model: "", needs_address: true, key_env: None },
         named("OpenRouter", BackendKind::Openrouter, crate::openai::OPENROUTER_DEFAULT_MODEL),
-        named("OpenAI", BackendKind::Openai, crate::openai::OPENAI_DEFAULT_MODEL),
-        named("Anthropic native", BackendKind::Anthropic, crate::anthropic::DEFAULT_MODEL),
         named("Gemini", BackendKind::Gemini, crate::openai::GEMINI_DEFAULT_MODEL),
     ];
     out.extend(PROVIDERS.iter().map(|p| Service {
@@ -221,7 +218,7 @@ mod tests {
         names.dedup();
         assert_eq!(names.len(), all.len(), "two services share a name");
         assert!(all.iter().all(|s| s.kind != BackendKind::AgentCli));
-        assert_eq!(all.len(), 5 + PROVIDERS.len());
+        assert_eq!(all.len(), 3 + PROVIDERS.len());
         assert!(all.iter().skip(1).all(|s| !s.needs_address && !s.default_model.is_empty()));
     }
 

@@ -400,23 +400,6 @@ fn oversize_evidence_collapses_to_a_summary() {
     assert!(serde_json::to_string(&summary).unwrap().len() < serde_json::to_string(&resp).unwrap().len());
 }
 
-/// Claude Code takes about 25k tokens of a tool's output, so its connections get a smaller budget
-/// (bigger results come back summary-first); other clients and an explicit budget are left alone.
-#[test]
-fn claude_code_connections_get_a_budget_that_fits_its_limit() {
-    let server = |opts: ServerOptions| Server::new(Arc::new(Engine::new(craft_anything_engine::testing::session())), opts, Box::new(Buf::default()));
-    let hello = |name: &str| json!({"protocolVersion": PROTOCOL_VERSIONS[0], "clientInfo": {"name": name, "version": "1"}});
-    let s = server(ServerOptions::default());
-    s.handle_request("initialize", &hello("claude-code")).unwrap();
-    assert_eq!(s.budget(), CLAUDE_CODE_RESPONSE_BYTES);
-    let other = server(ServerOptions::default());
-    other.handle_request("initialize", &hello("some-editor")).unwrap();
-    assert_eq!(other.budget(), DEFAULT_MAX_RESPONSE_BYTES);
-    let set = server(ServerOptions { max_response_bytes: 500_000, budget_for_client: false, ..Default::default() });
-    set.handle_request("initialize", &hello("claude-code")).unwrap();
-    assert_eq!(set.budget(), 500_000, "an explicit budget wins");
-}
-
 /// #563: "Always for this project" on a consent card was dropped, so the same tool was asked about
 /// every time. It is remembered in the project, and a tool it was said for isn't asked again.
 #[test]
@@ -798,7 +781,7 @@ fn stdio_initialize_negotiation_and_client_budget_transcript() {
             )
         })
         .collect();
-    lines.push(req(99, "initialize", json!({"protocolVersion": "1999-01-01", "capabilities": {}, "clientInfo": {"name": "Claude-Code", "version": "2.0"}})));
+    lines.push(req(99, "initialize", json!({"protocolVersion": "1999-01-01", "capabilities": {}, "clientInfo": {"name": "Kimi-Code", "version": "2.0"}})));
     lines.push(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
     lines.push(req(100, "tools/call", json!({"name": "core_session_show", "arguments": {}})));
 

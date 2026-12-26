@@ -1,6 +1,6 @@
 //! Talking to the person while an agent works: `core_person_ask` (a question with suggested answers)
 //! and `core_action_approve` (the permission check a coding agent calls before an action, e.g.
-//! Claude Code's `--permission-prompt-tool`). Both go through the session's [`Inbox`]; the app
+//! a CLI's permission-prompt tool). Both go through the session's [`Inbox`]; the app
 //! shows them as cards and writes the answer back.
 //!
 //! Approvals follow a small, explicit policy so ordinary building doesn't nag: editing files
@@ -34,7 +34,7 @@ const WAIT: Duration = Duration::from_secs(30 * 60);
 /// value goes back bare (a protocol message, not a result).
 pub const APPROVE_TOOL: &str = "core_action_approve";
 
-/// What reads a shell command the policy is asked about, as its approval name says: Claude Code's
+/// What reads a shell command the policy is asked about, as its approval name says: a CLI's
 /// `Bash` (Git Bash on Windows) and our build commands on Unix (`sh -c`) run in a POSIX shell, our
 /// build commands on Windows run in `cmd /C`, and an ACP agent's `execute` runs in whatever shell
 /// that agent picks. Only a POSIX command is read word by word for what it does ([`only_reads`]):
@@ -441,7 +441,7 @@ pub fn decide(ws: Option<&Workspace>, tool: &str, input: &Value) -> Decision {
     }
 }
 
-/// Run the approval policy for one action of a builder (`tool` and `input` in Claude Code's
+/// Run the approval policy for one action of a builder (`tool` and `input` in a CLI's
 /// shape: `Write {file_path}`, `Bash {command}`…): allowed by the policy or Auto mode, refused, or
 /// asked of the person through the session's inbox. `Ok(Err(why))` means don't do it.
 pub(crate) fn approve(ctx: &mut Ctx<'_>, tool: &str, input: &Value) -> Result<Result<(), String>, ToolError> {

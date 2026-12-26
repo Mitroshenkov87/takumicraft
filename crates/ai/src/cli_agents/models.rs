@@ -443,7 +443,7 @@ mod tests {
         assert!(validate(&options, &list).is_err());
         options.cli_model = Some("test/model".into());
         assert!(validate(&options, &list).is_ok());
-        options.cli_thinking = Some(Effort::Max);
+        options.cli_thinking = Some(Effort::Xhigh);
         assert!(validate(&options, &list).is_err());
         // #2499: an empty list is a failed listing, worth retrying, not a removed model.
         options.cli_thinking = None;

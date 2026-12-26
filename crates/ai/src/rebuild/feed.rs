@@ -18,7 +18,7 @@ pub fn apply(feed: &mut Vec<FeedItem>, e: &RunEvent) {
             _ => feed.push(FeedItem::Agent { text: text.clone(), streaming: true }),
         },
         // The builder's checklist: one list, updated in place.
-        // Claude Code's TodoWrite reports its plan directly. Our MCP tool must first succeed.
+        // A native plan update reports the plan directly. Our MCP tool must first succeed.
         RunEvent::Agent(AgentEvent::ToolStarted { tool, input, .. }) if tool == "TodoWrite" => {
             if let Some(steps) = plan_from(input) {
                 update_plan(feed, steps);
@@ -351,113 +351,6 @@ mod tests {
         );
     }
 
-    /// Original protocol-shaped inputs: checklist snapshots are not tool calls, and the final
-    /// snapshot need not mark every step complete. Exercise the parser through the saved feed.
-    #[test]
-    fn codex_checklists_update_one_card_and_survive_reopening() {
-        use crate::cli_agents::{StreamParser, adapter_for};
-        let d = tempfile::tempdir().unwrap();
-        let ws = Workspace::create(d.path(), "checklist", "Build a clock", TargetRef::None).unwrap();
-        let mut log = FeedLog::open(&ws);
-        let mut parser = StreamParser::new(adapter_for("codex"));
-        for event in parser.line(r#"{"type":"item.completed","item":{"id":"intro","type":"agent_message","text":"Here is my plan."}}"#) {
-            log.record(&RunEvent::Agent(event));
-        }
-        let snapshot = |kind: &str, done: bool| {
-            json!({
-                "type": kind,
-                "item": {"id": "plan-1", "type": "todo_list", "items": [
-                    {"text": "Draw the clock", "completed": done},
-                    {"text": "Check the hands", "completed": false}
-                ]}
-            })
-            .to_string()
-        };
-        for (kind, done) in [("item.started", false), ("item.updated", true), ("item.updated", true), ("item.completed", true)] {
-            let events = parser.line(&snapshot(kind, done));
-            assert!(matches!(events.as_slice(), [AgentEvent::PlanUpdated { .. }]), "{events:?}");
-            for event in events {
-                log.record(&RunEvent::Agent(event));
-            }
-            let plan = visible_plan(log.items()).unwrap();
-            assert_eq!(plan[0].status == PlanStatus::Done, done);
-            assert_eq!(plan[1].status, PlanStatus::Todo, "no active step or completion may be invented");
-            assert_eq!(log.items().iter().filter(|i| matches!(i, FeedItem::Plan(_))).count(), 1);
-            assert!(!log.items().iter().any(|i| matches!(i, FeedItem::Work { .. })));
-            assert!(!log.items().iter().any(|item| matches!(item, FeedItem::Agent { streaming: true, .. })), "a plan closes the preceding text stream");
-            assert_eq!(log.activity().now(), activity::ActivityNow::default(), "a plan cannot leave a tool running");
-        }
-        assert!(parser.did_work, "a checklist is meaningful output, not an empty turn");
-        assert!(parser.tool_names.is_empty(), "no synthetic tool call is registered");
-        let reply = parser.line(r#"{"type":"item.completed","item":{"id":"reply","type":"agent_message","text":"The clock is drawn."}}"#);
-        assert!(matches!(reply.as_slice(), [AgentEvent::TextDelta { text }] if text.contains("clock")));
-        for event in reply {
-            log.record(&RunEvent::Agent(event));
-        }
-        parser.line(r#"{"type":"turn.completed","usage":{"input_tokens":12,"output_tokens":8}}"#);
-        assert!(parser.saw_result && parser.usage_reported);
-        assert_eq!((parser.input_tokens, parser.output_tokens), (12, 8));
-        log.record(&RunEvent::Finished { ok: true, message: "Stopped here.".into(), paused: false });
-        assert!(
-            !log.items().iter().any(|item| matches!(item, FeedItem::Agent { streaming: true, .. })),
-            "the first plan must not strand the preceding text stream"
-        );
-        let reopened = FeedLog::open(&Workspace::open(&ws.root).unwrap());
-        assert_eq!(visible_plan(reopened.items()), visible_plan(log.items()), "the last snapshot is saved, including unfinished steps");
-
-        // A later turn has a new parser but updates the existing card; an empty list clears it.
-        let mut log = reopened;
-        let mut parser = StreamParser::new(adapter_for("codex"));
-        for event in parser.line(r#"{"type":"item.updated","item":{"id":"plan-2","type":"todo_list","items":[]}}"#) {
-            log.record(&RunEvent::Agent(event));
-        }
-        assert!(visible_plan(log.items()).unwrap().is_empty());
-        assert_eq!(log.items().iter().filter(|i| matches!(i, FeedItem::Plan(_))).count(), 1);
-    }
-
-    /// Original MCP event fixtures cover Codex versions without a native plan tool.
-    #[test]
-    fn codex_mcp_checklists_update_the_same_saved_card() {
-        use crate::cli_agents::{StreamParser, adapter_for};
-        let d = tempfile::tempdir().unwrap();
-        let ws = Workspace::create(d.path(), "checklist", "Build a clock", TargetRef::None).unwrap();
-        let mut log = FeedLog::open(&ws);
-        let (tx, rx) = std::sync::mpsc::channel();
-        let mut displayed = log.items().to_vec();
-        let mut parser = StreamParser::new(adapter_for("codex"));
-        for (id, status) in [("first", "in_progress"), ("second", "completed")] {
-            for kind in ["item.started", "item.completed"] {
-                let previous = visible_plan(log.items()).map(<[PlanStep]>::to_vec);
-                let line = json!({"type": kind, "item": {
-                    "id": id, "type": "mcp_tool_call", "server": "craft-anything", "tool": "build_checklist",
-                    "arguments": {"todos": [
-                        {"content": "Draw the clock", "status": status},
-                        {"content": "Check the hands", "status": "pending"}
-                    ]}, "result": {"content": [{"type": "text", "text": "Updated"}]}, "error": null
-                }})
-                .to_string();
-                for event in parser.line(&line) {
-                    log.record_and_send(RunEvent::Agent(event), &tx);
-                }
-                if kind == "item.started" {
-                    assert_eq!(visible_plan(log.items()), previous.as_deref(), "a pending tool call cannot change the plan");
-                }
-                for event in rx.try_iter() {
-                    apply(&mut displayed, &event);
-                }
-                assert_eq!(displayed, log.items(), "live event consumers see the same accepted plan as the saved feed");
-            }
-            let plan = visible_plan(log.items()).unwrap();
-            assert_eq!(plan[0].status, if status == "completed" { PlanStatus::Done } else { PlanStatus::Doing });
-            assert_eq!(plan[1].status, PlanStatus::Todo);
-            assert_eq!(log.items().iter().filter(|item| matches!(item, FeedItem::Plan(_))).count(), 1);
-            assert!(!log.items().iter().any(|item| matches!(item, FeedItem::Work { .. })));
-            assert_eq!(log.activity().now(), activity::ActivityNow::default());
-        }
-        log.record(&RunEvent::Finished { ok: true, message: "Stopped here.".into(), paused: false });
-        assert_eq!(visible_plan(FeedLog::open(&ws).items()), visible_plan(log.items()));
-    }
-
     #[test]
     fn rejected_and_unfinished_checklist_calls_keep_the_saved_plan() {
         let d = tempfile::tempdir().unwrap();
@@ -502,33 +395,6 @@ mod tests {
         assert_eq!(displayed, log.items());
         assert_eq!(visible_plan(log.items()), Some(original.as_slice()));
         assert_eq!(visible_plan(FeedLog::open(&ws).items()), Some(original.as_slice()), "only the accepted plan survives reopening");
-    }
-
-    #[test]
-    fn malformed_codex_checklists_preserve_the_previous_plan() {
-        use crate::cli_agents::{StreamParser, adapter_for};
-        let mut parser = StreamParser::new(adapter_for("codex"));
-        let mut feed = Vec::new();
-        for event in parser.line(r#"{"type":"item.started","item":{"id":"p","type":"todo_list","items":[{"text":"Keep this step","completed":false}]}}"#) {
-            apply(&mut feed, &RunEvent::Agent(event));
-        }
-        let before = feed.clone();
-        assert!(visible_plan(&before).is_some());
-        for items in [
-            Value::Null,
-            json!("not a list"),
-            json!([null]),
-            json!([{"text": "No completion flag"}]),
-            json!([{"text": 1, "completed": true}]),
-            json!([{"text": "Wrong flag type", "completed": "false"}]),
-            json!([{"text": "Valid first step", "completed": true}, {"completed": false}]),
-        ] {
-            let line = json!({"type": "item.updated", "item": {"id": "p", "type": "todo_list", "items": items}}).to_string();
-            assert!(parser.line(&line).is_empty(), "an invalid snapshot is discarded whole: {line}");
-            assert_eq!(feed, before);
-        }
-        assert!(parser.line(r#"{"type":"item.updated","item":{"type":"todo_list"}}"#).is_empty());
-        assert!(parser.line(r#"{"type":"item.unknown","item":{"type":"todo_list","items":[]}}"#).is_empty());
     }
 
     #[test]

@@ -3,7 +3,8 @@
 //! Everything here runs on a background worker thread owned by [`ApiConversation`]; the UI only
 //! ever calls the non-blocking [`Conversation`] methods.
 
-use crate::anthropic::INVALID_INPUT_KEY;
+use crate::model::INVALID_INPUT_KEY;
+const ANSWER_MAX_TOKENS: u32 = 64_000;
 use crate::config::ToolList;
 use crate::context;
 use crate::model::{Block, ChatModel, Delta, Effort, Msg, Speaker, Stop, StopReason, ToolDef, TurnRequest, Usage};
@@ -562,7 +563,10 @@ impl AgentLoop {
             description: "Enable a toolset so its tools become available from the next step on. Use list_toolsets to see the ids.".into(),
             schema: json!({"type": "object", "properties": {"toolset": {"type": "string", "enum": self.host.toolsets().iter().map(|t| t.id()).collect::<Vec<_>>()}}, "required": ["toolset"]}),
         });
-        crate::anthropic::sorted(tools)
+        {
+            tools.sort_by(|a, b| a.name.cmp(&b.name));
+            tools
+        }
     }
 
     /// Handle one user message to completion.
@@ -820,10 +824,10 @@ impl AgentLoop {
         let Some(cut) = context::cut_point(&self.history) else { return Ok(None) };
         let messages = context::with_summary_request(&self.history[..cut]);
         // The summary is a request like any other: held to the spending limit first.
-        let ticket = self.hold(context::estimate_tokens(&messages).saturating_add(context::estimate_overhead(system, &[])), crate::anthropic::MAX_TOKENS)?;
+        let ticket = self.hold(context::estimate_tokens(&messages).saturating_add(context::estimate_overhead(system, &[])), ANSWER_MAX_TOKENS)?;
         self.emit(AgentEvent::Status { text: "Making room: summarising the earlier work…".into() });
         let tag = self.tag().new_request(RequestType::Summary).held_for(std::mem::take(&mut self.held));
-        let req = TurnRequest { system, messages: &messages, tools: &[], effort: Effort::Low, max_tokens: crate::anthropic::MAX_TOKENS, tag };
+        let req = TurnRequest { system, messages: &messages, tools: &[], effort: Effort::Low, max_tokens: ANSWER_MAX_TOKENS, tag };
         let (stop, events) = (self.stop.clone(), self.events.clone());
         let say = &mut |d| {
             if let Delta::Status(text) = d {
@@ -914,7 +918,7 @@ impl AgentLoop {
     }
 
     /// The effort the chain position in use was set to: a fallback is sent its own, not the
-    /// failed backend's (an OpenAI-style API would refuse Claude's `max`, #1813).
+    /// failed backend's (#1813).
     fn effort(&self) -> Effort {
         prompt::choose_effort(self.chain.get(self.current).and_then(|s| s.effort))
     }
@@ -939,14 +943,14 @@ impl AgentLoop {
             }
             // Held to the spending limit before it is sent; held back, the turn ends here and the
             // build asks the person (R5.3).
-            let ticket = self.hold(self.input_size(system, tools), crate::anthropic::MAX_TOKENS).ok()?;
+            let ticket = self.hold(self.input_size(system, tools), ANSWER_MAX_TOKENS).ok()?;
             self.sent_overhead_estimate = context::estimate_overhead(system, tools);
             let events = self.events.clone();
             let mut produced = false;
             let stop = self.stop.clone();
             let mut tag = self.tag().held_for(std::mem::take(&mut self.held));
             tag.retry = std::mem::take(&mut self.resend);
-            let req = TurnRequest { system, messages: &self.history, tools, effort: self.effort(), max_tokens: crate::anthropic::MAX_TOKENS, tag };
+            let req = TurnRequest { system, messages: &self.history, tools, effort: self.effort(), max_tokens: ANSWER_MAX_TOKENS, tag };
             let slot = self.chain.get_mut(self.current)?;
             let local = slot.local;
             *self.asked.lock().unwrap_or_else(PoisonError::into_inner) = Asked { backend: slot.name.clone(), got_429: false };
@@ -1532,7 +1536,7 @@ pub(crate) mod tests {
             message: Msg { role: Speaker::Assistant, blocks },
             stop,
             usage: Usage { input_tokens: 10, output_tokens: 5, ..Default::default() },
-            model: "claude-opus-5-5".into(),
+            model: "kimi-k3.1-pro".into(),
             follow_up: None,
         })
     }
@@ -1899,7 +1903,7 @@ pub(crate) mod tests {
             transcript: Some(path.clone()),
             context_tokens: 5,
             prices: BTreeMap::from([(
-                "claude-opus-5-5".into(),
+                "kimi-k3.1-pro".into(),
                 crate::config::Price { input_per_mtok: 1.0, output_per_mtok: 2.0, cache_read_per_mtok: Some(0.25), cache_write_per_mtok: Some(0.5) },
             )]),
             ..LoopConfig::default()
@@ -2813,8 +2817,7 @@ pub(crate) mod tests {
         assert!(!c.is_busy() || c.poll().is_empty());
     }
 
-    /// A fallback is sent the effort it was set to, not the failed backend's (#1813: Claude's
-    /// `max` would reach an OpenAI-style API that refuses it).
+    /// A fallback is sent the effort it was set to, not the failed backend's (#1813).
     #[test]
     fn a_fallback_is_sent_its_own_effort() {
         struct Efforts {
@@ -2839,7 +2842,7 @@ pub(crate) mod tests {
                 name: "A".into(),
                 model: Box::new(failing),
                 local: false,
-                effort: Some(Effort::Max),
+                effort: Some(Effort::High),
                 max_turns: 5,
                 context_tokens: 0,
                 tools: Default::default(),
@@ -2858,7 +2861,7 @@ pub(crate) mod tests {
         c.send("q");
         let ev = drain_until_done(&mut c, |_, _| {});
         assert!(matches!(ev.last(), Some(AgentEvent::TurnDone { backend, .. }) if backend == "B"));
-        assert_eq!(*first.lock().unwrap(), [Effort::Max]);
+        assert_eq!(*first.lock().unwrap(), [Effort::High]);
         assert_eq!(*second.lock().unwrap(), [Effort::Minimal]);
     }
 

@@ -169,14 +169,14 @@ fn builder_replacement_notices(dir: &Path) {
             }
         };
         assert_eq!(
-            craft_anything_ai::rebuild::replaced_builder_notice("Off", "Claude"),
-            "The AI chosen for this project (Off) is turned off or no longer set up. Claude builds instead.",
+            craft_anything_ai::rebuild::replaced_builder_notice("Off", "OpenRouter"),
+            "The AI chosen for this project (Off) is turned off or no longer set up. OpenRouter builds instead.",
             "{code}: changing the UI language must not change the headless notice",
         );
         h.state_mut().detected = Some(Vec::new());
         h.state_mut().backends.push(BackendConfig {
             name: "Off".into(),
-            kind: BackendKind::Anthropic,
+            kind: BackendKind::Openrouter,
             model: "test-model".into(),
             base_url: None,
             ssh_host: None,
@@ -185,8 +185,8 @@ fn builder_replacement_notices(dir: &Path) {
 
         // Disabled and removed choices retain both names, including Unicode and punctuation.
         for saved in ["Off", "Gone", "Önceki AI (özel)", "{used}", "{saved}"] {
-            assert_eq!(h.state_mut().builder_backend(Some(saved)).as_deref(), Some("Claude"));
-            assert_eq!(h.state().state.toasts.last(), Some(&(notice(saved, "Claude"), false)), "{code}");
+            assert_eq!(h.state_mut().builder_backend(Some(saved)).as_deref(), Some("OpenRouter"));
+            assert_eq!(h.state().state.toasts.last(), Some(&(notice(saved, "OpenRouter"), false)), "{code}");
         }
 
         // The Make picker uses the same localised notice and still clears its stale choice.
@@ -194,11 +194,11 @@ fn builder_replacement_notices(dir: &Path) {
         h.state_mut().state.make.ai = Some("Off".into());
         h.run_steps(3);
         assert!(h.state().state.make.ai.is_none());
-        h.get_by_label(&notice("Off", "Claude"));
+        h.get_by_label(&notice("Off", "OpenRouter"));
 
         h.state_mut().state.toasts.clear();
-        for wanted in [Some("Claude"), None, Some("")] {
-            assert_eq!(h.state_mut().builder_backend(wanted).as_deref(), Some("Claude"));
+        for wanted in [Some("OpenRouter"), None, Some("")] {
+            assert_eq!(h.state_mut().builder_backend(wanted).as_deref(), Some("OpenRouter"));
             assert!(h.state().state.toasts.is_empty(), "{code}: no replacement");
         }
         h.state_mut().backends.clear();
@@ -210,7 +210,7 @@ fn builder_replacement_notices(dir: &Path) {
             suggestion: BackendConfig {
                 name: "Yeni AI {saved} {used}".into(),
                 kind: BackendKind::AgentCli,
-                model: "claude-code".into(),
+                model: "opencode".into(),
                 base_url: None,
                 ssh_host: None,
                 enabled: true,
@@ -234,7 +234,7 @@ fn builder_replacement_notices(dir: &Path) {
 
         // Deliver the same worker response as Just ask, with deliberately unrelated English
         // wording: the UI must use the structured names, never parse the headless sentence.
-        for (saved, used) in [("Off", "Claude"), ("Önceki {used}", "Yeni {saved} {used}")] {
+        for (saved, used) in [("Off", "OpenRouter"), ("Önceki {used}", "Yeni {saved} {used}")] {
             h.state_mut().state.toasts.clear();
             let result = serde_json::json!({
                 "project": dir,

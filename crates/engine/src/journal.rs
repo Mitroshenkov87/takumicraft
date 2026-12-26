@@ -264,7 +264,7 @@ mod tests {
             ("tool --api-key=hunter2", "hunter2"),
             ("fetch https://x.test/a?api_key=abc123&page=2", "abc123"),
             ("git clone https://me:ghp_abcdefghijklmnop@github.com/x/y", "ghp_abcdefghijklmnop"),
-            ("ref=sk-ant-abcdefghijklmnop", "sk-ant-abcdefghijklmnop"),
+            ("ref=sk-or-abcdefghijklmnop", "sk-or-abcdefghijklmnop"),
             ("found sk_live_abcdefgh in the file", "sk_live_abcdefgh"),
             ("Password: hunter2", "hunter2"),
         ] {

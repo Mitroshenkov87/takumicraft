@@ -413,7 +413,7 @@ mod tests {
 
     #[test]
     fn records_messages_calls_and_results_in_order() {
-        let mut log = RawLog::new("Claude");
+        let mut log = RawLog::new("Kimi");
         log.record_sent("What does main do?");
         log.record(&[
             delta("Let me "),
@@ -445,7 +445,7 @@ mod tests {
 
     #[test]
     fn a_result_without_its_full_text_keeps_the_summary() {
-        let mut log = RawLog::new("Codex");
+        let mut log = RawLog::new("OpenCode");
         log.record(&[
             AgentEvent::ToolStarted { call_id: "c1".into(), tool: "Bash".into(), input: json!({"command": "ls"}) },
             AgentEvent::ToolFinished { call_id: "c1".into(), tool: "Bash".into(), ok: false, summary: "exit 2".into(), evidence_id: None },
@@ -457,7 +457,7 @@ mod tests {
     #[test]
     fn secrets_are_hidden_in_every_kind_of_entry() {
         let key = "sk-test-abcdefghijklmnopqrstuvwxyz0123456789";
-        let mut log = RawLog::new("Claude");
+        let mut log = RawLog::new("Kimi");
         log.record_sent(&format!("use the key {key} please"));
         log.record(&[
             AgentEvent::ToolStarted {
@@ -486,7 +486,7 @@ mod tests {
 
     #[test]
     fn a_long_entry_is_cut_and_says_so() {
-        let mut log = RawLog::new("Claude");
+        let mut log = RawLog::new("Kimi");
         log.record(&[AgentEvent::Raw { kind: RawKind::ToolResult, call_id: None, text: "é".repeat(ENTRY_BYTES) }]);
         let e = log.entries().last().cloned();
         let e = e.as_ref();
@@ -501,7 +501,7 @@ mod tests {
 
     #[test]
     fn an_agent_keeps_within_its_caps_dropping_the_oldest() {
-        let mut log = RawLog::new("Claude");
+        let mut log = RawLog::new("Kimi");
         let big = "y".repeat(ENTRY_BYTES / 2);
         let n = AGENT_BYTES / big.len() * 3;
         for i in 0..n {

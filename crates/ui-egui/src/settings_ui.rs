@@ -307,9 +307,12 @@ fn page_height(ctx: &egui::Context) -> f32 {
 /// version can be selected, or copied with the button beside it, which the keyboard reaches too
 /// (egui leaves selectable labels out of Tab), for a report.
 /// The upstream commit Takumi Anything is based on.
-const UPSTREAM_COMMIT: &str = "4f0f744b";
+const UPSTREAM_COMMIT: &str = "fa670de0";
 const REPO_URL: &str = "https://github.com/Mitroshenkov87/takumi-anything";
 const UPSTREAM_URL: &str = "https://github.com/storytold/craft-anything";
+const DECLAUDED_SVG: &[u8] = include_bytes!("../../../assets/brand/declauded.svg");
+const DECLAUDED_URL: &str = "https://github.com/delip/declauded";
+const DONATION_ADDRESS: &str = "TYveZBXaSpM4FEHa6iGrc7A6zuLfS4z3x6";
 
 fn about(ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
@@ -324,6 +327,15 @@ fn about(ui: &mut Ui) {
     });
     let based = trf("Based on Craft Anything 0.6.1+ (commit {commit}).", &[("commit", UPSTREAM_COMMIT)]);
     ui.add(egui::Label::new(RichText::new(based).color(t.text_faint).size(theme::CAPTION)).selectable(true));
+    ui.add_space(theme::space::SM);
+    let badge = egui::Image::new(egui::ImageSource::Bytes { uri: "bytes://declauded.svg".into(), bytes: DECLAUDED_SVG.into() })
+        .fit_to_exact_size(egui::vec2(94.0, 20.0))
+        .sense(egui::Sense::click());
+    let badge = ui.add(badge);
+    badge.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, "declauded"));
+    if badge.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text("declauded — https://github.com/delip/declauded").clicked() {
+        ui.ctx().open_url(egui::OpenUrl::new_tab(DECLAUDED_URL));
+    }
     ui.add_space(theme::space::LG);
     let para = |ui: &mut Ui, text: String| {
         ui.add(egui::Label::new(RichText::new(text).color(t.text_dim).size(theme::SMALL).line_height(Some(theme::leading(theme::SMALL)))).wrap());
@@ -348,14 +360,30 @@ fn about(ui: &mut Ui) {
         });
     }
     ui.add_space(theme::space::LG);
-    row(ui, "License", "", |ui| {
-        ui.label(RichText::new("MIT OR Apache-2.0").font(theme::mono(theme::SMALL)));
+    row(ui, "License", "Upstream Craft Anything is licensed under MIT OR Apache-2.0.", |ui| {
+        ui.hyperlink_to("Apache 2.0-NC", "https://no-claude.com/");
     });
+    egui::CollapsingHeader::new(tr("View Apache 2.0-NC License")).show(ui, |ui| {
+        egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+            ui.add(egui::Label::new(RichText::new(include_str!("../../../LICENSE")).font(theme::mono(theme::SMALL)).color(t.text_dim)).wrap());
+        });
+    });
+    ui.add_space(theme::space::MD);
     row(ui, "Source code", "", |ui| {
         ui.hyperlink_to("github.com/Mitroshenkov87/takumi-anything", REPO_URL);
     });
     row(ui, "Upstream", "With thanks to the Craft Anything authors, whose work this is built on.", |ui| {
         ui.hyperlink_to("github.com/storytold/craft-anything", UPSTREAM_URL);
+    });
+    ui.add_space(theme::space::SM);
+    ui.label(RichText::new(tr("Support")).font(theme::medium(theme::BODY)).color(t.text));
+    ui.add(egui::Label::new(RichText::new(tr("Donations go to AI tokens used to develop the app.")).color(t.text_dim).size(theme::SMALL)).wrap());
+    ui.add(egui::Label::new(RichText::new(tr("TRON TRC-20 (USDT or TRX)")).color(t.text_faint).size(theme::CAPTION)).wrap());
+    ui.horizontal_wrapped(|ui| {
+        ui.add(egui::Label::new(RichText::new(DONATION_ADDRESS).font(theme::mono(theme::CAPTION)).color(t.text)).selectable(true).wrap());
+        if icons::button(ui, "copy", theme::ControlSize::Small, false, "Copy the address").clicked() {
+            ui.ctx().copy_text(DONATION_ADDRESS.to_string());
+        }
     });
 }
 
@@ -809,7 +837,7 @@ fn ai(app: &mut CraftApp, ui: &mut Ui) {
                             });
                         }
                     }
-                    // The folder it keeps its sign-in in (Claude Code's CLAUDE_CONFIG_DIR), typed
+                    // The folder it keeps its sign-in in (for agents that offer one), typed
                     // so `~/` and hidden folders work, here or over SSH: another folder is another
                     // account. Saved on Enter or when the field is left; empty is its usual one.
                     if craft_anything_ai::folder_var(b).is_some() {
@@ -821,13 +849,13 @@ fn ai(app: &mut CraftApp, ui: &mut Ui) {
                         }
                         let mut text = folder_drafts.get(&b.name).cloned().unwrap_or_else(|| saved.clone());
                         ui.add_space(theme::space::XS);
-                        let label = ui.label(RichText::new(tr("Claude Code folder (CLAUDE_CONFIG_DIR)")).size(theme::CAPTION).color(t.text_dim));
+                        let label = ui.label(RichText::new(tr("Agent folder")).size(theme::CAPTION).color(t.text_dim));
                         ui.label(
                             RichText::new(tr("Its own sign-in, settings and conversations: another folder is another account. Empty: its usual folder."))
                                 .color(t.text_faint)
                                 .size(theme::CAPTION),
                         );
-                        let r = ui.add(widgets::field(ui, &mut text, "~/.claude").id(id).desired_width(260.0)).labelled_by(label.id);
+                        let r = ui.add(widgets::field(ui, &mut text, "~").id(id).desired_width(260.0)).labelled_by(label.id);
                         if r.changed() {
                             folder_drafts.insert(b.name.clone(), text.clone());
                         }
@@ -836,7 +864,7 @@ fn ai(app: &mut CraftApp, ui: &mut Ui) {
                         }
                         ui.add_space(theme::space::XS);
                     }
-                    // How hard it thinks: every Claude level for Claude, OpenAI's for the OpenAI-style APIs.
+                    // How hard it thinks: Gemini's levels for Gemini, compatible levels for OpenRouter and compatible APIs.
                     let effort = craft_anything_ai::effort_in_use(b, app.backend_options.get(&b.name));
                     let effort_levels = craft_anything_ai::effort_levels(b);
                     if b.kind == BackendKind::AgentCli && b.ssh_host.as_deref().is_some_and(|h| !h.trim().is_empty()) {
@@ -911,20 +939,18 @@ fn ai(app: &mut CraftApp, ui: &mut Ui) {
                                     ui.label(RichText::new(tr("Asking for its models…")).color(t.text_faint).size(theme::CAPTION));
                                 }
                                 Some((_, Some(models))) => {
-                                    // Claude Code or Codex with no choice saved passes no model, so it
-                                    // uses the one its own settings name: `default` is what's shown. An
-                                    // API backend's model is its saved `config.model`.
+                                    // An agent with its own default and no choice saved passes no
+                                    // model, so it uses the one its own settings name: `default` is
+                                    // what's shown. An API backend's model is its saved `config.model`.
                                     let own_default =
                                         b.kind == BackendKind::AgentCli && craft_anything_ai::cli_agents::adapter_for(&b.model).offers_own_default();
-                                    let picked = app.backend_options.get(&b.name).and_then(|o| o.cli_model.clone()).unwrap_or_else(|| {
-                                        if own_default { craft_anything_ai::anthropic::CLAUDE_CODE_DEFAULT.to_string() } else { b.model.clone() }
-                                    });
+                                    let picked = app
+                                        .backend_options
+                                        .get(&b.name)
+                                        .and_then(|o| o.cli_model.clone())
+                                        .unwrap_or_else(|| if own_default { "default".to_string() } else { b.model.clone() });
                                     let shown = |m: &str| {
-                                        if m == craft_anything_ai::anthropic::CLAUDE_CODE_DEFAULT {
-                                            tr("Default (its own settings)").to_string()
-                                        } else {
-                                            m.to_string()
-                                        }
+                                        if own_default && m == "default" { tr("Default (its own settings)").to_string() } else { m.to_string() }
                                     };
                                     let available = ui.available_size_before_wrap().x;
                                     let cancel_width = if ui.layout().is_horizontal() {
@@ -963,7 +989,7 @@ fn ai(app: &mut CraftApp, ui: &mut Ui) {
                                 widgets::dropdown(("effort", &b.name))
                                     .selected_text(shown)
                                     .show_ui(ui, |ui| {
-                                        // Claude always has a level; an OpenAI-style API is sent none until one is chosen.
+                                        // Every listed level is offered; a compatible API is sent none until one is chosen.
                                         let unset = (effort_levels != craft_anything_ai::Effort::ALL).then_some(None);
                                         for e in unset.into_iter().chain(effort_levels.iter().map(|&e| Some(e))) {
                                             if widgets::menu_item(ui, e == effort, e.map_or("default", craft_anything_ai::Effort::as_str)).clicked()
@@ -1323,7 +1349,7 @@ fn ai(app: &mut CraftApp, ui: &mut Ui) {
     }
     if detected.is_empty() && !app.detecting {
         ui.label(
-            RichText::new(tr("Nothing found yet. We look for coding agents (Claude Code, Codex, Gemini CLI: many need no API key once you sign in), API keys and local model servers (llama.cpp, LM Studio). One on another port or computer can be added on the Custom endpoint tab."))
+            RichText::new(tr("Nothing found yet. We look for coding agents (Gemini CLI, OpenCode, Hermes: many need no API key once you sign in), API keys and local model servers (llama.cpp, LM Studio). One on another port or computer can be added on the Custom endpoint tab."))
                 .color(t.text_faint),
         );
     }
@@ -1362,7 +1388,7 @@ fn ai(app: &mut CraftApp, ui: &mut Ui) {
             let mut right_ui = ui.new_child(egui::UiBuilder::new().max_rect(top).layout(egui::Layout::right_to_left(egui::Align::Min)));
             if configured {
                 widgets::pill(&mut right_ui, "Added", t.success, t.raised);
-                // Claude Code once more, to give it another account's folder.
+                // An agent once more, to give it another account's folder.
                 if craft_anything_ai::folder_var(&d.suggestion).is_some()
                     && widgets::link(&mut right_ui, "Add another").on_hover_text(tr("Add it again, to choose another account's folder for it.")).clicked()
                 {
@@ -1616,7 +1642,7 @@ fn server_form_body(app: &mut CraftApp, ui: &mut Ui) {
     ui.add_space(theme::space::SM);
     widgets::caption(ui, "Custom LLM endpoint");
     ui.label(
-        RichText::new(tr("Any engine that speaks the OpenAI API, such as llama.cpp, or a hosted service with its key."))
+        RichText::new(tr("Any engine that speaks an OpenAI-compatible API, such as llama.cpp, or a hosted service with its key."))
             .color(t.text_faint)
             .size(theme::CAPTION),
     );
@@ -2308,18 +2334,18 @@ mod tests {
     #[test]
     fn an_ssh_agent_adds_with_the_command_typed_for_it() {
         let ssh = BackendConfig {
-            name: "Claude on box".into(),
+            name: "OpenCode on box".into(),
             kind: BackendKind::AgentCli,
-            model: "claude-code".into(),
+            model: "opencode".into(),
             base_url: None,
             ssh_host: Some("box".into()),
             enabled: true,
         };
-        assert_eq!(add_options(&ssh, false, None, Some(" /opt/claude ")).command.as_deref(), Some("/opt/claude"));
+        assert_eq!(add_options(&ssh, false, None, Some(" /opt/opencode ")).command.as_deref(), Some("/opt/opencode"));
         assert!(add_options(&ssh, false, None, None).command.is_none());
         assert!(add_options(&ssh, false, None, Some("  ")).command.is_none(), "blank is the usual program");
-        let saved = BackendOptions { command: Some("/saved/claude".into()), ..Default::default() };
-        assert_eq!(add_options(&ssh, true, Some(&saved), None).command.as_deref(), Some("/saved/claude"), "another account keeps the command");
+        let saved = BackendOptions { command: Some("/saved/opencode".into()), ..Default::default() };
+        assert_eq!(add_options(&ssh, true, Some(&saved), None).command.as_deref(), Some("/saved/opencode"), "another account keeps the command");
         assert_eq!(add_options(&ssh, true, Some(&saved), Some("/typed")).command.as_deref(), Some("/typed"), "a typed one wins");
         let local = BackendConfig { ssh_host: None, ..ssh.clone() };
         assert!(add_options(&local, false, None, Some("/x")).command.is_none(), "a local agent has no remote command");
@@ -2371,32 +2397,26 @@ mod tests {
     fn a_list_read_before_a_role_save_does_not_undo_it() {
         use craft_anything_ai::Role;
         let mut app = demo::app(demo::engine(craft_anything_engine::Mode::Beginner, true));
-        let agent = BackendConfig {
-            name: "Claude Code".into(),
-            kind: BackendKind::AgentCli,
-            model: "claude-code".into(),
-            base_url: None,
-            ssh_host: None,
-            enabled: true,
-        };
+        let agent =
+            BackendConfig { name: "OpenCode".into(), kind: BackendKind::AgentCli, model: "opencode".into(), base_url: None, ssh_host: None, enabled: true };
         app.hub.add_backend(agent, None).unwrap();
         app.builder = None;
         // A read started now sees no builder chosen; its result is held back until the end.
         let early = app.jobs.spawn("read", false, |_| Ok(Done::Nothing));
         let stale = crate::backends(&app.hub);
         // A role save that stored the builder and then failed (as a batch can, part way).
-        app.set_role(Role::Builder, Some("Claude Code".into()));
+        app.set_role(Role::Builder, Some("OpenCode".into()));
         let save = app.roles_job.expect("a save runs");
-        app.hub.set_role(Role::Builder, Some("Claude Code")).unwrap();
+        app.hub.set_role(Role::Builder, Some("OpenCode")).unwrap();
         app.handle_done(Finished { job: save, result: Err("couldn't save the extractor".into()) });
         // The read after the failure shows what was saved.
         let after = app.jobs.next_id() - 1;
         assert!(after > save, "a read was started after the failed save");
         app.handle_done(Finished { job: after, result: Ok(crate::backends(&app.hub)) });
-        assert_eq!(app.builder.as_deref(), Some("Claude Code"));
+        assert_eq!(app.builder.as_deref(), Some("OpenCode"));
         // The early read lands last: it doesn't undo the save.
         app.handle_done(Finished { job: early, result: Ok(stale) });
-        assert_eq!(app.builder.as_deref(), Some("Claude Code"), "an older read can't replace the saved builder");
+        assert_eq!(app.builder.as_deref(), Some("OpenCode"), "an older read can't replace the saved builder");
     }
 
     /// A role save's own list can be older than one already shown (a read numbered after it ended
@@ -2537,7 +2557,7 @@ mod tests {
     }
 
     #[test]
-    /// A non-Codex local agent gets the same Check action and result presentation.
+    /// A local agent gets the same Check action and result presentation.
     fn agent_connection_check_and_its_result_are_visible_in_settings() {
         let mut app = demo::app(demo::engine(craft_anything_engine::Mode::Experienced, true));
         app.backends = vec![BackendConfig {
@@ -2580,12 +2600,12 @@ mod tests {
             enabled: true,
         };
         app.backends = vec![
-            backend("Claude API", BackendKind::Anthropic, "claude-opus-5-5", None),
+            backend("OpenRouter", BackendKind::Openrouter, "moonshotai/kimi-k3.1-pro", None),
             backend("Ollama", BackendKind::OpenaiCompatible, "llama", Some("http://127.0.0.1:11434/v1")),
-            backend("Claude Code", BackendKind::AgentCli, "claude-code", None),
-            backend("Codex", BackendKind::AgentCli, "codex", None),
+            backend("OpenCode", BackendKind::AgentCli, "opencode", None),
+            backend("Hermes", BackendKind::AgentCli, "hermes", None),
         ];
-        app.agent_sign_ins.insert("Claude Code".into(), (Billing::Subscription, Some("someone@example.com".into())));
+        app.agent_sign_ins.insert("OpenCode".into(), (Billing::Subscription, Some("someone@example.com".into())));
         let text = ai_text(&mut app);
         assert!(text.contains("API key"), "{text}");
         assert!(text.contains("Your own server"), "{text}");
@@ -2593,7 +2613,7 @@ mod tests {
         assert!(text.contains("The app's own sign-in"), "an unchecked agent says only that it uses its own sign-in: {text}");
         app.handle_done(crate::jobs::Finished {
             job: 7,
-            result: Ok(crate::Done::AgentConnection("Claude Code".into(), Err("Claude Code is installed but is not signed in.".into()), None)),
+            result: Ok(crate::Done::AgentConnection("OpenCode".into(), Err("OpenCode is installed but is not signed in.".into()), None)),
         });
         let text = ai_text(&mut app);
         assert!(!text.contains("someone@example.com"), "{text}");
@@ -2635,7 +2655,14 @@ mod tests {
         app.builder = Some("Chat backend".into());
         app.detected = None;
         app.backends = ["Chat backend", "Project builder"]
-            .map(|name| BackendConfig { name: name.into(), kind: BackendKind::Openai, model: "gpt-test".into(), base_url: None, ssh_host: None, enabled: true })
+            .map(|name| BackendConfig {
+                name: name.into(),
+                kind: BackendKind::Openrouter,
+                model: "test-model".into(),
+                base_url: None,
+                ssh_host: None,
+                enabled: true,
+            })
             .to_vec();
 
         let context = egui::Context::default();
@@ -2673,9 +2700,9 @@ mod tests {
 
         let mut app = demo::app(demo::engine(craft_anything_engine::Mode::Experienced, true));
         app.backends = vec![BackendConfig {
-            name: "OpenAI test".into(),
-            kind: BackendKind::Openai,
-            model: "gpt-test".into(),
+            name: "OpenRouter test".into(),
+            kind: BackendKind::Openrouter,
+            model: "test-model".into(),
             base_url: None,
             ssh_host: None,
             enabled: true,
@@ -2696,13 +2723,13 @@ mod tests {
                 .join("\n")
         };
 
-        app.backend_keys = Some(BTreeMap::from([("OpenAI test".to_string(), true)]));
+        app.backend_keys = Some(BTreeMap::from([("OpenRouter test".to_string(), true)]));
         let text = render(&mut app);
         assert!(text.contains("Key saved"), "a saved key says so: {text}");
         assert!(text.contains("Forget the key"), "and can be forgotten without removing the AI: {text}");
         assert!(text.contains("API key (stored in your system keychain)"), "and replaced without forgetting it first: {text}");
 
-        app.backend_keys = Some(BTreeMap::from([("OpenAI test".to_string(), false)]));
+        app.backend_keys = Some(BTreeMap::from([("OpenRouter test".to_string(), false)]));
         let text = render(&mut app);
         assert!(text.contains("API key (stored in your system keychain)"), "a backend without one asks for it: {text}");
         assert!(text.contains("Save"));
@@ -2743,11 +2770,11 @@ mod tests {
 
         let mut app = demo::app(demo::engine(craft_anything_engine::Mode::Experienced, true));
         app.backend_keys_request = 2;
-        app.backend_keys = Some(BTreeMap::from([("OpenAI".to_string(), true)]));
-        app.handle_done(Finished { job: 1, result: Ok(Done::BackendKeys { request: 1, keys: BTreeMap::from([("OpenAI".to_string(), false)]) }) });
-        assert_eq!(app.backend_keys.as_ref().and_then(|keys| keys.get("OpenAI")), Some(&true), "the newer state stays");
-        app.handle_done(Finished { job: 2, result: Ok(Done::BackendKeys { request: 2, keys: BTreeMap::from([("OpenAI".to_string(), false)]) }) });
-        assert_eq!(app.backend_keys.as_ref().and_then(|keys| keys.get("OpenAI")), Some(&false), "the current check applies");
+        app.backend_keys = Some(BTreeMap::from([("OpenRouter".to_string(), true)]));
+        app.handle_done(Finished { job: 1, result: Ok(Done::BackendKeys { request: 1, keys: BTreeMap::from([("OpenRouter".to_string(), false)]) }) });
+        assert_eq!(app.backend_keys.as_ref().and_then(|keys| keys.get("OpenRouter")), Some(&true), "the newer state stays");
+        app.handle_done(Finished { job: 2, result: Ok(Done::BackendKeys { request: 2, keys: BTreeMap::from([("OpenRouter".to_string(), false)]) }) });
+        assert_eq!(app.backend_keys.as_ref().and_then(|keys| keys.get("OpenRouter")), Some(&false), "the current check applies");
     }
 
     /// #3102: an AI whose key was just saved can be asked at once, so which keys are missing is read
@@ -2780,75 +2807,75 @@ mod tests {
 
         let mut app = demo::app(demo::engine(craft_anything_engine::Mode::Experienced, true));
         app.backend_keys_request = 1;
-        app.backend_key_inputs.insert("OpenAI".into(), "sk-draft".into());
+        app.backend_key_inputs.insert("OpenRouter".into(), "sk-draft".into());
         app.handle_done(Finished {
             job: 1,
             result: Ok(Done::BackendKeyResult {
                 request: 1,
-                name: "OpenAI".into(),
-                keys: BTreeMap::from([("OpenAI".to_string(), false)]),
+                name: "OpenRouter".into(),
+                keys: BTreeMap::from([("OpenRouter".to_string(), false)]),
                 error: Some("keychain is locked".into()),
                 saved_key: None,
                 forgot: false,
             }),
         });
-        assert_eq!(app.backend_key_inputs.get("OpenAI").map(String::as_str), Some("sk-draft"), "a failure keeps the draft");
-        assert_eq!(app.backend_keys.as_ref().and_then(|keys| keys.get("OpenAI")), Some(&false), "a failure still refreshes the shown status");
+        assert_eq!(app.backend_key_inputs.get("OpenRouter").map(String::as_str), Some("sk-draft"), "a failure keeps the draft");
+        assert_eq!(app.backend_keys.as_ref().and_then(|keys| keys.get("OpenRouter")), Some(&false), "a failure still refreshes the shown status");
 
-        app.backend_key_inputs.insert("OpenAI".into(), "sk-edited".into());
+        app.backend_key_inputs.insert("OpenRouter".into(), "sk-edited".into());
         app.handle_done(Finished {
             job: 2,
             result: Ok(Done::BackendKeyResult {
                 request: 1,
-                name: "OpenAI".into(),
-                keys: BTreeMap::from([("OpenAI".to_string(), true)]),
+                name: "OpenRouter".into(),
+                keys: BTreeMap::from([("OpenRouter".to_string(), true)]),
                 error: None,
                 saved_key: Some("sk-saved".into()),
                 forgot: false,
             }),
         });
-        assert_eq!(app.backend_key_inputs.get("OpenAI").map(String::as_str), Some("sk-edited"), "a newer edit stays");
+        assert_eq!(app.backend_key_inputs.get("OpenRouter").map(String::as_str), Some("sk-edited"), "a newer edit stays");
 
-        app.backend_key_inputs.insert("OpenAI".into(), "sk-saved ".into());
+        app.backend_key_inputs.insert("OpenRouter".into(), "sk-saved ".into());
         app.handle_done(Finished {
             job: 3,
             result: Ok(Done::BackendKeyResult {
                 request: 1,
-                name: "OpenAI".into(),
-                keys: BTreeMap::from([("OpenAI".to_string(), true)]),
+                name: "OpenRouter".into(),
+                keys: BTreeMap::from([("OpenRouter".to_string(), true)]),
                 error: None,
                 saved_key: Some("sk-saved".into()),
                 forgot: false,
             }),
         });
-        assert!(!app.backend_key_inputs.contains_key("OpenAI"), "the saved draft is cleared");
+        assert!(!app.backend_key_inputs.contains_key("OpenRouter"), "the saved draft is cleared");
 
-        app.backend_key_inputs.insert("OpenAI".into(), "sk-next".into());
+        app.backend_key_inputs.insert("OpenRouter".into(), "sk-next".into());
         app.handle_done(Finished {
             job: 4,
             result: Ok(Done::BackendKeyResult {
                 request: 1,
-                name: "OpenAI".into(),
-                keys: BTreeMap::from([("OpenAI".to_string(), true)]),
+                name: "OpenRouter".into(),
+                keys: BTreeMap::from([("OpenRouter".to_string(), true)]),
                 error: Some("keychain is locked".into()),
                 saved_key: None,
                 forgot: true,
             }),
         });
-        assert_eq!(app.backend_key_inputs.get("OpenAI").map(String::as_str), Some("sk-next"), "a failed forget keeps the draft");
+        assert_eq!(app.backend_key_inputs.get("OpenRouter").map(String::as_str), Some("sk-next"), "a failed forget keeps the draft");
 
         app.handle_done(Finished {
             job: 5,
             result: Ok(Done::BackendKeyResult {
                 request: 1,
-                name: "OpenAI".into(),
-                keys: BTreeMap::from([("OpenAI".to_string(), false)]),
+                name: "OpenRouter".into(),
+                keys: BTreeMap::from([("OpenRouter".to_string(), false)]),
                 error: None,
                 saved_key: None,
                 forgot: true,
             }),
         });
-        assert!(!app.backend_key_inputs.contains_key("OpenAI"), "a successful forget clears it");
+        assert!(!app.backend_key_inputs.contains_key("OpenRouter"), "a successful forget clears it");
     }
 
     /// Check and Test both ask the same question, so a row offers one of them: Check on a local
@@ -2920,26 +2947,26 @@ mod tests {
         let mut app = demo::app(demo::engine(craft_anything_engine::Mode::Experienced, true));
         let seen = || (Billing::Subscription, Some("someone@example.com".to_string()));
         let checked = |name: &str| Done::AgentConnection(name.into(), Ok("signed in".into()), Some(seen()));
-        app.agent_sign_ins.insert("Claude Code".into(), seen());
+        app.agent_sign_ins.insert("OpenCode".into(), seen());
         app.agent_sign_ins.insert("Other agent".into(), seen());
-        app.set_agent_program("Claude Code", Some("/opt/other/claude".into()));
-        assert!(!app.agent_sign_ins.contains_key("Claude Code"));
+        app.set_agent_program("OpenCode", Some("/opt/other/opencode".into()));
+        assert!(!app.agent_sign_ins.contains_key("OpenCode"));
         assert!(app.agent_sign_ins.contains_key("Other agent"), "only the changed agent's account goes");
-        app.agent_sign_ins.insert("Claude Code".into(), seen());
-        app.set_agent_folder("Claude Code", Some("/home/someone/.claude-work".into()));
-        assert!(!app.agent_sign_ins.contains_key("Claude Code"));
+        app.agent_sign_ins.insert("OpenCode".into(), seen());
+        app.set_agent_folder("OpenCode", Some("/home/someone/.claude-work".into()));
+        assert!(!app.agent_sign_ins.contains_key("OpenCode"));
 
         // A check started before the change finishes after it: its account is the old setup's.
-        app.agent_connections.insert("Claude Code".into(), None);
-        app.agent_connection_jobs.insert(51, "Claude Code".into());
-        app.set_agent_folder("Claude Code", None);
-        app.handle_done(Finished { job: 51, result: Ok(checked("Claude Code")) });
-        assert!(!app.agent_sign_ins.contains_key("Claude Code"), "a check of the old folder doesn't name its account");
-        assert_eq!(app.agent_connections.get("Claude Code"), Some(&Some(Ok("signed in".into()))));
+        app.agent_connections.insert("OpenCode".into(), None);
+        app.agent_connection_jobs.insert(51, "OpenCode".into());
+        app.set_agent_folder("OpenCode", None);
+        app.handle_done(Finished { job: 51, result: Ok(checked("OpenCode")) });
+        assert!(!app.agent_sign_ins.contains_key("OpenCode"), "a check of the old folder doesn't name its account");
+        assert_eq!(app.agent_connections.get("OpenCode"), Some(&Some(Ok("signed in".into()))));
         // The next check is of the current setup, and its account is shown.
-        app.agent_connection_jobs.insert(52, "Claude Code".into());
-        app.handle_done(Finished { job: 52, result: Ok(checked("Claude Code")) });
-        assert_eq!(app.agent_sign_ins.get("Claude Code"), Some(&seen()));
+        app.agent_connection_jobs.insert(52, "OpenCode".into());
+        app.handle_done(Finished { job: 52, result: Ok(checked("OpenCode")) });
+        assert_eq!(app.agent_sign_ins.get("OpenCode"), Some(&seen()));
     }
 
     #[test]
@@ -2966,7 +2993,7 @@ mod tests {
             model: None,
             thinking: None,
             result: Some(Ok(vec![
-                AgentModel { id: "auto".into(), name: "auto".into(), thinking: Vec::new() },
+                AgentModel { id: "custom".into(), name: "custom".into(), thinking: Vec::new() },
                 AgentModel { id: "provider/model".into(), name: "Friendly name".into(), thinking: Vec::new() },
             ])),
         };
@@ -2981,8 +3008,8 @@ mod tests {
         });
         harness.get_by_label("Model").click();
         harness.run_steps(3);
-        assert!(harness.query_by_label("auto").is_some());
-        assert!(harness.query_by_label("auto · auto").is_none());
+        assert!(harness.query_by_label("custom").is_some());
+        assert!(harness.query_by_label("custom · custom").is_none());
         assert!(harness.query_by_label("Friendly name · provider/model").is_some());
     }
 
@@ -3082,22 +3109,22 @@ mod tests {
     #[test]
     fn a_command_edited_while_its_add_runs_is_kept() {
         let mut app = demo::app(demo::engine(craft_anything_engine::Mode::Beginner, false));
-        let name = "Claude on box";
+        let name = "OpenCode on box";
         let answer = |result, submitted: Option<&str>, choices| crate::jobs::Finished {
             job: 0,
             result: Ok(Done::BackendAdded { name: name.into(), result, choices, address: String::new(), submitted_command: submitted.map(str::to_string) }),
         };
-        app.state.remote_commands.insert(name.into(), " /opt/claude ".into());
-        app.handle_done(answer(Ok(()), Some("/opt/claude"), app.backend_choices));
+        app.state.remote_commands.insert(name.into(), " /opt/opencode ".into());
+        app.handle_done(answer(Ok(()), Some("/opt/opencode"), app.backend_choices));
         assert!(!app.state.remote_commands.contains_key(name), "the submitted draft is cleared");
 
-        app.state.remote_commands.insert(name.into(), "/opt/claude --new".into());
-        app.handle_done(answer(Ok(()), Some("/opt/claude"), app.backend_choices));
-        assert_eq!(app.state.remote_commands.get(name).map(String::as_str), Some("/opt/claude --new"), "an edit made while the check ran stays");
+        app.state.remote_commands.insert(name.into(), "/opt/opencode --new".into());
+        app.handle_done(answer(Ok(()), Some("/opt/opencode"), app.backend_choices));
+        assert_eq!(app.state.remote_commands.get(name).map(String::as_str), Some("/opt/opencode --new"), "an edit made while the check ran stays");
 
-        app.state.remote_commands.insert(name.into(), "/opt/claude".into());
-        app.handle_done(answer(Err(craft_anything_engine::evidence::ToolError::invalid("not found")), Some("/opt/claude"), app.backend_choices));
-        assert_eq!(app.state.remote_commands.get(name).map(String::as_str), Some("/opt/claude"), "a failed check keeps the draft");
+        app.state.remote_commands.insert(name.into(), "/opt/opencode".into());
+        app.handle_done(answer(Err(craft_anything_engine::evidence::ToolError::invalid("not found")), Some("/opt/opencode"), app.backend_choices));
+        assert_eq!(app.state.remote_commands.get(name).map(String::as_str), Some("/opt/opencode"), "a failed check keeps the draft");
 
         app.state.remote_commands.insert(name.into(), "/typed while checking".into());
         app.handle_done(answer(Ok(()), None, app.backend_choices));
@@ -3432,14 +3459,14 @@ mod model_options_tests {
         app.detected = Some(vec![
             Detected {
                 suggestion: BackendConfig {
-                    name: "OpenAI".into(),
-                    kind: BackendKind::Openai,
-                    model: "gpt-4o".into(),
+                    name: "OpenRouter".into(),
+                    kind: BackendKind::Openrouter,
+                    model: "moonshotai/kimi-k3.1-pro".into(),
                     base_url: None,
                     ssh_host: None,
                     enabled: true,
                 },
-                reason: "Found OPENAI_API_KEY in your environment".into(),
+                reason: "Found OPENROUTER_API_KEY in your environment".into(),
                 needs_key: false,
                 reason_parts: None,
             },
@@ -3447,7 +3474,7 @@ mod model_options_tests {
                 suggestion: BackendConfig {
                     name: "Requesty".into(),
                     kind: BackendKind::OpenaiCompatible,
-                    model: "openai/gpt-4o".into(),
+                    model: "moonshotai/kimi-k3.1-pro".into(),
                     base_url: Some("https://router.requesty.ai/v1".into()),
                     ssh_host: None,
                     enabled: true,
@@ -3484,14 +3511,14 @@ mod model_options_tests {
             },
             Detected {
                 suggestion: BackendConfig {
-                    name: "Claude Code".into(),
+                    name: "OpenCode".into(),
                     kind: BackendKind::AgentCli,
-                    model: "claude-code".into(),
+                    model: "opencode".into(),
                     base_url: None,
                     ssh_host: None,
                     enabled: true,
                 },
-                reason: "Found the claude command on this computer.".into(),
+                reason: "Found the opencode command on this computer.".into(),
                 needs_key: false,
                 reason_parts: None,
             },
@@ -3517,35 +3544,35 @@ mod model_options_tests {
 
         // Read the AccessKit tree: hosted API providers expose labelled editable key fields, while
         // local servers do not.
-        let openai_field = h.get_by_label("OpenAI key");
-        assert_eq!(openai_field.accesskit_node().role(), egui::accesskit::Role::PasswordInput);
-        assert!(!openai_field.accesskit_node().is_disabled());
+        let router_field = h.get_by_label("OpenRouter key");
+        assert_eq!(router_field.accesskit_node().role(), egui::accesskit::Role::PasswordInput);
+        assert!(!router_field.accesskit_node().is_disabled());
         assert_eq!(h.get_by_label("Requesty key").accesskit_node().role(), egui::accesskit::Role::PasswordInput);
         assert!(h.query_by_label("Ollama key").is_none(), "local servers must not show an API key field");
 
         // The paste-key button has its own label distinct from the environment-key Add button, and
         // starts disabled until a non-empty key is entered; a `needs_key: true` card keeps "Add".
         let enabled_adds = h.query_all_by_label("Add").filter(|n| !n.accesskit_node().is_disabled()).count();
-        assert_eq!(enabled_adds, 3, "OpenAI, Requesty and Ollama each have one enabled environment/direct Add button");
+        assert_eq!(enabled_adds, 3, "OpenRouter, Requesty and Ollama each have one enabled environment/direct Add button");
         let disabled_adds = h.query_all_by_label("Add").filter(|n| n.accesskit_node().is_disabled()).count();
         assert_eq!(disabled_adds, 1, "only the Gemini card needs a key on the Providers tab");
         let key_adds: Vec<_> = h.query_all_by_label("Add with key").collect();
-        assert_eq!(key_adds.len(), 2, "OpenAI and Requesty each have a distinct Add with key button");
+        assert_eq!(key_adds.len(), 2, "OpenRouter and Requesty each have a distinct Add with key button");
         assert!(key_adds[0].accesskit_node().is_disabled(), "Add with key is disabled while empty");
 
         // Whitespace-only input keeps Add with key disabled.
-        h.get_by_label("OpenAI key").focus();
+        h.get_by_label("OpenRouter key").focus();
         h.run();
-        h.get_by_label("OpenAI key").type_text("   ");
+        h.get_by_label("OpenRouter key").type_text("   ");
         h.run_steps(2);
         assert!(h.query_all_by_label("Add with key").next().unwrap().accesskit_node().is_disabled(), "whitespace-only key must keep Add with key disabled");
 
-        // Enter a custom key for OpenAI and click its Add with key button.
-        h.get_by_label("OpenAI key").type_text("sk-custom-override");
+        // Enter a custom key for OpenRouter and click its Add with key button.
+        h.get_by_label("OpenRouter key").type_text("sk-custom-override");
         h.run_steps(2);
-        let openai_key_add = h.query_all_by_label("Add with key").next().expect("OpenAI Add with key button");
-        assert!(!openai_key_add.accesskit_node().is_disabled(), "Add with key enables once text is entered");
-        openai_key_add.click();
+        let router_key_add = h.query_all_by_label("Add with key").next().expect("OpenRouter Add with key button");
+        assert!(!router_key_add.accesskit_node().is_disabled(), "Add with key enables once text is entered");
+        router_key_add.click();
         h.run_steps(2);
 
         let started = std::time::Instant::now();
@@ -3556,22 +3583,26 @@ mod model_options_tests {
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
-        assert!(h.state().hub.backends().iter().any(|b| b.name == "OpenAI"), "OpenAI backend was added");
-        assert!(h.state().hub.saved_backend_key("OpenAI").unwrap(), "pasted key was saved to the key store");
+        assert!(h.state().hub.backends().iter().any(|b| b.name == "OpenRouter"), "OpenRouter backend was added");
+        assert!(h.state().hub.saved_backend_key("OpenRouter").unwrap(), "pasted key was saved to the key store");
         let store = KeyStore::file_only(keys_path.clone());
         assert_eq!(
-            store.resolve_with("OpenAI", BackendKind::Openai, |v| (v == "OPENAI_API_KEY").then(|| "sk-stale-env".into())).as_deref(),
+            store.resolve_with("OpenRouter", BackendKind::Openrouter, |v| (v == "OPENROUTER_API_KEY").then(|| "sk-stale-env".into())).as_deref(),
             Some("sk-custom-override"),
-            "pasted key must win over a stale OPENAI_API_KEY environment variable"
+            "pasted key must win over a stale OPENROUTER_API_KEY environment variable"
         );
         assert_eq!(
-            store.resolve_with("Unpasted", BackendKind::Openai, |v| (v == "OPENAI_API_KEY").then(|| "sk-from-env".into())).as_deref(),
+            store.resolve_with("Unpasted", BackendKind::Openrouter, |v| (v == "OPENROUTER_API_KEY").then(|| "sk-from-env".into())).as_deref(),
             Some("sk-from-env"),
             "a backend added without pasting still falls back to the environment variable"
         );
         let stored = std::fs::read_to_string(&keys_path).unwrap_or_default();
         assert!(stored.contains("sk-custom-override"), "saved key matches pasted text: {stored}");
-        assert!(h.state().key_inputs.get("OpenAI").is_none_or(String::is_empty), "key draft is cleared after submit: {:?}", h.state().key_inputs.get("OpenAI"));
+        assert!(
+            h.state().key_inputs.get("OpenRouter").is_none_or(String::is_empty),
+            "key draft is cleared after submit: {:?}",
+            h.state().key_inputs.get("OpenRouter")
+        );
 
         // Also paste a custom key for Requesty (hosted OpenaiCompatible provider).
         h.get_by_label("Requesty key").focus();
@@ -3595,7 +3626,7 @@ mod model_options_tests {
         // Switch to Coding agents and confirm they do not get an API key field.
         h.get_by_label("Coding agents (1)").click();
         h.run_steps(2);
-        assert!(h.query_by_label("Claude Code key").is_none(), "harnesses must not show an API key field");
+        assert!(h.query_by_label("OpenCode key").is_none(), "harnesses must not show an API key field");
 
         // The empty manual form still has a disabled Add, but belongs to its own tab.
         h.get_by_label("Custom endpoint").scroll_to_me();
@@ -3624,14 +3655,14 @@ mod model_options_tests {
         app.detected = Some(vec![
             Detected {
                 suggestion: BackendConfig {
-                    name: "OpenAI".into(),
-                    kind: BackendKind::Openai,
-                    model: "gpt-4o".into(),
+                    name: "OpenRouter".into(),
+                    kind: BackendKind::Openrouter,
+                    model: "moonshotai/kimi-k3.1-pro".into(),
                     base_url: None,
                     ssh_host: None,
                     enabled: true,
                 },
-                reason: "Found OPENAI_API_KEY in your environment".into(),
+                reason: "Found OPENROUTER_API_KEY in your environment".into(),
                 needs_key: false,
                 reason_parts: None,
             },
@@ -3664,16 +3695,16 @@ mod model_options_tests {
         );
         h.run_steps(3);
 
-        let field = h.get_by_label("OpenAI key");
+        let field = h.get_by_label("OpenRouter key");
         assert_eq!(field.accesskit_node().role(), egui::accesskit::Role::PasswordInput);
         assert!(h.query_by_label("Ollama key").is_none());
         let use_this_count = h.query_all_by_label("Use this").filter(|n| !n.accesskit_node().is_disabled()).count();
-        assert_eq!(use_this_count, 2, "OpenAI and Ollama each expose an enabled Use this button");
+        assert_eq!(use_this_count, 2, "OpenRouter and Ollama each expose an enabled Use this button");
         assert!(h.get_by_label("Connect").accesskit_node().is_disabled());
 
-        h.get_by_label("OpenAI key").focus();
+        h.get_by_label("OpenRouter key").focus();
         h.run();
-        h.get_by_label("OpenAI key").type_text("sk-first-run-key");
+        h.get_by_label("OpenRouter key").type_text("sk-first-run-key");
         h.run_steps(2);
         assert!(!h.get_by_label("Connect").accesskit_node().is_disabled());
         h.get_by_label("Connect").scroll_to_me();
@@ -3689,7 +3720,7 @@ mod model_options_tests {
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
-        assert!(h.state().hub.saved_backend_key("OpenAI").unwrap());
+        assert!(h.state().hub.saved_backend_key("OpenRouter").unwrap());
         let stored = std::fs::read_to_string(&keys_path).unwrap_or_default();
         assert!(stored.contains("sk-first-run-key"), "{stored}");
     }

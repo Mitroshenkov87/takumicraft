@@ -67,9 +67,6 @@ impl ShellLimit {
     }
 }
 
-/// The variables Claude Code reads for its Bash tool's default and longest time limit (#2429).
-const CLAUDE_CODE_SHELL_ENV: &[&str] = &["BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS"];
-
 /// Who limits the shell commands of a builder on `config`: our own loop runs them itself; a
 /// coding agent's are as its adapter's row says.
 pub fn shell_limit(config: &BackendConfig) -> ShellLimit {
@@ -115,17 +112,6 @@ struct Declared {
 /// The table, one row per built-in adapter and the plain one. An ACP row's server and approvals
 /// ride the session; a per-message row's are checked against its arguments and environment.
 const DECLARED: &[Declared] = &[
-    Declared {
-        id: "claude-code",
-        path: Path::Argv,
-        tool_server: Given::Yes,
-        approvals: Given::Yes,
-        mid_turn_notes: Given::Yes,
-        shell: ShellLimit::SetByUs(CLAUDE_CODE_SHELL_ENV),
-    },
-    // `codex exec` can't stop to ask anyone, so a tool is either pre-approved or refused by the
-    // person's own Codex policy (#540); commands stay inside Codex's sandbox.
-    Declared { id: "codex", path: Path::Argv, tool_server: Given::Yes, approvals: Given::No, mid_turn_notes: Given::No, shell: ShellLimit::NotByUs },
     // No server in its arguments and no environment variable for one: a Gemini CLI builder runs
     // without our tools. Its ACP mode would hand them over, but that isn't the default.
     Declared { id: "gemini-cli", path: Path::Argv, tool_server: Given::No, approvals: Given::No, mid_turn_notes: Given::No, shell: ShellLimit::NotByUs },
@@ -243,8 +229,8 @@ mod tests {
         (adapter.args(&cx), adapter.mcp_env(&mcp, Access::Build).ok().flatten().map(|(k, v)| format!("{k}={v}")))
     }
 
-    /// Whether the run carries someone else's program to reach our server: in an argument (Claude
-    /// Code's `--mcp-config`, Codex's `-c`, OpenCode's config file name), in the environment, or
+    /// Whether the run carries someone else's program to reach our server: in an argument
+    /// (OpenCode's config file name), in the environment, or
     /// in a file an argument names (the harness's overlay).
     fn carries_server(argv: &[String], env: Option<&str>, command: &str) -> bool {
         let names = |text: &str| text.contains(MCP_NAME) || text.contains(command);
@@ -277,7 +263,7 @@ mod tests {
     #[test]
     fn a_shell_limit_of_ours_is_declared_only_where_a_builder_run_sets_it() {
         let ceiling = std::time::Duration::from_secs(17 * 60);
-        let env = crate::cli_agents::agent_env(Some(ceiling), false, None);
+        let env = crate::cli_agents::agent_env(Some(ceiling), false);
         let set = |name: &str| env.iter().find(|(k, _)| *k == name).map(|(_, v)| v.clone());
         let mut ours = Vec::new();
         for row in DECLARED {
@@ -293,9 +279,9 @@ mod tests {
                 ShellLimit::NotByUs => {}
             }
         }
-        assert!(!ours.is_empty(), "the agent whose shell limit we set has its row");
+        assert!(ours.is_empty(), "no built-in agent's shell limit is set by us");
         let config = |kind, model: &str| crate::BackendConfig { name: "x".into(), kind, model: model.into(), base_url: None, ssh_host: None, enabled: true };
-        assert_eq!(shell_limit(&config(BackendKind::Anthropic, "claude-sonnet")), ShellLimit::RunByUs, "our own loop runs every command");
+        assert_eq!(shell_limit(&config(BackendKind::Openrouter, "moonshotai/kimi-k3.1-pro")), ShellLimit::RunByUs, "our own loop runs every command");
         assert!(ours.iter().all(|id| shell_limit(&config(BackendKind::AgentCli, id)).by_us()));
         assert!(!shell_limit(&config(BackendKind::AgentCli, "some-other-agent")).by_us(), "an agent nobody stated claims no limit of ours");
     }
@@ -369,21 +355,10 @@ mod tests {
     fn the_table_shows_every_adapter_and_the_plain_one() {
         let rows = table(&AgentAdapters::built_in());
         let ids: Vec<&str> = rows.iter().map(|(id, _)| *id).collect();
-        assert!(ids.contains(&"claude-code") && ids.contains(&"codex"), "the built-in adapters are listed");
+        assert!(ids.contains(&"kimi-code") && ids.contains(&"opencode"), "the built-in adapters are listed");
         assert_eq!(ids.last(), Some(&"plain"), "the plain adapter comes last");
         assert_eq!(ids.len(), adapters().len() + 1, "one row per adapter, and the plain one");
-        let claude = rows.iter().find(|(id, _)| *id == "claude-code").map(|(_, g)| *g).expect("Claude Code's row");
-        assert_eq!(
-            claude,
-            Grants {
-                tool_server: Given::Yes,
-                approvals: Given::Yes,
-                resume: Given::Yes,
-                mid_turn_notes: Given::Yes,
-                long_message: Given::Yes,
-                shell: ShellLimit::SetByUs(CLAUDE_CODE_SHELL_ENV)
-            },
-            "Claude Code gets everything today; the other rows are what to bring up to it"
-        );
+        let kimi = rows.iter().find(|(id, _)| *id == "kimi-code").map(|(_, g)| *g).expect("Kimi Code's row");
+        assert_eq!((kimi.tool_server, kimi.approvals, kimi.shell), (Given::Yes, Given::Yes, ShellLimit::NotByUs));
     }
 }

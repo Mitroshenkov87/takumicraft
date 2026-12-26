@@ -9,13 +9,17 @@
 <h1 align="center">Takumi Anything</h1>
 
 <p align="center">
+  [![declauded](https://raw.githubusercontent.com/delip/declauded/main/declauded.svg)](https://github.com/delip/declauded)
+</p>
+
+<p align="center">
   <b>See how any website, app or game works, then have AI build your own version.</b><br>
   Open-source reverse-engineering and rebuild workbench in Rust.<br>
   <i>Takumi</i> (匠) means master craftsman.
 </p>
 
 <p align="center">
-  <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-3a3a3a?style=flat-square">
+  <img alt="License: Apache 2.0-NC" src="https://img.shields.io/badge/license-Apache%202.0--NC-3a3a3a?style=flat-square">
   <img alt="100% Rust" src="https://img.shields.io/badge/100%25-Rust-b7410e?style=flat-square&logo=rust">
   <img alt="Status: experimental fork" src="https://img.shields.io/badge/status-experimental%20fork-FF5A1F?style=flat-square">
 </p>
@@ -56,8 +60,8 @@ it is here to show what could be added.
 <p align="center">
   <img src="docs/screenshots/h-color-lines-0.7.1.png" alt="Color Lines game built by Takumi Anything 0.7.1" width="40%">
   &nbsp;
-  <img src="docs/screenshots/h-settings-ai-dialog-0.7.1.png" alt="Settings, AI: a custom OpenAI-compatible endpoint with model google/gemini-4-neon" width="56%">
-  <br><sub>Left: the Color Lines game Takumi Anything built. Right: Settings → AI with a custom OpenAI-compatible endpoint and Gemini 4 Neon.</sub>
+  <img src="docs/screenshots/h-settings-ai-dialog-0.7.1.png" alt="Settings, AI: a custom compatible endpoint with model google/gemini-4-neon" width="56%">
+  <br><sub>Left: the Color Lines game Takumi Anything built. Right: Settings → AI with a custom compatible endpoint and Gemini 4 Neon.</sub>
 </p>
 
 <p align="center">
@@ -74,7 +78,7 @@ it is here to show what could be added.
 - A project whose last run failed shows **Failed**; **Needs you** is kept for a real question or approval.
 - Settings re-reads the AI configuration when it opens, so a model set with the CLI (`takumi-anything-cli ai model …`) shows in the app.
 - Settings → AI: the **Cancel** link beside the model list stays on one line, and the model list scrolls inside the dialog.
-- Demo: a Color Lines game built end-to-end from the command line on an OpenAI-compatible endpoint with Gemini 4 Neon in about 6 minutes; 3 of 4 automatic checks passed.
+- Demo: a Color Lines game built end-to-end from the command line on a custom compatible endpoint with Gemini 4 Neon in about 6 minutes; 3 of 4 automatic checks passed.
 
 Download: [Takumi Anything 0.7.1 for Windows (x64)](https://github.com/Mitroshenkov87/takumi-anything/releases/tag/v0.7.1).
 
@@ -115,10 +119,11 @@ Donations (TRON TRC-20, USDT or TRX): `TYveZBXaSpM4FEHa6iGrc7A6zuLfS4z3x6`
 
 Send only via the TRON (TRC-20) network; other networks lose funds permanently.
 
+Donations go to AI tokens used to develop the app.
+
 ## License and credits
 
-Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option — same as
-[Craft Anything](https://github.com/storytold/craft-anything).
+Takumi Anything and its modifications are licensed under **Apache 2.0-NC** ([LICENSE](LICENSE), https://no-claude.com/), while upstream Craft Anything by ArtCraft is licensed under MIT OR Apache-2.0 (see [NOTICE](NOTICE) and [ATTRIBUTION.md](ATTRIBUTION.md)).
 
 Based on Craft Anything by the ArtCraft team: Copyright (c) 2026 ArtCraft Team and the Craft Anything
 contributors ([CONTRIBUTORS.md](CONTRIBUTORS.md)). Modifications Copyright (c) 2026 Aleksandr

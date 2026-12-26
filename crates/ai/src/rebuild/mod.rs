@@ -4,7 +4,7 @@
 //! ```text
 //! Study   website: web_site_open + web_site_capture → capture/   (screenshots, blueprint, HTML)
 //!         local:   triage (+ app graph for JS apps)  → capture/README.md
-//! Build   the coding agent (an agent CLI such as Claude Code) works in the workspace with our
+//! Build   the coding agent (an agent CLI such as Kimi Code or OpenCode) works in the workspace with our
 //!         MCP server; edits outside app/ and unusual commands ask the person (core_action_approve),
 //!         questions arrive as cards (core_person_ask). Both go through the workspace inbox.
 //! Check   website: serve app/dist on loopback, capture it the same way, compare screenshots
@@ -163,7 +163,7 @@ pub struct RunOptions {
     pub beginner: bool,
     /// The kinds of thing this run can make (website, app, game, and any a fork registers).
     pub kinds: KindRegistry,
-    /// How each coding agent is driven (Claude Code, Codex, Gemini CLI, and any a fork registers).
+    /// How each coding agent is driven (Kimi Code, OpenCode, Gemini CLI, and any a fork registers).
     pub adapters: crate::cli_agents::AgentAdapters,
     /// Told after each event (the app repaints).
     pub wake: Wake,
@@ -514,7 +514,7 @@ impl RebuildRun {
     /// until then.
     ///
     /// The hand-over file also carries the latest Just-ask answers this mode may show, so a
-    /// hand-over that bypasses the next message (Claude Code's tool hook) still has the context.
+    /// hand-over that bypasses the next message (a tool hook) still has the context.
     /// The in-memory text stays raw, and the answers are marked told only when the note is read or
     /// sent.
     pub fn add_note(&self, text: String, shown: String, pictures: Vec<PathBuf>) -> u64 {
@@ -791,27 +791,6 @@ fn emit_event(feed: &Mutex<feed::FeedLog>, tx: &Sender<RunEvent>, wake: &Wake, e
     wake.call();
 }
 
-/// The sessions saved Claude Code `--resume`/`-r` arguments name, in order.
-fn configured_resumes(args: &[String]) -> Vec<&str> {
-    let mut out = Vec::new();
-    let mut rest = args.iter();
-    while let Some(arg) = rest.next() {
-        if arg == "--resume" || arg == "-r" {
-            if let Some(id) = rest.next() {
-                out.push(id.as_str());
-            }
-        } else if let Some(id) = arg.strip_prefix("--resume=") {
-            out.push(id);
-        }
-    }
-    out
-}
-
-/// Whether saved Claude Code arguments ask for the most recent conversation (`-c`/`--continue`).
-fn configured_continues(args: &[String]) -> bool {
-    args.iter().any(|a| a == "--continue" || a == "-c")
-}
-
 // Words a run sends the view that it shows in the person's language. Each const marked "Shown
 // translated" is a key `xtask i18n-coverage` requires in every catalog.
 
@@ -828,33 +807,6 @@ pub const STEP_FIRST_VERSION: &str = "Building the first version…";
 pub const STEP_CARRYING_ON: &str = "Carrying on with the build…";
 /// Shown translated.
 pub const STEP_IMPROVING: &str = "Improving the build…";
-/// Refuse saved Claude Code arguments that would continue the project's Deep session in Clean
-/// room: a `--resume` of its id or a `--continue`/`-c` of the latest conversation bypasses the
-/// mode filter and carries what that session read.
-fn refuse_deep_session_reuse_in_clean_room(ws: &Workspace, model: &str, args: &[String], deep: bool) -> Result<(), ToolError> {
-    if deep || !crate::cli_agents::adapter_for(model).ids().contains(&"claude-code") {
-        return Ok(());
-    }
-    let Some(saved) = ws.manifest.agent_session_for(model).filter(|_| ws.manifest.agent_session_deep.unwrap_or(true)) else {
-        return Ok(());
-    };
-    if configured_resumes(args).contains(&saved) {
-        return Err(ToolError::new(
-            ErrorCode::BadSettings,
-            format!("The saved Claude Code arguments resume session {saved}, which was saved in Deep mode, so this Clean room run is refused: that session may have read inside the original."),
-        )
-        .with_remediation(format!("Remove `--resume {saved}` from the Claude Code backend's extra arguments (config.toml), or run this in Deep mode.")));
-    }
-    if configured_continues(args) {
-        return Err(ToolError::new(
-            ErrorCode::BadSettings,
-            "The saved Claude Code arguments continue the most recent conversation, which may be this project's Deep session, so this Clean room run is refused: that session may have read inside the original.",
-        )
-        .with_remediation("Remove `--continue`/`-c` from the Claude Code backend's extra arguments (config.toml), or run this in Deep mode."));
-    }
-    Ok(())
-}
-
 impl Worker {
     /// Add the time worked since the last record (and an agent turn's tokens and reported cost)
     /// to the project's usage.json. A question can add its own cost at the same time; a failure is
@@ -1055,7 +1007,7 @@ impl Worker {
         Ok(Some((context + &added_prompt(&texts) + &pictures_reminder(ws, sees_pictures), questions)))
     }
 
-    /// Decides an ACP builder's permission requests with the same policy Claude Code's approval
+    /// Decides an ACP builder's permission requests with the same policy a CLI's approval
     /// tool uses: allowed, refused, or asked of the person through this project's inbox.
     fn approver(&self, ws: &Workspace) -> crate::cli_agents::acp::Approver {
         let inbox = ws.inbox_dir();
@@ -1097,21 +1049,18 @@ impl Worker {
     }
 
     /// How the builder's agent runs. Reads the session once: a lock taken twice in one statement
-    /// is held by the first until the statement ends, and the second then waits forever. A saved
-    /// Claude `--resume` that would continue the project's Deep session in Clean room is refused.
+    /// is held by the first until the statement ends, and the second then waits forever.
     fn agent_spec(&self, ws: &Workspace, entry: &crate::BackendEntry, opts: &RunOptions) -> Result<CliSpec, ToolError> {
         let (deep, config_dir, targets, command_limit) = {
             let session = self.engine.session();
             (!session.clean_room(), session.config_dir(), session.shared_targets(), session.settings.build.command_limit_for(&ws.manifest))
         };
-        refuse_deep_session_reuse_in_clean_room(ws, &entry.config.model, &entry.options.args, deep)?;
         Ok(CliSpec {
             builder: Some(Builder { investigation: Some(ws.investigation_dir()), inbox: ws.inbox_dir() }),
             deep,
             targets,
             logs: Some(crate::failure_log::dir_in(&config_dir)),
             key: crate::cli_agents::acp::key_for(&self.keys, &entry.config.model, &entry.config.name, entry.config.kind),
-            cost_totals: Some(crate::cli_agents::claude_cost::path_in(&config_dir)),
             resume: ws.manifest.agent_session_for_mode(&entry.config.model, deep).map(str::to_string),
             preamble: Some(
                 "You work inside Takumi Anything for a person who doesn't code. The message below is your task.
@@ -1172,9 +1121,8 @@ impl Worker {
                 // build as it was: it runs and the feed says the limit doesn't hold it.
                 let program = crate::cli_agents::program_of(&entry.config, &entry.options)?;
                 let sign_in = adapter.remote_sign_in(host, &program, &entry.options, Some(&self.stop));
-                // Claude Code reports a signed-out account the same way locally, and the local
-                // build refuses before any work. Codex may be using another provider's key,
-                // which `login status` can't see, so its signed-out answer doesn't block.
+                // An agent that reports a signed-out account stops the build before any work
+                // when its adapter says a signed-out check blocks.
                 if let Some(e) =
                     sign_in.as_ref().and_then(|s| remote_signed_out_error(&entry.config.model, host, &program, &entry.options, adapter.as_ref(), s))
                 {
@@ -2627,8 +2575,7 @@ fn not_signed_in(agent: &str, before: bool) -> String {
 }
 
 /// The error a remote sign-in check gives when it finds the agent signed out and that stops the
-/// build, as it does locally. Codex can use another provider's key, which `login status` doesn't
-/// see, so its signed-out answer leaves the run's own error instead.
+/// build, as it does locally.
 fn remote_signed_out_error(
     agent: &str,
     host: &str,
@@ -2738,7 +2685,7 @@ pub fn builder_backend(cfg: &crate::AiConfig, named: Option<&str>) -> Result<cra
         .or_else(|| cfg.enabled().next())
         .cloned()
         .ok_or_else(|| {
-            ToolError::new(ErrorCode::BadSettings, "Building needs a coding agent (such as Claude Code) or an AI backend with an API key.")
+            ToolError::new(ErrorCode::BadSettings, "Building needs a coding agent (such as Kimi Code or OpenCode) or an AI backend with an API key.")
                 .with_remediation("Install a coding agent or add an API key in Settings → AI, then try again.")
         })
 }
@@ -2760,7 +2707,7 @@ fn missing_program_stop(stack: &str, have: impl Fn(&str) -> bool, flatpak: bool)
 
 /// A builder's permission request for one of our own tool server's tools, named the way an ACP
 /// agent names it (`mcp__takumi-anything__core_session_show`). Those tools ask the person themselves where
-/// they need to, as Claude Code's `--allowedTools mcp__takumi-anything__*` already assumes, so the
+/// they need to, as an adapter's allowed-tools list already assumes, so the
 /// approval policy's "other tools" (refused in Auto mode) are only the agent's own. Before this,
 /// Kimi Code's calls to the build checklist and `rebuild_check` were refused in Auto mode.
 fn own_tool_allowed(own: &HashSet<&str>, tool: &str) -> bool {

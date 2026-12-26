@@ -5,9 +5,9 @@ use crate::*;
 use craft_anything_evidence::ToolError;
 use std::path::{Path, PathBuf};
 
-const CLAUDE: &str =
-    "// Claude Code state\n{\n  \"numStartups\": 3, /* keep */\n  \"mcpServers\": {\n    \"other\": {\"command\": \"other-server\"}, // theirs\n  },\n}\n";
-const CODEX: &str = "# Codex config\nmodel = \"o\" # chosen\n\n[mcp_servers.other]\ncommand = \"other-server\" # theirs\n";
+const GEMINI: &str =
+    "// Gemini CLI state\n{\n  \"numStartups\": 3, /* keep */\n  \"mcpServers\": {\n    \"other\": {\"command\": \"other-server\"}, // theirs\n  },\n}\n";
+const GROK: &str = "# Grok config\nmodel = \"o\" # chosen\n\n[mcp_servers.other]\ncommand = \"other-server\" # theirs\n";
 const HERMES: &str = "# Hermes\nmodel: x # inline\nmcp_servers:\n  # friend\n  other:\n    command: other-server\n";
 
 struct Fx {
@@ -21,10 +21,10 @@ fn fixture() -> Fx {
     let home = dir.path().to_path_buf();
     let mut host = Host::with_home(&home);
     host.os = Os::Linux;
-    std::fs::create_dir_all(home.join(".claude")).unwrap();
-    std::fs::write(home.join(".claude.json"), CLAUDE).unwrap();
-    std::fs::create_dir_all(home.join(".codex")).unwrap();
-    std::fs::write(home.join(".codex/config.toml"), CODEX).unwrap();
+    std::fs::create_dir_all(home.join(".gemini")).unwrap();
+    std::fs::write(home.join(".gemini/settings.json"), GEMINI).unwrap();
+    std::fs::create_dir_all(home.join(".grok")).unwrap();
+    std::fs::write(home.join(".grok/config.toml"), GROK).unwrap();
     std::fs::create_dir_all(home.join(".hermes")).unwrap();
     std::fs::write(home.join(".hermes/config.yaml"), HERMES).unwrap();
     std::fs::create_dir_all(home.join(".cursor")).unwrap(); // detected, no config yet
@@ -51,7 +51,7 @@ fn read(p: impl AsRef<Path>) -> String {
 fn detects_installed_clients() {
     let fx = fixture();
     let d = detected(&fx.host);
-    for id in ["claude_code", "codex", "hermes", "cursor"] {
+    for id in ["gemini_cli", "grok_build", "hermes", "cursor"] {
         assert!(d.contains(&id), "{id}");
     }
     assert!(!d.contains(&"windsurf"));
@@ -65,31 +65,30 @@ fn full_setup_preserves_comments_backs_up_and_is_idempotent() {
     assert!(!p.blocked);
     let kinds: Vec<(String, ActionKind)> = p.actions.iter().map(|a| (a.client.clone(), a.action)).collect();
     assert!(kinds.contains(&("cursor".into(), ActionKind::Create)));
-    assert!(kinds.contains(&("codex".into(), ActionKind::Update)));
-    assert!(p.actions.iter().find(|a| a.client == "codex").unwrap().preview.contains("+ "));
+    assert!(kinds.contains(&("grok_build".into(), ActionKind::Update)));
+    assert!(p.actions.iter().find(|a| a.client == "grok_build").unwrap().preview.contains("+ "));
     // planning writes nothing
-    assert_eq!(read(h.join(".codex/config.toml")), CODEX);
+    assert_eq!(read(h.join(".grok/config.toml")), GROK);
 
     let r = apply(&p);
     assert_eq!(r.status, "configured", "{r:?}");
-    let claude = read(h.join(".claude.json"));
-    assert!(claude.contains("// Claude Code state") && claude.contains("/* keep */") && claude.contains("// theirs"));
-    let codex = read(h.join(".codex/config.toml"));
-    assert!(codex.contains("# chosen") && codex.contains("# theirs") && codex.contains("startup_timeout_sec = 30"));
+    let gemini = read(h.join(".gemini/settings.json"));
+    assert!(gemini.contains("// Gemini CLI state") && gemini.contains("/* keep */") && gemini.contains("// theirs"));
+    let grok = read(h.join(".grok/config.toml"));
+    assert!(grok.contains("# chosen") && grok.contains("# theirs") && grok.contains("startup_timeout_sec = 30"));
     let hermes = read(h.join(".hermes/config.yaml"));
     assert!(hermes.contains("# friend") && hermes.contains("enabled: true"));
     assert!(h.join(".cursor/mcp.json").exists());
     // backups hold the originals; created files get none
-    assert_eq!(read(h.join(".codex/config.toml.takumi-anything.backup")), CODEX);
+    assert_eq!(read(h.join(".grok/config.toml.takumi-anything.backup")), GROK);
     assert!(!h.join(".cursor/mcp.json.takumi-anything.backup").exists());
-    // skill landed in the shared folder and Claude Code's own
+    // skill landed in the shared folder and Hermes's own
     assert!(h.join(".agents/skills/takumi-anything/SKILL.md").exists());
-    assert!(h.join(".claude/skills/takumi-anything/SKILL.md").exists());
     assert!(h.join(".hermes/skills/takumi-anything/SKILL.md").exists());
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
-        assert_eq!(std::fs::metadata(h.join(".codex/config.toml")).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(std::fs::metadata(h.join(".grok/config.toml")).unwrap().permissions().mode() & 0o777, 0o600);
     }
 
     // Second run: nothing to do.
@@ -101,26 +100,26 @@ fn full_setup_preserves_comments_backs_up_and_is_idempotent() {
     assert_eq!(refresh.actions.len(), 4);
 
     // A new command updates; the first backup is never overwritten.
-    let mut moved = req(&fx, &["codex"]);
+    let mut moved = req(&fx, &["grok_build"]);
     moved.command = vec!["/opt/new/takumi-anything-cli".into(), "mcp".into()];
     let r = apply(&plan(&fx.host, &moved).unwrap());
     assert_eq!(r.status, "configured");
-    assert_eq!(read(h.join(".codex/config.toml.takumi-anything.backup")), CODEX);
+    assert_eq!(read(h.join(".grok/config.toml.takumi-anything.backup")), GROK);
 
     // Doctor sees the aligned registrations and the stale one.
     let rep = doctor(&fx.host, &DoctorRequest { cli_path: Some(fx.cli.clone()), self_test: false, engines: false, ..Default::default() });
     let get = |n: &str| rep.checks.iter().find(|c| c.name == n).unwrap().status;
-    assert_eq!(get("registration:claude_code"), CheckStatus::Ok);
-    assert_eq!(get("registration:codex"), CheckStatus::Fail); // points at a missing binary
+    assert_eq!(get("registration:gemini_cli"), CheckStatus::Ok);
+    assert_eq!(get("registration:grok_build"), CheckStatus::Fail); // points at a missing binary
     assert!(!rep.healthy);
 
     // Uninstall removes only ours and keeps comments and the other servers.
     let u = uninstall(&fx.host);
     assert_eq!(u.status, "removed", "{u:?}");
-    let claude = read(h.join(".claude.json"));
-    assert!(claude.contains("// theirs") && claude.contains("other-server") && !claude.contains("takumi-anything-cli"));
-    let codex = read(h.join(".codex/config.toml"));
-    assert!(codex.contains("# theirs") && !codex.contains("takumi-anything-cli"));
+    let gemini = read(h.join(".gemini/settings.json"));
+    assert!(gemini.contains("// theirs") && gemini.contains("other-server") && !gemini.contains("takumi-anything-cli"));
+    let grok = read(h.join(".grok/config.toml"));
+    assert!(grok.contains("# theirs") && !grok.contains("takumi-anything-cli"));
     let hermes = read(h.join(".hermes/config.yaml"));
     assert_eq!(hermes, HERMES);
     assert!(!h.join(".agents/skills/takumi-anything/SKILL.md").exists());
@@ -132,13 +131,13 @@ fn malformed_config_blocks_plan_and_uninstall() {
     let fx = fixture();
     let h = &fx.host.home;
     assert_eq!(apply(&plan(&fx.host, &req(&fx, &["cursor"])).unwrap()).status, "configured");
-    std::fs::write(h.join(".codex/config.toml"), "model = [broken").unwrap();
-    let p = plan(&fx.host, &req(&fx, &["codex", "claude_code"])).unwrap();
+    std::fs::write(h.join(".grok/config.toml"), "model = [broken").unwrap();
+    let p = plan(&fx.host, &req(&fx, &["grok_build", "gemini_cli"])).unwrap();
     assert!(p.blocked);
-    assert_eq!(p.actions.iter().find(|a| a.client == "codex").unwrap().action, ActionKind::Invalid);
+    assert_eq!(p.actions.iter().find(|a| a.client == "grok_build").unwrap().action, ActionKind::Invalid);
     let r = apply(&p);
     assert_eq!(r.status, "blocked");
-    assert_eq!(read(h.join(".claude.json")), CLAUDE);
+    assert_eq!(read(h.join(".gemini/settings.json")), GEMINI);
     let u = uninstall(&fx.host);
     assert_eq!(u.status, "blocked");
     assert!(read(h.join(".cursor/mcp.json")).contains("takumi-anything-cli"));
@@ -180,7 +179,7 @@ fn strict_json_client_rejects_comments() {
 fn failed_readback_rolls_everything_back() {
     let fx = fixture();
     let h = &fx.host.home;
-    let p = plan(&fx.host, &req(&fx, &["claude_code", "cursor", "codex"])).unwrap();
+    let p = plan(&fx.host, &req(&fx, &["gemini_cli", "cursor", "grok_build"])).unwrap();
     // Writes "succeed" but the third file's content is wrong, so its read-back fails.
     let calls = std::cell::Cell::new(0);
     let bad = |path: &Path, b: &[u8]| -> Result<(), ToolError> {
@@ -189,8 +188,8 @@ fn failed_readback_rolls_everything_back() {
     };
     let r = apply_with(&p, &bad);
     assert_eq!(r.status, "failed");
-    assert_eq!(read(h.join(".claude.json")), CLAUDE);
-    assert_eq!(read(h.join(".codex/config.toml")), CODEX);
+    assert_eq!(read(h.join(".gemini/settings.json")), GEMINI);
+    assert_eq!(read(h.join(".grok/config.toml")), GROK);
     assert!(!h.join(".cursor/mcp.json").exists(), "created file must be removed");
     assert!(r.results.iter().any(|x| x.outcome == Outcome::RolledBack));
     assert!(r.results.iter().any(|x| x.outcome == Outcome::Failed));
@@ -202,15 +201,15 @@ fn link_configs(home: &Path) -> [(PathBuf, PathBuf); 3] {
     use std::os::unix::fs::symlink;
     let dotfiles = home.join("dotfiles");
     std::fs::create_dir_all(&dotfiles).unwrap();
-    std::fs::rename(home.join(".codex/config.toml"), dotfiles.join("codex.toml")).unwrap();
-    symlink(dotfiles.join("codex.toml"), home.join(".codex/config.toml")).unwrap();
-    std::fs::rename(home.join(".claude.json"), dotfiles.join("claude.json")).unwrap();
-    symlink("claude.json", dotfiles.join("claude-link.json")).unwrap();
-    symlink("dotfiles/claude-link.json", home.join(".claude.json")).unwrap();
+    std::fs::rename(home.join(".grok/config.toml"), dotfiles.join("grok.toml")).unwrap();
+    symlink(dotfiles.join("grok.toml"), home.join(".grok/config.toml")).unwrap();
+    std::fs::rename(home.join(".gemini/settings.json"), dotfiles.join("gemini.json")).unwrap();
+    symlink("gemini.json", dotfiles.join("gemini-link.json")).unwrap();
+    symlink("../dotfiles/gemini-link.json", home.join(".gemini/settings.json")).unwrap();
     symlink("../dotfiles/cursor.json", home.join(".cursor/mcp.json")).unwrap();
     [
-        (home.join(".codex/config.toml"), dotfiles.join("codex.toml")),
-        (home.join(".claude.json"), dotfiles.join("claude.json")),
+        (home.join(".grok/config.toml"), dotfiles.join("grok.toml")),
+        (home.join(".gemini/settings.json"), dotfiles.join("gemini.json")),
         (home.join(".cursor/mcp.json"), dotfiles.join("cursor.json")),
     ]
 }
@@ -225,7 +224,7 @@ fn is_link(path: &Path) -> bool {
 fn setup_and_uninstall_write_through_linked_configs() {
     let fx = fixture();
     let links = link_configs(&fx.host.home);
-    let p = plan(&fx.host, &req(&fx, &["claude_code", "cursor", "codex"])).unwrap();
+    let p = plan(&fx.host, &req(&fx, &["gemini_cli", "cursor", "grok_build"])).unwrap();
     let r = apply(&p);
     assert_eq!(r.status, "configured", "{r:?}");
     for (link, target) in &links {
@@ -244,7 +243,7 @@ fn setup_and_uninstall_write_through_linked_configs() {
 fn a_failed_setup_restores_linked_configs_and_keeps_the_links() {
     let fx = fixture();
     let links = link_configs(&fx.host.home);
-    let p = plan(&fx.host, &req(&fx, &["claude_code", "cursor", "codex"])).unwrap();
+    let p = plan(&fx.host, &req(&fx, &["gemini_cli", "cursor", "grok_build"])).unwrap();
     let calls = std::cell::Cell::new(0);
     let bad = |path: &Path, b: &[u8]| -> Result<(), ToolError> {
         calls.set(calls.get() + 1);
@@ -254,8 +253,8 @@ fn a_failed_setup_restores_linked_configs_and_keeps_the_links() {
     for (link, _) in &links {
         assert!(is_link(link), "{}", link.display());
     }
-    assert_eq!(read(&links[0].1), CODEX);
-    assert_eq!(read(&links[1].1), CLAUDE);
+    assert_eq!(read(&links[0].1), GROK);
+    assert_eq!(read(&links[1].1), GEMINI);
     assert!(!links[2].1.exists(), "the file created behind a link is removed");
 }
 
@@ -264,39 +263,39 @@ fn a_failed_setup_restores_linked_configs_and_keeps_the_links() {
 fn two_apps_linked_to_one_config_are_both_set_up() {
     let fx = fixture();
     let h = &fx.host.home;
-    let (first, second, shared) = (h.join(".claude.json"), h.join(".cursor/mcp.json"), h.join("shared.json"));
+    let (first, second, shared) = (h.join(".gemini/settings.json"), h.join(".cursor/mcp.json"), h.join("shared.json"));
     std::fs::rename(&first, &shared).unwrap();
     for link in [&first, &second] {
         std::os::unix::fs::symlink(&shared, link).unwrap();
     }
-    let r = apply(&plan(&fx.host, &req(&fx, &["claude_code", "cursor"])).unwrap());
+    let r = apply(&plan(&fx.host, &req(&fx, &["gemini_cli", "cursor"])).unwrap());
     assert_eq!(r.status, "configured", "{r:?}");
     assert!(is_link(&first) && is_link(&second));
     assert!(read(&shared).contains("takumi-anything-cli"));
-    assert_eq!(read(h.join(".cursor/mcp.json.takumi-anything.backup")), CLAUDE);
+    assert_eq!(read(h.join(".cursor/mcp.json.takumi-anything.backup")), GEMINI);
 }
 
 #[test]
 fn file_changed_after_plan_is_refused() {
     let fx = fixture();
-    let p = plan(&fx.host, &req(&fx, &["codex"])).unwrap();
-    std::fs::write(fx.host.home.join(".codex/config.toml"), "# edited meanwhile\n").unwrap();
+    let p = plan(&fx.host, &req(&fx, &["grok_build"])).unwrap();
+    std::fs::write(fx.host.home.join(".grok/config.toml"), "# edited meanwhile\n").unwrap();
     let r = apply(&p);
     assert_eq!(r.status, "failed");
-    assert_eq!(read(fx.host.home.join(".codex/config.toml")), "# edited meanwhile\n");
+    assert_eq!(read(fx.host.home.join(".grok/config.toml")), "# edited meanwhile\n");
 }
 
 #[test]
 fn unknown_client_and_manual_client() {
     let fx = fixture();
     let e = plan(&fx.host, &req(&fx, &["nope"])).unwrap_err();
-    assert!(e.remediation.unwrap().contains("claude_code"));
+    assert!(e.remediation.unwrap().contains("gemini_cli"));
     let p = plan(&fx.host, &req(&fx, &["dsh"])).unwrap();
     assert_eq!(p.actions[0].action, ActionKind::Manual);
     assert!(p.actions[0].remediation.is_some());
     assert!(!p.blocked);
-    let p = plan(&fx.host, &req(&fx, &["claude-code"])).unwrap();
-    assert_eq!(p.actions[0].client, "claude_code");
+    let p = plan(&fx.host, &req(&fx, &["gemini-cli"])).unwrap();
+    assert_eq!(p.actions[0].client, "gemini_cli");
 }
 
 #[test]
@@ -316,7 +315,7 @@ fn foreign_entry_with_our_name_is_replaced_but_not_uninstalled() {
 fn setup_and_doctor_keep_the_arguments_added_after_mcp() {
     let fx = fixture();
     std::fs::create_dir_all(fx.host.home.join(".config/opencode")).unwrap(); // its command is one array
-    let ids = ["claude_code", "codex", "hermes", "opencode"];
+    let ids = ["gemini_cli", "grok_build", "hermes", "opencode"];
     let ours: Vec<Client> = clients(&fx.host).into_iter().filter(|c| ids.contains(&c.id)).collect();
     assert_eq!(ours.len(), ids.len());
     let added = ["mcp", "--restricted", "--inbox", "/in box"].map(String::from);
@@ -350,7 +349,7 @@ fn setup_and_doctor_keep_the_arguments_added_after_mcp() {
 /// there, as they wrote it: losing `env` can turn restricted mode off.
 #[test]
 fn setup_keeps_the_settings_a_person_added_to_our_entry() {
-    let claude = r#"{"mcpServers": {"takumi-anything": {
+    let gemini = r#"{"mcpServers": {"takumi-anything": {
   "command": "/old/takumi-anything-cli", // moved
   "args": ["mcp"],
   "env": {"CRAFT_ANYTHING_MCP_RESTRICTED": "1"} /* mine */
@@ -358,18 +357,18 @@ fn setup_keeps_the_settings_a_person_added_to_our_entry() {
 "#;
     let grok = "[mcp_servers.takumi-anything]\ncommand = \"/old/takumi-anything-cli\" # moved\nargs = [\"mcp\"]\nstartup_timeout_sec = 30\n\n[mcp_servers.takumi-anything.env] # mine\nCRAFT_ANYTHING_MCP_RESTRICTED = \"1\"\n";
     let hermes = "mcp_servers:\n  takumi-anything: # ours\n    command: /old/takumi-anything-cli # moved\n    args:\n    - mcp\n    resources: no\n    env: # mine\n      CRAFT_ANYTHING_MCP_RESTRICTED: '1'\n    enabled: true\n  other:\n    command: other-server\n";
-    let ids = ["claude_code", "grok_build", "hermes"];
+    let ids = ["gemini_cli", "grok_build", "hermes"];
     for eol in ["\n", "\r\n"] {
         let fx = fixture();
         let configs = ids.map(|id| clients(&fx.host).into_iter().find(|c| c.id == id).unwrap().config);
-        for (config, text) in configs.iter().zip([claude, grok, hermes]) {
+        for (config, text) in configs.iter().zip([gemini, grok, hermes]) {
             std::fs::create_dir_all(config.parent().unwrap()).unwrap();
             std::fs::write(config, text.replace('\n', eol)).unwrap();
         }
         assert_eq!(apply(&plan(&fx.host, &req(&fx, &ids)).unwrap()).status, "configured");
 
         // Only the path changes, however each format writes it.
-        for ((id, config), text) in ids.iter().zip(&configs).zip([claude, grok, hermes]) {
+        for ((id, config), text) in ids.iter().zip(&configs).zip([gemini, grok, hermes]) {
             let (new, text) = (read(config), text.replace('\n', eol));
             let (before, after) = text.split_once("/old/takumi-anything-cli").unwrap();
             assert!(new.starts_with(before.trim_end_matches('"')) && new.ends_with(after.trim_start_matches('"')), "{id}: {new:?}");
@@ -389,7 +388,7 @@ fn setup_keeps_the_settings_a_person_added_to_our_entry() {
         // With its program gone too, turning it on again wouldn't be enough.
         std::fs::remove_file(&fx.cli).unwrap();
         let checks = doctor(&fx.host, &asked).checks;
-        let fix = checks.iter().find(|c| c.name == "registration:claude_code").and_then(|c| c.remediation.as_deref()).unwrap();
+        let fix = checks.iter().find(|c| c.name == "registration:gemini_cli").and_then(|c| c.remediation.as_deref()).unwrap();
         assert!(fix.contains("\"disabled\": true") && fix.contains("setup --client"), "{fix}");
     }
 }
@@ -431,11 +430,11 @@ fn setup_keeps_a_crlf_config_crlf_and_a_second_run_changes_nothing() {
 #[test]
 fn repeated_client_ids_are_applied_once() {
     let fx = fixture();
-    let request = req(&fx, &["claude_code", "claude-code", "codex", "claude_code"]);
+    let request = req(&fx, &["gemini_cli", "gemini-cli", "grok_build", "gemini_cli"]);
     let plan = plan(&fx.host, &request).unwrap();
     assert_eq!(plan.actions.len(), 2);
-    assert_eq!(plan.actions[0].client, "claude_code");
-    assert_eq!(plan.actions[1].client, "codex");
+    assert_eq!(plan.actions[0].client, "gemini_cli");
+    assert_eq!(plan.actions[1].client, "grok_build");
     let report = apply(&plan);
     assert_eq!(report.status, "configured", "{report:?}");
     assert_eq!(report.results.len(), 2);
