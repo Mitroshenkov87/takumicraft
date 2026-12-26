@@ -19,3 +19,6 @@ rsa = { version = "0.9", features = ["sha2"] }
 p256 = { version = "0.13", features = ["ecdsa", "sha256", "pem"] }
 sha2 = "0.10"
 rand = "0.8"
+
+[dev-dependencies]
+tempfile = "3"
