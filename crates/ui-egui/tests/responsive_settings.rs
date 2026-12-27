@@ -102,7 +102,9 @@ fn settings_fits_and_remains_usable_in_each_viewport_and_language() {
                     if !dialog.contains_rect(selected) {
                         failures.push(format!("{lang}/{name}/{label}: selected tab {selected:?} is outside {dialog:?}"));
                     }
-                    if name == "desktop" && (dialog.width() > 900.0 || dialog.height() > 700.0) {
+                    // About may grow taller on a tall window so the end of the page is not cut off.
+                    let tallest = if tab == SettingsTab::About { 800.0 } else { 700.0 };
+                    if name == "desktop" && (dialog.width() > 900.0 || dialog.height() > tallest) {
                         failures.push(format!("{lang}/{name}/{label}: desktop dialog lost its usual proportions: {dialog:?}"));
                     }
                     for key in ["Settings", "Close"] {

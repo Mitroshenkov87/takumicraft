@@ -45,10 +45,10 @@ pub fn show(app: &mut CraftApp, ctx: &egui::Context) {
                 ui.horizontal(|ui| tabs(app, ui, true, 0.0));
             });
             ui.add_space(theme::space::SM);
-            let h = page_height(ctx).min(ui.available_height()).max(0.0);
+            let h = tab_page_height(ctx, app.state.settings_tab).min(ui.available_height()).max(0.0);
             page(app, ui, h);
         } else {
-            let h = page_height(ctx).min(ui.available_height()).max(0.0);
+            let h = tab_page_height(ctx, app.state.settings_tab).min(ui.available_height()).max(0.0);
             ui.horizontal_top(|ui| {
                 ui.set_max_height(h);
                 ui.vertical(|ui| {
@@ -303,6 +303,13 @@ fn page_height(ctx: &egui::Context) -> f32 {
     (ctx.content_rect().height() - 220.0).clamp(280.0, 560.0)
 }
 
+/// [`page_height`] for the open tab. About grows taller on a tall window (a 1920×1080 screen at
+/// 100%), so its badge, license and the end of the page all show without being cut
+/// off at the bottom; on a shorter window it keeps the usual height and scrolls.
+fn tab_page_height(ctx: &egui::Context, tab: SettingsTab) -> f32 {
+    if tab == SettingsTab::About { (ctx.content_rect().height() - 220.0).clamp(280.0, 800.0) } else { page_height(ctx) }
+}
+
 /// The app's name and version, on every system (only macOS has an About in its menu bar). The
 /// version can be selected, or copied with the button beside it, which the keyboard reaches too
 /// (egui leaves selectable labels out of Tab), for a report.
@@ -312,7 +319,6 @@ const REPO_URL: &str = "https://github.com/Mitroshenkov87/takumicraft";
 const UPSTREAM_URL: &str = "https://github.com/storytold/craft-anything";
 const DECLAUDED_SVG: &[u8] = include_bytes!("../../../assets/brand/declauded.svg");
 const DECLAUDED_URL: &str = "https://github.com/delip/declauded";
-const DONATION_ADDRESS: &str = "TYveZBXaSpM4FEHa6iGrc7A6zuLfS4z3x6";
 
 fn about(ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
@@ -376,15 +382,6 @@ fn about(ui: &mut Ui) {
         ui.hyperlink_to("github.com/storytold/craft-anything", UPSTREAM_URL);
     });
     ui.add_space(theme::space::SM);
-    ui.label(RichText::new(tr("Support")).font(theme::medium(theme::BODY)).color(t.text));
-    ui.add(egui::Label::new(RichText::new(tr("Donations go to AI tokens used to develop the app.")).color(t.text_dim).size(theme::SMALL)).wrap());
-    ui.add(egui::Label::new(RichText::new(tr("TRON TRC-20 (USDT or TRX)")).color(t.text_faint).size(theme::CAPTION)).wrap());
-    ui.horizontal_wrapped(|ui| {
-        ui.add(egui::Label::new(RichText::new(DONATION_ADDRESS).font(theme::mono(theme::CAPTION)).color(t.text)).selectable(true).wrap());
-        if icons::button(ui, "copy", theme::ControlSize::Small, false, "Copy the address").clicked() {
-            ui.ctx().copy_text(DONATION_ADDRESS.to_string());
-        }
-    });
 }
 
 fn general(app: &mut CraftApp, ui: &mut Ui) {

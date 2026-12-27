@@ -1,4 +1,5 @@
-//! Windows only: mark `takumicraft-cli.exe` DPI-aware (an application manifest), so window
+//! Windows only: mark `takumicraft-cli.exe` DPI-aware (an application manifest) and embed its
+//! version info (VERSIONINFO: product, company, Apache 2.0-NC copyright), so window
 //! pictures (`native_window_capture`) and screen coordinates are in real pixels at any display
 //! scaling. On every other target this does nothing. A missing resource compiler is a warning,
 //! unless `CRAFT_ANYTHING_REQUIRE_WINRES=1` (the release workflow) makes it an error.
@@ -19,7 +20,16 @@ fn main() {
         return;
     }
     let mut res = winresource::WindowsResource::new();
-    res.set_manifest(MANIFEST).set("OriginalFilename", "takumicraft-cli.exe").set("InternalName", "takumicraft-cli");
+    res.set_manifest(MANIFEST)
+        .set("ProductName", "TakumiCraft")
+        .set("FileDescription", "TakumiCraft command-line interface")
+        .set("CompanyName", "Aleksandr Mitroshenkov")
+        .set(
+            "LegalCopyright",
+            "Copyright (c) Aleksandr Mitroshenkov. Based on Craft Anything by the ArtCraft team and contributors. Licensed under Apache 2.0-NC.",
+        )
+        .set("OriginalFilename", "takumicraft-cli.exe")
+        .set("InternalName", "takumicraft-cli");
     if let Err(e) = res.compile() {
         if std::env::var_os("CRAFT_ANYTHING_REQUIRE_WINRES").is_some() {
             println!("cargo::error=embedding Windows resources failed: {e}");

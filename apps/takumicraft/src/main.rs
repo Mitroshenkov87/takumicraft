@@ -214,10 +214,10 @@ fn main() -> eframe::Result {
     };
     let icon = if cfg!(target_os = "macos") { None } else { eframe::icon_data::from_png_bytes(icon_bytes).ok() };
     let viewport = viewport.with_icon(Arc::new(icon.unwrap_or_default()));
-    // A portable copy or a chosen config dir keeps its window state beside its settings (#2893).
-    let persistence_path = craft_nightly::current_root()
-        .map(|root| root.join("app.ron"))
-        .or_else(|| craft_anything_engine::settings::chosen_config_dir().map(|dir| dir.join("app.ron")));
+    // The window state lives in TakumiCraft's settings folder (`%APPDATA%\takumicraft` on Windows,
+    // or the portable / chosen / Nightly folder), beside its settings. Without an explicit path,
+    // eframe would keep it under the app id (`%APPDATA%\io.github.mitroshenkov87.takumicraft\data`).
+    let persistence_path = Some(craft_anything_engine::settings::config_dir().join("app.ron"));
     let mut options = eframe::NativeOptions { viewport, persistence_path, ..Default::default() };
     if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup {
         // Drop unused indirect-call validation before `WGPU_*` overrides (see `instance_flags`).

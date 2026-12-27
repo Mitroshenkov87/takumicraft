@@ -49,7 +49,11 @@ fn main() {
     res.set_icon(build_channel::windows_icon_path(nightly))
         .set("ProductName", if nightly { "TakumiCraft Nightly" } else { "TakumiCraft" })
         .set("FileDescription", if nightly { "TakumiCraft Nightly: find out how any software works" } else { "TakumiCraft: find out how any software works" })
-        .set("LegalCopyright", "Copyright (c) Aleksandr Mitroshenkov. Based on Craft Anything by the ArtCraft team and contributors. MIT OR Apache-2.0.")
+        .set(
+            "LegalCopyright",
+            "Copyright (c) Aleksandr Mitroshenkov. Based on Craft Anything by the ArtCraft team and contributors. Licensed under Apache 2.0-NC.",
+        )
+        .set("CompanyName", "Aleksandr Mitroshenkov")
         .set("OriginalFilename", "takumicraft.exe")
         .set("InternalName", "takumicraft");
     if nightly {
