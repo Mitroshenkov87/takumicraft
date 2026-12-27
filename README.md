@@ -97,7 +97,7 @@ About tab, and the declauded badge.
 
 The portable zip `takumicraft-0.8.0-windows-x64-portable.zip` needs no installation.
 
-The latest published release is [TakumiCraft 0.7.1 for Windows (x64)](https://github.com/Mitroshenkov87/takumicraft/releases/tag/v0.7.1).
+The latest published release is [TakumiCraft 0.8.0 for Windows (x64)](https://github.com/Mitroshenkov87/takumicraft/releases/tag/v0.8.0).
 
 ## Example: Color Lines
 
