@@ -1628,7 +1628,7 @@ Downloads Node.js and REA (about 80 MB), and Ghidra with its Java if they're mis
 Install REA	ติดตั้ง REA
 Installing REA	กำลังติดตั้ง REA
 REA is installed. Reading its tools…	ติดตั้ง REA แล้ว กำลังอ่านเครื่องมือ…
-Based on Craft Anything 0.6.1+ (commit {commit}).	สร้างจาก Craft Anything 0.6.1+ (คอมมิต {commit})
+Based on Craft Anything 0.8.0 (commit {commit}).	สร้างจาก Craft Anything 0.8.0 (คอมมิต {commit})
 Takumi Anything is a fork of Craft Anything, made with AI agents. It studies a program, a site or a device and builds a working version of it, the same way, with these additions:	Takumi Anything เป็นฟอร์กของ Craft Anything ที่สร้างด้วยเอเจนต์ AI มันศึกษาโปรแกรม เว็บไซต์ หรืออุปกรณ์ แล้วสร้างเวอร์ชันที่ใช้งานได้แบบเดียวกัน สิ่งที่เพิ่มมา:
 Local models: run a GGUF model on this computer with Takumi Anything's own llama.cpp, on the Local AI tab.	โมเดลในเครื่อง: รันโมเดล GGUF บนคอมพิวเตอร์นี้ด้วย llama.cpp ของ Takumi Anything เอง ในแท็บ AI ในเครื่อง
 REA: a reverse-engineering toolkit installed as a plugin with one button.	REA: ชุดเครื่องมือวิศวกรรมย้อนกลับ ติดตั้งเป็นปลั๊กอินได้ด้วยปุ่มเดียว

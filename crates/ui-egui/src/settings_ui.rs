@@ -325,11 +325,11 @@ fn about(ui: &mut Ui) {
             ui.ctx().copy_text(version.clone());
         }
     });
-    let based = trf("Based on Craft Anything 0.6.1+ (commit {commit}).", &[("commit", UPSTREAM_COMMIT)]);
+    let based = trf("Based on Craft Anything 0.8.0 (commit {commit}).", &[("commit", UPSTREAM_COMMIT)]);
     ui.add(egui::Label::new(RichText::new(based).color(t.text_faint).size(theme::CAPTION)).selectable(true));
     ui.add_space(theme::space::SM);
     let badge = egui::Image::new(egui::ImageSource::Bytes { uri: "bytes://declauded.svg".into(), bytes: DECLAUDED_SVG.into() })
-        .fit_to_exact_size(egui::vec2(94.0, 20.0))
+        .fit_to_exact_size(egui::vec2(112.0, 24.0))
         .sense(egui::Sense::click());
     let badge = ui.add(badge);
     badge.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, "declauded"));
@@ -364,7 +364,7 @@ fn about(ui: &mut Ui) {
         ui.hyperlink_to("Apache 2.0-NC", "https://no-claude.com/");
     });
     egui::CollapsingHeader::new(tr("View Apache 2.0-NC License")).show(ui, |ui| {
-        egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+        egui::ScrollArea::vertical().max_height(224.0).show(ui, |ui| {
             ui.add(egui::Label::new(RichText::new(include_str!("../../../LICENSE")).font(theme::mono(theme::SMALL)).color(t.text_dim)).wrap());
         });
     });
