@@ -39,5 +39,5 @@ A change people already using the app will notice (a default, a limit) adds a sh
 
 Enable the secret-scan hook once per clone: `git config core.hooksPath .githooks`.
 
-Code is dual-licensed under MIT or Apache-2.0 ([LICENSE-MIT](LICENSE-MIT),
-[LICENSE-APACHE](LICENSE-APACHE)); by contributing you agree your work is licensed the same way.
+Code is licensed under Apache 2.0-NC ([LICENSE](LICENSE), <https://no-claude.com/>);
+by contributing you agree your work is licensed the same way.

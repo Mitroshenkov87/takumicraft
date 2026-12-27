@@ -2,7 +2,7 @@ TakumiCraft brand assets in this directory
 
 docs/brand/takumicraft-wordmark.svg is original work for the TakumiCraft fork
 (Aleksandr Mitroshenkov, 2026). You may use it with this repository under the same
-terms as the project (MIT OR Apache-2.0).
+terms as the project (Apache 2.0-NC).
 
 ArtCraft / Craft Anything marks are NOT present in this directory. They remain owned
 by the ArtCraft Team, are not open source, and must not be redistributed as this

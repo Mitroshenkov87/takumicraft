@@ -31,4 +31,4 @@ in `Cargo.toml` (license, `publish = false`, standalone `[workspace]`) was added
 
 ## License
 
-MIT OR Apache-2.0, like the rest of this repository (see `LICENSE-MIT` and `LICENSE-APACHE` at the root).
+Apache 2.0-NC, like the rest of this repository (see `LICENSE` at the root).

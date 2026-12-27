@@ -43,7 +43,7 @@
   <key>NSRequiresAquaSystemAppearance</key>
   <false/>
   <key>NSHumanReadableCopyright</key>
-  <string>Copyright © Aleksandr Mitroshenkov. Based on Craft Anything by the ArtCraft team. MIT OR Apache-2.0.</string>
+  <string>Copyright © Aleksandr Mitroshenkov. Based on Craft Anything by the ArtCraft team. Licensed under Apache 2.0-NC.</string>
   <!-- Shown in the macOS Automation consent prompt when the app sends Apple Events to another
        app through a plugin. Without this key macOS silently denies the events and the app
        never appears in System Settings > Privacy > Automation (#1939). -->

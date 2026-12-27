@@ -95,7 +95,7 @@ Thai glyphs come from Noto Sans Thai in craft-fonts, which the script test in `t
 
 The catalogs in `crates/ui-egui/src/i18n/` (one folder per language: `cs/`, `de/`, `es/`, `et/`,
 `it/`, `ka/`, `ko/`, `pt-br/`, `ru/`, `th/`, `tr/`, `vi/`, `zh-hans/` and `zh-hant/`) contain
-original translations under the repository's MIT OR Apache-2.0 licence. Each `.tsv` file in a
+original translations under the repository's Apache 2.0-NC licence. Each `.tsv` file in a
 folder has UTF-8 lines with two columns: `English source<TAB>translation`. Comments begin with
 `#`; `\n` represents a newline. `build.rs` joins a folder's files in name order, and the language
 registry in `i18n.rs` embeds the result.

@@ -7,7 +7,7 @@ crates.io under their own licences (see `Cargo.lock`) and are not listed here.
 
 The literal requests and JSON captures in `crates/ai/src/rebuild/kinds/website_language.rs`,
 `crates/ai/src/rebuild/website_language_tests.rs` and the website tests are original synthetic
-inputs generated inline by those Rust tests under MIT OR Apache-2.0. They contain no external
+inputs generated inline by those Rust tests under Apache 2.0-NC. They contain no external
 website data, application files or model responses.
 
 ## Language-tag parsing
@@ -138,7 +138,7 @@ same licence; they are not output from the official writer.
 ## App icon (`assets/app-icon/`)
 
 The trowel-and-brick icon and the wordmark (`docs/brand/takumicraft-wordmark.svg`), original
-artwork for TakumiCraft by Aleksandr Mitroshenkov, MIT OR Apache-2.0. The wordmark's letters are
+artwork for TakumiCraft by Aleksandr Mitroshenkov, Apache 2.0-NC. The wordmark's letters are
 outlined from Inter (OFL-1.1). See `assets/app-icon/LICENSE.txt`. The ArtCraft raven is not included.
 
 ## Brand (`docs/brand/`)

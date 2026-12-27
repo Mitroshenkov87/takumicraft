@@ -16,7 +16,7 @@ priority: optional
 maintainer: ${CRAFT_ANYTHING_MAINTAINER}
 vendor: Aleksandr Mitroshenkov
 homepage: https://github.com/Mitroshenkov87/takumicraft
-license: MIT OR Apache-2.0
+license: LicenseRef-Apache-2.0-NC
 description: |-
   Find out how any software works, then craft your own.
   Evidence-backed answers about programs, apps, files, websites and phones
