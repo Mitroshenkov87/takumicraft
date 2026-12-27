@@ -1,6 +1,6 @@
 [package]
 name = "craft-anything-ai"
-description = "AI backends, the agent loop and crews for Takumi Anything"
+description = "AI backends, the agent loop and crews for TakumiCraft"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

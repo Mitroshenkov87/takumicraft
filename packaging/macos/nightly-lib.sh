@@ -2,8 +2,8 @@
 # Shared checks for the Apple-silicon Nightly scripts (nightly.sh).
 # Stable packaging (package.sh, verify.sh) does not source this file.
 
-MAC_NIGHTLY_APP='TakumiAnything Nightly.app'
-MAC_NIGHTLY_ID='io.github.mitroshenkov87.takumi-anything.nightly'
+MAC_NIGHTLY_APP='TakumiCraft Nightly.app'
+MAC_NIGHTLY_ID='io.github.mitroshenkov87.takumicraft.nightly'
 MAC_NIGHTLY_SECRETS=(APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD KEYCHAIN_PASSWORD APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID)
 
 mac_nightly_die() { printf 'error: %s\n' "$*" >&2; exit 2; }
@@ -78,16 +78,16 @@ mac_nightly_check_bundle() {
   entries="$(ls -A "$payload")"
   [[ "$entries" == "$MAC_NIGHTLY_APP" && -d "$app" && ! -L "$app" ]] || mac_nightly_die "the archive must hold exactly $MAC_NIGHTLY_APP"
   [[ -z "$(find "$payload" ! -type f ! -type d -print -quit)" ]] || mac_nightly_die 'the bundle contains links or special files'
-  [[ "$(ls -A "$app/Contents/MacOS")" == TakumiAnything ]] || mac_nightly_die 'Contents/MacOS must hold only the TakumiAnything GUI (no CLI)'
-  [[ -f "$app/Contents/MacOS/TakumiAnything" && -x "$app/Contents/MacOS/TakumiAnything" ]] || mac_nightly_die 'missing executable GUI'
-  [[ "$(lipo -archs "$app/Contents/MacOS/TakumiAnything")" == "$cpu" ]] || mac_nightly_die "the GUI must be thin $cpu"
+  [[ "$(ls -A "$app/Contents/MacOS")" == TakumiCraft ]] || mac_nightly_die 'Contents/MacOS must hold only the TakumiCraft GUI (no CLI)'
+  [[ -f "$app/Contents/MacOS/TakumiCraft" && -x "$app/Contents/MacOS/TakumiCraft" ]] || mac_nightly_die 'missing executable GUI'
+  [[ "$(lipo -archs "$app/Contents/MacOS/TakumiCraft")" == "$cpu" ]] || mac_nightly_die "the GUI must be thin $cpu"
   plist="$app/Contents/Info.plist"
-  for key in CFBundleIdentifier CFBundleExecutable TakumiAnythingVersion; do
+  for key in CFBundleIdentifier CFBundleExecutable TakumiCraftVersion; do
     value="$(plutil -extract "$key" raw -o - "$plist")" || mac_nightly_die "Info.plist has no $key"
     case "$key" in
       CFBundleIdentifier) [[ "$value" == "$MAC_NIGHTLY_ID" ]] ;;
-      CFBundleExecutable) [[ "$value" == TakumiAnything ]] ;;
-      TakumiAnythingVersion) [[ "$value" == "$version" ]] ;;
+      CFBundleExecutable) [[ "$value" == TakumiCraft ]] ;;
+      TakumiCraftVersion) [[ "$value" == "$version" ]] ;;
     esac || mac_nightly_die "Info.plist $key is not the prepared Nightly identity"
   done
   for key in CFBundleDocumentTypes CFBundleURLTypes UTExportedTypeDeclarations UTImportedTypeDeclarations; do

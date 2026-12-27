@@ -19,7 +19,7 @@ pub const ID: &str = "zword";
 pub const NAME: &str = "Zword";
 /// Source repository. Fetched only when the person asks to build it.
 pub const REPO: &str = "https://github.com/sai2fast/zword";
-/// The commit Takumi Anything builds and talks about. Full 40 hex digits.
+/// The commit TakumiCraft builds and talks about. Full 40 hex digits.
 pub const COMMIT: &str = "13399e63690f8a15fdede1657a841b2aa420dcf6";
 /// SPDX id of that commit.
 pub const LICENSE: &str = "Apache-2.0";

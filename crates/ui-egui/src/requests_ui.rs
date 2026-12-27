@@ -39,7 +39,7 @@ pub(crate) fn list(app: &mut CraftApp, ui: &mut Ui, close: &mut bool) {
     let live = requests::live(Instant::now());
     ui.label(theme::heading(tr("AI requests"), theme::SECTION));
     ui.add_space(theme::space::XS);
-    let scope = tr("Requests from this window to API backends. Other apps and other Takumi Anything processes aren't included.");
+    let scope = tr("Requests from this window to API backends. Other apps and other TakumiCraft processes aren't included.");
     ui.add(wrapped(RichText::new(scope).color(t.text_dim)));
     ui.add_space(theme::space::SM);
     let done = widgets::primary(ui, "Close");
@@ -156,9 +156,9 @@ fn announce(ui: &mut Ui, live: &Live) {
         let backend = named(backend);
         let values = [("backend", backend.as_str())];
         if refused {
-            trf("{backend}: HTTP 429. Takumi Anything will send the request again.", &values)
+            trf("{backend}: HTTP 429. TakumiCraft will send the request again.", &values)
         } else {
-            trf("{backend}: Takumi Anything will send the request again.", &values)
+            trf("{backend}: TakumiCraft will send the request again.", &values)
         }
     });
     said.update(refusal, retry);

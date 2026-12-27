@@ -7,13 +7,13 @@
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleDisplayName</key>
-  <string>Takumi Anything</string>
+  <string>TakumiCraft</string>
   <key>CFBundleName</key>
-  <string>Takumi Anything</string>
+  <string>TakumiCraft</string>
   <key>CFBundleExecutable</key>
-  <string>takumi-anything</string>
+  <string>takumicraft</string>
   <key>CFBundleIdentifier</key>
-  <string>io.github.mitroshenkov87.takumi-anything</string>
+  <string>io.github.mitroshenkov87.takumicraft</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundlePackageType</key>
@@ -24,12 +24,12 @@
   <string>@SHORT_VERSION@</string>
   <key>CFBundleVersion</key>
   <string>@SHORT_VERSION@</string>
-  <key>TakumiAnythingVersion</key>
+  <key>TakumiCraftVersion</key>
   <string>@VERSION@</string>
-  <key>TakumiAnythingBuildCommit</key>
+  <key>TakumiCraftBuildCommit</key>
   <string>@BUILD_SHA@</string>
   <key>CFBundleIconFile</key>
-  <string>takumi-anything</string>
+  <string>takumicraft</string>
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.developer-tools</string>
   <!-- Must match MACOSX_DEPLOYMENT_TARGET in package.sh. Big Sur is the first release on
@@ -48,7 +48,7 @@
        app through a plugin. Without this key macOS silently denies the events and the app
        never appears in System Settings > Privacy > Automation (#1939). -->
   <key>NSAppleEventsUsageDescription</key>
-  <string>Takumi Anything will control the other app to read what it shows, only when you ask it to.</string>
+  <string>TakumiCraft will control the other app to read what it shows, only when you ask it to.</string>
 
 </dict>
 </plist>

@@ -113,7 +113,7 @@ fn a_builder_turn_empty_twice_is_retried_once_and_then_reported() {
 #[test]
 fn a_turn_that_did_something_or_reports_no_count_is_never_sent_again() {
     let tool = concat!(
-        r#"{"type":"tool_use","tool_name":"takumi-anything__Read","tool_id":"t1","parameters":{"file_path":"app/x"}}"#,
+        r#"{"type":"tool_use","tool_name":"takumicraft__Read","tool_id":"t1","parameters":{"file_path":"app/x"}}"#,
         "\n",
         r#"{"type":"tool_result","tool_id":"t1","status":"success","output":"x"}"#,
     );

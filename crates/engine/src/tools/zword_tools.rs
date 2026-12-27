@@ -20,7 +20,7 @@ pub fn specs() -> Vec<ToolSpec> {
         ToolSpec {
             id: "engines_zword_show",
             title: "Show the Zword engine",
-            summary: "Report whether Zword is installed, the commit Takumi Anything builds, and the command that starts zword-mcp on the same analysis store. Nothing is downloaded.",
+            summary: "Report whether Zword is installed, the commit TakumiCraft builds, and the command that starts zword-mcp on the same analysis store. Nothing is downloaded.",
             beginner: "Says if the fast decompiler is installed, and which version this app builds.",
             toolset: Toolset::Setup,
             effects: Effects::READ_ONLY,
@@ -31,7 +31,7 @@ pub fn specs() -> Vec<ToolSpec> {
         ToolSpec {
             id: "engines_zword_build",
             title: "Build the pinned Zword",
-            summary: "Download the pinned Zword commit and build zword and zword-mcp into Takumi Anything's engine store. Needs git, cargo and Rust 1.98 or newer, and network access. Does not read a target.",
+            summary: "Download the pinned Zword commit and build zword and zword-mcp into TakumiCraft's engine store. Needs git, cargo and Rust 1.98 or newer, and network access. Does not read a target.",
             beginner: "Builds the fast decompiler from its pinned source into this app's own folder.",
             toolset: Toolset::Setup,
             effects: Effects::ACCESSES_NETWORK.union(Effects::WRITES_FILESYSTEM).union(Effects::LAUNCHES_PROCESS),
@@ -64,7 +64,7 @@ pub fn specs() -> Vec<ToolSpec> {
         ToolSpec {
             id: "native_zword_sweep",
             title: "Decompile a whole program with Zword",
-            summary: "Decompile every function in a native program with Zword (`zword sweep-export`) and write the table into Takumi Anything's engine store. The file is an absolute path or the active target. Workers is 1 to 8. Returns the path and a page of the table, not the whole file.",
+            summary: "Decompile every function in a native program with Zword (`zword sweep-export`) and write the table into TakumiCraft's engine store. The file is an absolute path or the active target. Workers is 1 to 8. Returns the path and a page of the table, not the whole file.",
             beginner: "Decompiles every function in a program and saves the table.",
             toolset: Toolset::Native,
             effects: Effects::NATIVE_EVIDENCE.union(Effects::WRITES_FILESYSTEM),

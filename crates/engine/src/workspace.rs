@@ -238,9 +238,9 @@ pub fn read_manifest(bytes: &[u8]) -> Result<Manifest, ToolError> {
             })
             .map_err(|e| {
                 ToolError::unsupported(format!(
-                    "This project was made by a newer Takumi Anything (craft.json version {found}; this one reads up to {MANIFEST_VERSION}) and can't be read: {e}"
+                    "This project was made by a newer TakumiCraft (craft.json version {found}; this one reads up to {MANIFEST_VERSION}) and can't be read: {e}"
                 ))
-                .with_remediation("Update Takumi Anything to open it.")
+                .with_remediation("Update TakumiCraft to open it.")
             });
     }
     let reached = upgrade(&mut doc, found, 0, MANIFEST_STEPS).map_err(|e| ToolError::invalid(format!("it couldn't be brought up to date: {e}")))?;
@@ -1174,7 +1174,7 @@ impl ProjectUsage {
         self.last_run.as_ref().map(|run| run.attempt).filter(|attempt| *attempt != 0)
     }
 
-    /// Change the saved usage (the run's job). A file from a newer Takumi Anything, or one that
+    /// Change the saved usage (the run's job). A file from a newer TakumiCraft, or one that
     /// can't be read, is left alone: writing over it would lose what it counted. Returns the
     /// attempt of the saved latest-run tally, if it has one.
     pub fn update(root: &Path, f: impl FnOnce(&mut ProjectUsage)) -> Result<Option<u64>, ToolError> {
@@ -1185,7 +1185,7 @@ impl ProjectUsage {
                 .with_remediation(format!("Set it aside and start counting again with {}.", crate::tools::project_tools::USAGE_RESET_TOOL)));
         };
         if u.version > USAGE_VERSION {
-            return Err(ToolError::unsupported(format!("{USAGE_FILE} was written by a newer Takumi Anything, so it isn't changed.")));
+            return Err(ToolError::unsupported(format!("{USAGE_FILE} was written by a newer TakumiCraft, so it isn't changed.")));
         }
         // A closure may clear the tally (a new attempt does), so raise the highest id it had before
         // it runs: the next attempt must follow it, not reuse an id a cleared tally can't show.
@@ -1219,7 +1219,7 @@ impl ProjectUsage {
             ToolError::invalid(format!("{USAGE_SET_ASIDE} is already there from an earlier record, so this one isn't set aside over it."))
                 .with_remediation(format!("Move {USAGE_SET_ASIDE} out of the project folder, then try again."))
         };
-        // An earlier set-aside record is the only copy of what it held, and another Takumi Anything
+        // An earlier set-aside record is the only copy of what it held, and another TakumiCraft
         // may be setting this one aside too: a hard link is made only where nothing is, so neither
         // ever replaces it (a rename would, on Unix). On a drive without hard links a copy is made
         // the same way. The new record then replaces usage.json.
@@ -1371,8 +1371,8 @@ fn lock_usage(root: &Path) -> Result<std::fs::File, ToolError> {
 
 /// The refusal for a `craft.json` this build must not change.
 fn newer_manifest_error(newer: u32, name: &str) -> ToolError {
-    ToolError::unsupported(format!("{name} was made by a newer Takumi Anything (craft.json version {newer}), so this one doesn't change it."))
-        .with_remediation("Update Takumi Anything to keep working on this project. Nothing was written.")
+    ToolError::unsupported(format!("{name} was made by a newer TakumiCraft (craft.json version {newer}), so this one doesn't change it."))
+        .with_remediation("Update TakumiCraft to keep working on this project. Nothing was written.")
 }
 
 /// The absolute form of a project path, for a child that changes into the project folder. An
@@ -1675,7 +1675,7 @@ impl Workspace {
         Ok(copy)
     }
 
-    /// Delete the project: everything Takumi Anything made in its folder (its records, checks and
+    /// Delete the project: everything TakumiCraft made in its folder (its records, checks and
     /// what was built in app/). The person's own files stay: an app edited in place, and the
     /// files a project started from. A folder left empty is removed. This can't be undone.
     pub fn delete(self) -> Result<(), ToolError> {
@@ -1738,11 +1738,11 @@ impl Workspace {
                 let clash = clashes(folder, existing);
                 if !clash.is_empty() {
                     return Err(ToolError::invalid(format!(
-                        "{} already has {}, which Takumi Anything would keep its own files in.",
+                        "{} already has {}, which TakumiCraft would keep its own files in.",
                         folder.display(),
                         clash.join(", ")
                     ))
-                    .with_remediation("Pick another folder, or move those out of it first; Takumi Anything never replaces your files."));
+                    .with_remediation("Pick another folder, or move those out of it first; TakumiCraft never replaces your files."));
                 }
                 manifest.app_in_root = existing == ExistingFiles::Edit;
                 manifest.start_files = names;
@@ -1761,7 +1761,7 @@ impl Workspace {
         Ok(Workspace { root: root.to_path_buf(), manifest })
     }
 
-    /// Made by a newer Takumi Anything: it can be looked at but not changed (saving is refused, so
+    /// Made by a newer TakumiCraft: it can be looked at but not changed (saving is refused, so
     /// fields this build doesn't know are never lost).
     pub fn is_read_only(&self) -> bool {
         self.manifest.version > MANIFEST_VERSION
@@ -1904,7 +1904,7 @@ impl Workspace {
         if self.manifest.app_in_root { "the project folder" } else { "app/" }
     }
 
-    /// One of Takumi Anything's own records in this project (the manifest, the feed, the inbox,
+    /// One of TakumiCraft's own records in this project (the manifest, the feed, the inbox,
     /// the person's pictures…), which the builder never changes, even when the app is the
     /// project folder itself. checks/ isn't one: the builder keeps its notes there.
     pub fn is_own_record(&self, p: &Path) -> bool {
@@ -2026,12 +2026,12 @@ pub const FRESH_CONVERSATION_NOTE: &str = "The builder's next turn starts a new 
 pub const AGENT_SESSION_FILE: &str = "agent-session.jsonl";
 
 /// What a person's own tests did before their request: the tests that already failed, so a check
-/// can tell them from what the build broke. It lives in inbox/, which Takumi Anything already
+/// can tell them from what the build broke. It lives in inbox/, which TakumiCraft already
 /// keeps for itself (so a person's own files are never claimed or removed for it) and which the
 /// builder never changes, or it could excuse its own failures.
 pub const OWN_TESTS_BASELINE: &str = "inbox/own-tests-baseline.json";
 
-/// The names Takumi Anything keeps in a project folder beside app/. A folder the person picks
+/// The names TakumiCraft keeps in a project folder beside app/. A folder the person picks
 /// mustn't already have any of them.
 pub const OWN_NAMES: &[&str] = &[
     MANIFEST,
@@ -2109,7 +2109,7 @@ pub const START_FILES_SHOWN: usize = 40;
 pub enum FolderState {
     /// Missing or empty: the project starts there as usual.
     Empty,
-    /// Already a Takumi Anything project.
+    /// Already a TakumiCraft project.
     Project,
     /// The person's files: the first names (sorted, at most [`START_FILES_SHOWN`]) and how many.
     HasFiles { names: Vec<String>, count: usize },
@@ -2140,7 +2140,7 @@ pub enum ActionKind {
     Publish,
     /// Deleting anything outside the project or the temp folder.
     DeleteOutside,
-    /// Changing the system, its settings or users, system files, or Takumi Anything's own records.
+    /// Changing the system, its settings or users, system files, or TakumiCraft's own records.
     System,
     /// Changing a connected phone or device: flashing, unlocking, wiping, sideloading. It can't be
     /// undone, so it's never allowed ahead of time: each one asks.
@@ -2202,7 +2202,7 @@ pub const ACTION_KINDS: &[KindRow] = &[
     KindRow {
         kind: ActionKind::System,
         name: "system",
-        what: "changing the system, its settings or users, system files, or Takumi Anything's own records",
+        what: "changing the system, its settings or users, system files, or TakumiCraft's own records",
         auto: Approval::Refuse,
         manual: Approval::Ask,
     },
@@ -2276,7 +2276,7 @@ pub enum ExistingFiles {
     StartFrom,
 }
 
-/// What's already in `folder` under a name Takumi Anything would keep its own files in (app/ too
+/// What's already in `folder` under a name TakumiCraft would keep its own files in (app/ too
 /// when the app goes beside the person's files). A project can start there only when it's empty.
 pub fn clashes(folder: &Path, existing: ExistingFiles) -> Vec<&'static str> {
     OWN_NAMES.iter().copied().chain((existing == ExistingFiles::StartFrom).then_some("app")).filter(|n| folder.join(n).exists()).collect()
@@ -2596,7 +2596,7 @@ pub fn with_attachments(text: &str, files: &[PathBuf], root: &Path) -> String {
 /// Where pictures pasted from the clipboard wait until their message is sent: this person's own
 /// cache folder (never a temp folder other users can read).
 pub fn pasted_dir() -> PathBuf {
-    dirs::cache_dir().or_else(|| dirs::home_dir().map(|h| h.join(".cache"))).unwrap_or_else(std::env::temp_dir).join("Takumi Anything").join("pasted")
+    dirs::cache_dir().or_else(|| dirs::home_dir().map(|h| h.join(".cache"))).unwrap_or_else(std::env::temp_dir).join("TakumiCraft").join("pasted")
 }
 
 /// Save a picture pasted from the clipboard (8-bit RGBA, `width`×`height`) as `pasted-<time>-<n>.png`
@@ -2655,9 +2655,9 @@ fn forget_old_pastes(dir: &Path, keep: &[PathBuf]) {
     }
 }
 
-/// The default projects folder: `Documents/Takumi Anything`, else `~/Takumi Anything`.
+/// The default projects folder: `Documents/TakumiCraft`, else `~/TakumiCraft`.
 pub fn default_projects_dir() -> PathBuf {
-    dirs::document_dir().or_else(dirs::home_dir).unwrap_or_else(|| PathBuf::from(".")).join("Takumi Anything")
+    dirs::document_dir().or_else(dirs::home_dir).unwrap_or_else(|| PathBuf::from(".")).join("TakumiCraft")
 }
 
 #[cfg(test)]
@@ -3161,7 +3161,7 @@ mod tests {
     }
 
     /// #2212 review: without hard links, reset checked that nothing was set aside and then renamed
-    /// over it, so a second Takumi Anything in between could replace the set-aside record.
+    /// over it, so a second TakumiCraft in between could replace the set-aside record.
     #[test]
     fn without_hard_links_a_reset_copies_the_record_and_never_replaces_one_set_aside() {
         let no_links = |_: &Path, _: &Path| Err(std::io::Error::other("no hard links here"));
@@ -3509,7 +3509,7 @@ mod tests {
     #[test]
     fn titles_from_requests() {
         assert_eq!(
-            title_from_request("A single static index.html page that shows the heading Takumi Anything smoke test. Nothing else."),
+            title_from_request("A single static index.html page that shows the heading TakumiCraft smoke test. Nothing else."),
             "Static index.html page"
         );
         assert_eq!(title_from_request("Build a single-file web app (index.html with Three.js from a CDN) that renders a 3D anvil"), "Single-file web app");
@@ -3699,7 +3699,7 @@ mod tests {
         std::fs::write(dir.path().join(MANIFEST), serde_json::to_vec(&unreadable).unwrap()).unwrap();
         let err = Workspace::open(dir.path()).unwrap_err();
         assert_eq!(err.code, ErrorCode::NotSupported);
-        assert!(err.message.contains("newer Takumi Anything") && err.remediation.is_some());
+        assert!(err.message.contains("newer TakumiCraft") && err.remediation.is_some());
     }
 
     #[test]
@@ -4154,7 +4154,7 @@ mod tests {
         ws.delete().unwrap();
         assert!(!d.path().join("snake").exists(), "a project of its own goes with its folder");
 
-        // An app edited in place: Takumi Anything's records go, the person's files stay.
+        // An app edited in place: TakumiCraft's records go, the person's files stay.
         let mine = d.path().join("mine");
         std::fs::create_dir_all(&mine).unwrap();
         std::fs::write(mine.join("index.html"), "<p>hi</p>").unwrap();

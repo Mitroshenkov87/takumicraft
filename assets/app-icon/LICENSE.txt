@@ -1,7 +1,7 @@
-Takumi Anything app icon and wordmark (takumi-anything.svg, takumi-anything-small.svg, every file
-derived from them in this directory and its hicolor/ tree, and docs/brand/takumi-anything-wordmark.svg).
+TakumiCraft app icon and wordmark (takumicraft.svg, takumicraft-small.svg, every file
+derived from them in this directory and its hicolor/ tree, and docs/brand/takumicraft-wordmark.svg).
 
-Original artwork made for Takumi Anything by Aleksandr Mitroshenkov in 2026 (AI-assisted). Licensed
+Original artwork made for TakumiCraft by Aleksandr Mitroshenkov in 2026 (AI-assisted). Licensed
 under the same terms as the code: MIT OR Apache-2.0, at your option. The wordmark's letters are
 outlined from Inter (SIL Open Font License 1.1, see assets/fonts/OFL-Inter.txt).
 

@@ -33,7 +33,7 @@ const OWN_DEFAULT: &str = "default";
 /// own profile by hand, so the two never replace each other.
 const OVERLAY_ID: &str = "mcp-craft-anything-run";
 
-/// The run's server name: not `takumi-anything`, which the person's own registration uses, as the
+/// The run's server name: not `takumicraft`, which the person's own registration uses, as the
 /// harness refuses to start two clients with one name.
 const OVERLAY_SERVER: &str = "craft-anything-run";
 
@@ -153,7 +153,7 @@ fn run_patch(dir: Option<&std::path::Path>, yaml: &str) -> String {
 
 /// A path no run wrote anything to.
 fn missing_overlay() -> String {
-    std::env::temp_dir().join(format!("takumi-anything-dsh-{}-missing.yml", std::process::id())).display().to_string()
+    std::env::temp_dir().join(format!("takumicraft-dsh-{}-missing.yml", std::process::id())).display().to_string()
 }
 
 /// Models every Harness ships with, as `provider/model`.
@@ -322,7 +322,7 @@ fn name_after(text: &str, sigil: char) -> Vec<String> {
 /// on (the headless profile leaves it off) and makes the model the default.
 fn overlay_yaml(mcp: Option<&McpCommand>, model: Option<&str>, desktop: &str) -> String {
     let q = |s: &str| format!("'{}'", s.replace('\'', "''"));
-    let mut out = String::from("# Takumi Anything's overlay for this run. Generated; safe to delete.\n");
+    let mut out = String::from("# TakumiCraft's overlay for this run. Generated; safe to delete.\n");
     if let Some(mcp) = mcp {
         let args: String = mcp.args.iter().map(|a| format!("\n          - {}", q(a))).collect();
         out.push_str(&format!(
@@ -360,7 +360,7 @@ mod tests {
     /// A tool server command for a run's project.
     fn mcp() -> McpCommand {
         McpCommand {
-            command: r"C:\Program Files\Takumi Anything\takumi-anything-cli.exe".into(),
+            command: r"C:\Program Files\TakumiCraft\takumicraft-cli.exe".into(),
             args: vec!["mcp".into(), "--project".into(), r"C:\w\p\investigation.cany".into()],
             notes: None,
         }

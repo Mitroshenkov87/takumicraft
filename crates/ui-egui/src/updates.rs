@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-pub const APP: App = App::new("takumi-anything", "Takumi Anything", "Build and investigate apps", "Mitroshenkov87/takumi-anything");
+pub const APP: App = App::new("takumicraft", "TakumiCraft", "Build and investigate apps", "Mitroshenkov87/takumicraft");
 /// The version running, as the window and Home's notice name it.
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -17,7 +17,7 @@ fn stable_choice() -> Result<(), String> {
     if Pins::load_default().choice(APP.id) == Choice::Stable { Ok(()) } else { Err(tr("A launcher manages this app's version. Change its version there.")) }
 }
 
-/// Takumi Anything has no published releases yet (and the repository may be private): a release feed
+/// TakumiCraft has no published releases yet (and the repository may be private): a release feed
 /// that can't be reached or read counts as "up to date" instead of an error, so the check fails silently.
 fn quiet_missing_feed(error: String) -> Result<Option<Release>, String> {
     if error.contains("launcher manages") {
@@ -34,7 +34,7 @@ fn release_check() -> (Result<Option<Release>, String>, bool) {
 }
 
 fn fetch_release() -> Result<Option<Release>, String> {
-    Http::new(concat!("Takumi Anything/", env!("CARGO_PKG_VERSION")))
+    Http::new(concat!("TakumiCraft/", env!("CARGO_PKG_VERSION")))
         .and_then(|http| craft_update::check_for_update(&APP, &http, VERSION).map_err(|error| error.to_string()))
         .or_else(quiet_missing_feed)
 }
@@ -159,7 +159,7 @@ impl Updates {
             let install =
                 self_update::current(&APP).ok_or(tr("This installation is managed externally. Update it with its package manager or open Releases."))?;
             let platform = Platform::current().ok_or(tr("No installer is available for this platform."))?;
-            let http = Http::new(concat!("Takumi Anything/", env!("CARGO_PKG_VERSION")))?;
+            let http = Http::new(concat!("TakumiCraft/", env!("CARGO_PKG_VERSION")))?;
             let paths = Paths::for_app(&APP)?;
             self_update::prepare_update(&APP, &install, &release, platform, &http, &paths, &Stop::default(), &mut |_| {}, &stable_choice, Some(VERSION))
         });
@@ -249,7 +249,7 @@ impl Updates {
                 .default_width(440.0)
                 .max_width((ctx.content_rect().width() - 32.0).max(160.0))
                 .show(ctx, |ui| {
-                    ui.label(format!("Takumi Anything {VERSION}"));
+                    ui.label(format!("TakumiCraft {VERSION}"));
                     ui.label(&self.message);
                     if !safe_to_install && self.release.is_some() {
                         ui.label(tr("Save your work and stop running tasks before installing an update."));

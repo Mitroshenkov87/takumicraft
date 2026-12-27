@@ -529,7 +529,7 @@ pub fn need_builder_modal(app: &mut CraftApp, ui: &mut Ui, start: bool, close: &
             ui.add(
                 egui::Label::new(
                     RichText::new(tr(
-                        "Building needs a coding agent on this computer (Gemini CLI, OpenCode or Hermes: install one and sign in to it once in its own window). Many sign in with your own subscription, so no API key is needed. Or add an AI with an API key. Takumi Anything never sees your account.",
+                        "Building needs a coding agent on this computer (Gemini CLI, OpenCode or Hermes: install one and sign in to it once in its own window). Many sign in with your own subscription, so no API key is needed. Or add an AI with an API key. TakumiCraft never sees your account.",
                     ))
                     .color(t.text_dim),
                 )

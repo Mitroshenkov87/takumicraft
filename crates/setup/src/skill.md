@@ -1,27 +1,27 @@
 ---
-name: takumi-anything
-description: Investigate how shipped software works (programs, apps, packages, firmware, web bundles) with evidence-backed answers through the Takumi Anything MCP tools, keeping a durable brief, plan, hypotheses, findings and handoff in the project.
+name: takumicraft
+description: Investigate how shipped software works (programs, apps, packages, firmware, web bundles) with evidence-backed answers through the TakumiCraft MCP tools, keeping a durable brief, plan, hypotheses, findings and handoff in the project.
 metadata:
   version: "3"
 ---
 
-# Takumi Anything: evidence-first investigation
+# TakumiCraft: evidence-first investigation
 
-Use Takumi Anything when an answer depends on something that was *built and shipped*: an executable, a
+Use TakumiCraft when an answer depends on something that was *built and shipped*: an executable, a
 library, an app bundle, an APK, an Electron app, a WebAssembly module, firmware, a crash dump or a
 network capture. If you have the source code and the question is about the source, read the source
 instead; that is faster and more direct.
 
 ## Connect only when you need it
 
-- If the `takumi-anything` tools are already in your tool list, go straight to work. Don't run setup or
+- If the `takumicraft` tools are already in your tool list, go straight to work. Don't run setup or
   doctor first.
 - Trust the live tool list and its schemas over this file; the server may be newer or older.
-- If the tools are missing or failing to start, run `takumi-anything-cli doctor` and then
-  `takumi-anything-cli setup --dry-run` and show the user the plan before applying anything. After a
+- If the tools are missing or failing to start, run `takumicraft-cli doctor` and then
+  `takumicraft-cli setup --dry-run` and show the user the plan before applying anything. After a
   successful setup the user must restart or reconnect their app.
 - `setup` keeps the arguments an entry already has after `mcp` (`--all-tools`, `--restricted`) and
-  its other settings (`env`), and adds no argument of its own. An older `takumi-anything-cli` can drop
+  its other settings (`env`), and adds no argument of its own. An older `takumicraft-cli` can drop
   them, and any version replaces an entry with an option before `mcp`, so don't apply a plan that
   removes one. To list every tool from the start, add `--all-tools` after `mcp` in the app's config
   file by hand.

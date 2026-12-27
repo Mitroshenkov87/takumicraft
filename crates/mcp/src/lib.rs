@@ -1,4 +1,4 @@
-//! The Takumi Anything MCP server: newline-delimited JSON-RPC 2.0 over stdio.
+//! The TakumiCraft MCP server: newline-delimited JSON-RPC 2.0 over stdio.
 //!
 //! - `tools/list` shows the Core toolset plus any toolsets the client enabled with the
 //!   `enable_toolset` meta-tool (`--all-tools` shows everything); enabling sends
@@ -31,7 +31,7 @@ use std::time::{Duration, Instant};
 
 /// Protocol versions we speak, newest first.
 pub const PROTOCOL_VERSIONS: &[&str] = craft_mcp_server::SUPPORTED_VERSIONS;
-pub const SERVER_NAME: &str = "takumi-anything";
+pub const SERVER_NAME: &str = "takumicraft";
 /// Default response budget (bytes of one JSON-RPC response line).
 pub const DEFAULT_MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 /// Smallest budget accepted from the environment.
@@ -41,7 +41,7 @@ const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 const RPC_LIMITS: craft_jsonrpc::Limits =
     craft_jsonrpc::Limits { max_message_bytes: MAX_REQUEST_BYTES, max_batch_items: 0, integer_ids_only: false, allow_null_ids: true };
 
-const INSTRUCTIONS: &str = "Takumi Anything shows how software works, with evidence. Start with core_investigation_show and core_session_show. \
+const INSTRUCTIONS: &str = "TakumiCraft shows how software works, with evidence. Start with core_investigation_show and core_session_show. \
 Open a target with core_target_open (absolute path), then use focused tools; ask for summaries first and page for detail. \
 Only the Essentials toolset is listed at first: call list_toolsets and enable_toolset to add native, Android, web and other tools. \
 Keep the investigation memory current (core_brief_write, core_plan_update, core_hypothesis_record, core_finding_record with evidence ids, core_handoff_write at the end of each turn). \
@@ -144,7 +144,7 @@ pub fn startup_notice(opts: &ServerOptions) -> Option<String> {
         return None;
     }
     Some(
-        "takumi-anything mcp: --allow-run is set: tools that run code or change this computer are allowed without asking. Remove --allow-run to restore the approval step."
+        "takumicraft mcp: --allow-run is set: tools that run code or change this computer are allowed without asking. Remove --allow-run to restore the approval step."
             .to_string(),
     )
 }
@@ -334,7 +334,7 @@ impl Server {
                 "completions": {},
                 "logging": {},
             },
-            "serverInfo": {"name": SERVER_NAME, "title": "Takumi Anything", "version": env!("CARGO_PKG_VERSION")},
+            "serverInfo": {"name": SERVER_NAME, "title": "TakumiCraft", "version": env!("CARGO_PKG_VERSION")},
             "instructions": INSTRUCTIONS,
         })
     }

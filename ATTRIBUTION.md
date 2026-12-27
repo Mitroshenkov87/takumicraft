@@ -1,6 +1,6 @@
 # Attribution
 
-Third-party material bundled with Takumi Anything, file by file. Rust crates are pulled from
+Third-party material bundled with TakumiCraft, file by file. Rust crates are pulled from
 crates.io under their own licences (see `Cargo.lock`) and are not listed here.
 
 ## Website-language regression inputs
@@ -137,8 +137,8 @@ same licence; they are not output from the official writer.
 
 ## App icon (`assets/app-icon/`)
 
-The trowel-and-brick icon and the wordmark (`docs/brand/takumi-anything-wordmark.svg`), original
-artwork for Takumi Anything by Aleksandr Mitroshenkov, MIT OR Apache-2.0. The wordmark's letters are
+The trowel-and-brick icon and the wordmark (`docs/brand/takumicraft-wordmark.svg`), original
+artwork for TakumiCraft by Aleksandr Mitroshenkov, MIT OR Apache-2.0. The wordmark's letters are
 outlined from Inter (OFL-1.1). See `assets/app-icon/LICENSE.txt`. The ArtCraft raven is not included.
 
 ## Brand (`docs/brand/`)

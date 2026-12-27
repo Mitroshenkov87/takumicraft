@@ -306,9 +306,9 @@ fn page_height(ctx: &egui::Context) -> f32 {
 /// The app's name and version, on every system (only macOS has an About in its menu bar). The
 /// version can be selected, or copied with the button beside it, which the keyboard reaches too
 /// (egui leaves selectable labels out of Tab), for a report.
-/// The upstream commit Takumi Anything is based on.
+/// The upstream commit TakumiCraft is based on.
 const UPSTREAM_COMMIT: &str = "fa670de0";
-const REPO_URL: &str = "https://github.com/Mitroshenkov87/takumi-anything";
+const REPO_URL: &str = "https://github.com/Mitroshenkov87/takumicraft";
 const UPSTREAM_URL: &str = "https://github.com/storytold/craft-anything";
 const DECLAUDED_SVG: &[u8] = include_bytes!("../../../assets/brand/declauded.svg");
 const DECLAUDED_URL: &str = "https://github.com/delip/declauded";
@@ -316,7 +316,7 @@ const DONATION_ADDRESS: &str = "TYveZBXaSpM4FEHa6iGrc7A6zuLfS4z3x6";
 
 fn about(ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
-    ui.label(theme::heading("Takumi Anything", theme::SECTION));
+    ui.label(theme::heading("TakumiCraft", theme::SECTION));
     ui.add_space(theme::space::XS);
     let version = format!("{} {}", tr("Version"), env!("CARGO_PKG_VERSION"));
     ui.horizontal(|ui| {
@@ -343,12 +343,12 @@ fn about(ui: &mut Ui) {
     para(
         ui,
         tr(
-            "Takumi Anything is a fork of Craft Anything, made with AI agents. It studies a program, a site or a device and builds a working version of it, the same way, with these additions:",
+            "TakumiCraft is a fork of Craft Anything, made with AI agents. It studies a program, a site or a device and builds a working version of it, the same way, with these additions:",
         ),
     );
     ui.add_space(theme::space::SM);
     for line in [
-        "Local models: run a GGUF model on this computer with Takumi Anything's own llama.cpp, on the Local AI tab.",
+        "Local models: run a GGUF model on this computer with TakumiCraft's own llama.cpp, on the Local AI tab.",
         "REA: a reverse-engineering toolkit installed as a plugin with one button.",
         "Ghidra 12.2 with Java 25 for Deep mode.",
         "Self-repair fixes found while repairing a broken install.",
@@ -370,7 +370,7 @@ fn about(ui: &mut Ui) {
     });
     ui.add_space(theme::space::MD);
     row(ui, "Source code", "", |ui| {
-        ui.hyperlink_to("github.com/Mitroshenkov87/takumi-anything", REPO_URL);
+        ui.hyperlink_to("github.com/Mitroshenkov87/takumicraft", REPO_URL);
     });
     row(ui, "Upstream", "With thanks to the Craft Anything authors, whose work this is built on.", |ui| {
         ui.hyperlink_to("github.com/storytold/craft-anything", UPSTREAM_URL);
@@ -627,7 +627,7 @@ fn engines(app: &mut CraftApp, ui: &mut Ui) {
         },
     );
     ui.add_space(theme::space::MD);
-    row(ui, "Ghidra", "Adds its decompiler to Deep mode. Takumi Anything can download and set it up for you.", |ui| {
+    row(ui, "Ghidra", "Adds its decompiler to Deep mode. TakumiCraft can download and set it up for you.", |ui| {
         crate::engine_ui::ghidra_status(app, ui);
     });
     // Under the row, at the page's full width: it holds a path and a command.
@@ -642,7 +642,7 @@ fn engines(app: &mut CraftApp, ui: &mut Ui) {
     );
     ui.label(RichText::new(crate::engine_ui::ghidra_memory_guide()).color(t.text_faint).size(theme::CAPTION));
     ui.add_space(theme::space::SM);
-    row(ui, "Ghidra folder", "Leave empty to use the one Takumi Anything sets up.", |ui| {
+    row(ui, "Ghidra folder", "Leave empty to use the one TakumiCraft sets up.", |ui| {
         if path_field(ui, &mut app.settings.engines.ghidra.install_dir, "Ghidra folder", "managed") {
             app.settings_changed();
         }
@@ -759,7 +759,7 @@ fn ai(app: &mut CraftApp, ui: &mut Ui) {
     let confirming: Option<String> = ui.data(|d| d.get_temp(confirm_id));
     let mut open_local = false;
     for b in &app.backends {
-        // A model run by Takumi Anything's own llama.cpp: its model, how hard it thinks and its tools. The
+        // A model run by TakumiCraft's own llama.cpp: its model, how hard it thinks and its tools. The
         // rest (address, key, request rate, context) comes from the Local AI tab's preset.
         let local = b.name.starts_with(craft_anything_ai::local_model_tools::NAME_PREFIX);
         widgets::panel(&t).show(ui, |ui| {
@@ -1962,7 +1962,7 @@ fn plugins(app: &mut CraftApp, ui: &mut Ui) {
     ui.add(
         egui::Label::new(
             RichText::new(tr(
-                "Plugins add tools Takumi Anything offers as its own: MCP servers (a command or an address; read their tools after adding) or WebAssembly components (a .wasm file, which can't touch your files or the network).",
+                "Plugins add tools TakumiCraft offers as its own: MCP servers (a command or an address; read their tools after adding) or WebAssembly components (a .wasm file, which can't touch your files or the network).",
             ))
             .color(t.text_faint)
             .size(theme::CAPTION),
@@ -2137,7 +2137,7 @@ fn rea_card(app: &mut CraftApp, ui: &mut Ui) {
         } else if managed {
             ui.label(RichText::new(trf("REA {version} on its own Node.js, with Ghidra when it's installed.", &[("version", &ver)])).color(t.text_faint).size(theme::CAPTION));
         } else if plugin.is_some() {
-            ui.label(RichText::new(tr("A REA plugin set up by hand is here. Installing replaces it with Takumi Anything's own copy.")).color(t.text_faint).size(theme::CAPTION));
+            ui.label(RichText::new(tr("A REA plugin set up by hand is here. Installing replaces it with TakumiCraft's own copy.")).color(t.text_faint).size(theme::CAPTION));
         }
     });
 }
@@ -2159,7 +2159,7 @@ fn android_card(app: &mut CraftApp, ui: &mut Ui) {
             if let Some(path) = &found {
                 widgets::pill(ui, "Installed", t.success, t.raised).on_hover_text(path.display().to_string());
             }
-            // Found elsewhere (Android Studio, a package manager): Takumi Anything's own copy can still be
+            // Found elsewhere (Android Studio, a package manager): TakumiCraft's own copy can still be
             // installed, and is used first.
             if progress.is_none() && !managed {
                 let hover = tr("Downloads Google's official Platform-Tools (about 10 MB) and checks it against its checksum.");
@@ -2292,7 +2292,7 @@ fn safety(app: &mut CraftApp, ui: &mut Ui) {
 /// now: the wording needs a native speaker's check before it joins the catalogs.
 pub(crate) fn not_loaded_warning(settings: &craft_anything_engine::Settings) -> Option<String> {
     let why = settings.not_loaded.as_deref()?;
-    Some(format!("{why}. Until that's fixed, Takumi Anything uses its default settings and won't save over it."))
+    Some(format!("{why}. Until that's fixed, TakumiCraft uses its default settings and won't save over it."))
 }
 
 /// What a settings save that failed says: a line in the person's language first, then what the
@@ -2384,7 +2384,7 @@ mod tests {
     fn settings_that_didnt_load_are_said_at_startup() {
         let loaded = craft_anything_engine::Settings::default();
         assert_eq!(not_loaded_warning(&loaded), None);
-        let why = r"C:\Users\me\AppData\Roaming\Takumi Anything\config.toml couldn't be read (access denied)";
+        let why = r"C:\Users\me\AppData\Roaming\TakumiCraft\config.toml couldn't be read (access denied)";
         let standing_in = craft_anything_engine::Settings { not_loaded: Some(why.into()), ..Default::default() };
         let said = not_loaded_warning(&standing_in).unwrap();
         assert!(said.contains("config.toml") && said.contains("access denied"), "{said}");

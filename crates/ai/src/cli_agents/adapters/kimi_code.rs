@@ -1,5 +1,5 @@
 //! The person's installed Kimi Code CLI (`kimi`), driven over ACP (`kimi acp`). Sign-in stays in
-//! `kimi login`; Takumi Anything checks that a saved credential file exists and does not read it.
+//! `kimi login`; TakumiCraft checks that a saved credential file exists and does not read it.
 //!
 //! Why ACP and not `kimi -p`: the print mode takes the message only as the value of `-p/--prompt`
 //! (it reads nothing from stdin and has no file option), so a long brief would pass Windows'
@@ -19,7 +19,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 /// Kimi Code's ACP-only adapter. `acp = false` or an SSH host fails closed: the plain runner would
-/// open the interactive terminal interface, which has no approval channel back to Takumi Anything.
+/// open the interactive terminal interface, which has no approval channel back to TakumiCraft.
 pub struct KimiCode;
 
 impl AgentAdapter for KimiCode {
@@ -97,7 +97,7 @@ impl AgentAdapter for KimiCode {
         if options.args.is_empty() {
             Ok(())
         } else {
-            Err(ToolError::invalid("Extra Kimi Code arguments could bypass Takumi Anything's approval checks.")
+            Err(ToolError::invalid("Extra Kimi Code arguments could bypass TakumiCraft's approval checks.")
                 .with_remediation("Remove this backend's extra arguments. Set its program and model through the backend options instead."))
         }
     }
@@ -122,7 +122,7 @@ impl AgentAdapter for KimiCode {
     }
 
     fn sign_in_fix(&self) -> Option<String> {
-        Some("Sign in with `kimi login` in a terminal, then try again. Kimi Code keeps the sign-in; Takumi Anything never sees it.".into())
+        Some("Sign in with `kimi login` in a terminal, then try again. Kimi Code keeps the sign-in; TakumiCraft never sees it.".into())
     }
 
     fn signed_in(&self, _program: &str) -> Option<bool> {

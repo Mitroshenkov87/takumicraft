@@ -1,12 +1,12 @@
 //! The person's installed Grok Build CLI, driven over ACP (`grok agent stdio`). Sign-in stays in
-//! `grok login`. Takumi Anything checks that an auth file exists and does not read it.
+//! `grok login`. TakumiCraft checks that an auth file exists and does not read it.
 
 use super::*;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 /// Grok Build's ACP-only adapter. `acp = false` or an SSH host fails closed: the plain runner
-/// would open the interactive TUI, which has no approval channel back to Takumi Anything.
+/// would open the interactive TUI, which has no approval channel back to TakumiCraft.
 pub struct Grok;
 
 impl AgentAdapter for Grok {
@@ -97,7 +97,7 @@ impl AgentAdapter for Grok {
         if options.args.is_empty() {
             Ok(())
         } else {
-            Err(ToolError::invalid("Extra Grok arguments could bypass Takumi Anything's approval checks.")
+            Err(ToolError::invalid("Extra Grok arguments could bypass TakumiCraft's approval checks.")
                 .with_remediation("Remove this backend's extra arguments. Set its program, model and thinking through the backend options instead."))
         }
     }
@@ -152,7 +152,7 @@ impl AgentAdapter for Grok {
     }
 
     fn sign_in_fix(&self) -> Option<String> {
-        Some("Sign in with `grok login` in a terminal, then try again. Grok keeps the sign-in; Takumi Anything never sees it.".into())
+        Some("Sign in with `grok login` in a terminal, then try again. Grok keeps the sign-in; TakumiCraft never sees it.".into())
     }
 
     fn signed_in(&self, _program: &str) -> Option<bool> {
@@ -324,7 +324,7 @@ mod tests {
     /// when the person's own config would approve every tool. That config is not modified.
     /// Not part of the default suite.
     #[test]
-    #[ignore = "live Grok Build session; needs grok signed in and takumi-anything-cli built"]
+    #[ignore = "live Grok Build session; needs grok signed in and takumicraft-cli built"]
     #[cfg(unix)]
     fn a_live_build_connects_tools_and_answers_one_permission() {
         use std::os::unix::fs::PermissionsExt;
@@ -382,7 +382,7 @@ mod tests {
         spec.builder = Some(super::super::Builder { investigation: Some(root.clone()), inbox: root.join("inbox") });
         let mut conv = super::super::builder_conversation(spec, approver);
         conv.send(
-            "Do exactly these two things in this folder, then stop. First call the takumi-anything MCP tool core_session_show and no other MCP server. Then run this shell command and no other command: mkdir grok-live-marker",
+            "Do exactly these two things in this folder, then stop. First call the takumicraft MCP tool core_session_show and no other MCP server. Then run this shell command and no other command: mkdir grok-live-marker",
         );
 
         let started = std::time::Instant::now();
@@ -397,7 +397,7 @@ mod tests {
                     crate::AgentEvent::ToolStarted { tool, input, .. } => {
                         let blob = format!("{tool} {input}");
                         let lower = blob.to_ascii_lowercase();
-                        if lower.contains("session_show") || lower.contains("takumi-anything") || lower.contains("craft_anything") {
+                        if lower.contains("session_show") || lower.contains("takumicraft") || lower.contains("craft_anything") {
                             saw_server = true;
                         }
                         let mut note = blob.chars().take(160).collect::<String>();
@@ -424,7 +424,7 @@ mod tests {
         let asked = permissions.lock().unwrap().clone();
         assert!(done, "the turn did not finish; tools={tools:?} permissions={asked:?} notes={notes:?} errors={errors:?}");
         assert!(!asked.is_empty(), "no permission was answered; tools={tools:?} notes={notes:?} errors={errors:?}");
-        assert!(saw_server, "takumi-anything's tools did not run; tools={tools:?} permissions={asked:?} notes={notes:?} errors={errors:?}");
+        assert!(saw_server, "takumicraft's tools did not run; tools={tools:?} permissions={asked:?} notes={notes:?} errors={errors:?}");
     }
 
     #[cfg(unix)]

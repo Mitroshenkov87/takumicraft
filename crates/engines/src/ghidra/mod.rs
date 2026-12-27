@@ -367,7 +367,7 @@ fn dot_free_link(store: &Path) -> Result<Option<PathBuf>, GhidraError> {
     if !base.is_absolute() || has_dot_part(&base) {
         return Ok(None);
     }
-    let dir = base.join(format!("takumi-anything-{owner}"));
+    let dir = base.join(format!("takumicraft-{owner}"));
     make_private_dir(&dir)?;
     // In a shared temp folder, a folder someone else made (or a link to one) isn't ours to use.
     let meta = std::fs::symlink_metadata(&dir).map_err(|e| launch("checking the link folder", e))?;

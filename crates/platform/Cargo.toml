@@ -1,6 +1,6 @@
 [package]
 name = "craft-anything-platform"
-description = "Native platform services for Takumi Anything: owned processes, capture, sandbox, engine store"
+description = "Native platform services for TakumiCraft: owned processes, capture, sandbox, engine store"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

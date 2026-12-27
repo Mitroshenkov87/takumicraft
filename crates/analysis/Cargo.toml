@@ -1,6 +1,6 @@
 [package]
 name = "craft-anything-analysis"
-description = "Analyzers that turn parsed targets into evidence for Takumi Anything"
+description = "Analyzers that turn parsed targets into evidence for TakumiCraft"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

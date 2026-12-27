@@ -119,7 +119,7 @@ fn open_project(app: &mut CraftApp, folder: &std::path::Path) {
     }
 }
 
-/// Use the picked folder's files this way, unless something there is named like Takumi Anything's
+/// Use the picked folder's files this way, unless something there is named like TakumiCraft's
 /// own files: then the folder isn't used (nothing of theirs is ever replaced).
 fn choose(app: &mut CraftApp, choice: ExistingFiles) {
     let Some(folder) = app.state.make.folder.clone() else { return };
@@ -133,10 +133,7 @@ fn choose(app: &mut CraftApp, choice: ExistingFiles) {
         clear(app);
         let names = clash.join(", ");
         app.toast(
-            trf(
-                "That folder already has {names}, where Takumi Anything keeps its own files. Pick another folder, or move those out first.",
-                &[("names", &names)],
-            ),
+            trf("That folder already has {names}, where TakumiCraft keeps its own files. Pick another folder, or move those out first.", &[("names", &names)]),
             true,
         );
     }
@@ -163,7 +160,7 @@ pub fn existing_modal(app: &mut CraftApp, ui: &mut Ui, close: &mut bool) {
         widgets::Tile {
             icon: "code",
             label: "They're my app: edit them in place",
-            blurb: "The builder works on these files directly and keeps what works. Takumi Anything adds a few records of its own beside them.",
+            blurb: "The builder works on these files directly and keeps what works. TakumiCraft adds a few records of its own beside them.",
             on: current == Some(ExistingFiles::Edit),
         },
         widgets::Tile {

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 /// The name our server is registered under in every client.
-pub const SERVER_NAME: &str = "takumi-anything";
+pub const SERVER_NAME: &str = "takumicraft";
 
 /// Environment variables that affect where clients keep their config. Only these are read.
 pub const ENV_KEYS: &[&str] = &[
@@ -272,7 +272,7 @@ pub fn is_owned_entry(entry: &serde_json::Value) -> bool {
     let Some(cmd) = entry_command(entry) else { return false };
     let Some((program, args)) = cmd.split_first() else { return false };
     let file = program.rsplit(['/', '\\']).next().unwrap_or_default();
-    (file == "takumi-anything-cli" || file.eq_ignore_ascii_case("takumi-anything-cli.exe")) && args.first().is_some_and(|a| a == "mcp")
+    (file == "takumicraft-cli" || file.eq_ignore_ascii_case("takumicraft-cli.exe")) && args.first().is_some_and(|a| a == "mcp")
 }
 
 /// Every supported client, resolved for `host`.
@@ -450,7 +450,7 @@ pub fn clients(host: &Host) -> Vec<Client> {
         }
         if c.id == "dsh" {
             c.manual = Some(
-                "Add an MCP client entry for a stdio server named takumi-anything whose command is the path of takumi-anything-cli with the argument `mcp`, using the harness's own configuration commands.",
+                "Add an MCP client entry for a stdio server named takumicraft whose command is the path of takumicraft-cli with the argument `mcp`, using the harness's own configuration commands.",
             );
         }
     }
@@ -515,11 +515,11 @@ mod tests {
 
     #[test]
     fn ownership() {
-        assert!(is_owned_entry(&json!({"command": "/opt/bin/takumi-anything-cli", "args": ["mcp"]})));
-        assert!(is_owned_entry(&json!({"command": "C:\\x\\takumi-anything-cli.exe", "args": ["mcp", "--all-tools"]})));
-        assert!(is_owned_entry(&json!({"type": "local", "command": ["/b/takumi-anything-cli", "mcp"]})));
-        assert!(!is_owned_entry(&json!({"command": "npx", "args": ["takumi-anything-cli", "mcp"]})));
-        assert!(!is_owned_entry(&json!({"command": "/b/takumi-anything-cli", "args": ["doctor"]})));
+        assert!(is_owned_entry(&json!({"command": "/opt/bin/takumicraft-cli", "args": ["mcp"]})));
+        assert!(is_owned_entry(&json!({"command": "C:\\x\\takumicraft-cli.exe", "args": ["mcp", "--all-tools"]})));
+        assert!(is_owned_entry(&json!({"type": "local", "command": ["/b/takumicraft-cli", "mcp"]})));
+        assert!(!is_owned_entry(&json!({"command": "npx", "args": ["takumicraft-cli", "mcp"]})));
+        assert!(!is_owned_entry(&json!({"command": "/b/takumicraft-cli", "args": ["doctor"]})));
         assert!(!is_owned_entry(&json!({"url": "http://x"})));
     }
 
@@ -527,9 +527,9 @@ mod tests {
     fn shapes() {
         let host = Host::with_home("/h");
         let cs = clients(&host);
-        let cmd = vec!["/b/takumi-anything-cli".to_string(), "mcp".to_string()];
+        let cmd = vec!["/b/takumicraft-cli".to_string(), "mcp".to_string()];
         let oc = cs.iter().find(|c| c.id == "opencode").unwrap().desired_entry(&cmd);
-        assert_eq!(oc, json!({"type": "local", "command": ["/b/takumi-anything-cli", "mcp"], "enabled": true}));
+        assert_eq!(oc, json!({"type": "local", "command": ["/b/takumicraft-cli", "mcp"], "enabled": true}));
         let grok = cs.iter().find(|c| c.id == "grok_build").unwrap().desired_entry(&cmd);
         assert_eq!(grok["startup_timeout_sec"], 30);
         assert!(grok.get("tools").is_none());

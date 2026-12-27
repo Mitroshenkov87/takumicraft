@@ -1,6 +1,6 @@
-# Takumi Anything changes
+# TakumiCraft changes
 
-Takumi Anything (formerly OSCraft) is based on Takumi Anything by the ArtCraft team
+TakumiCraft (formerly OSCraft) is based on TakumiCraft by the ArtCraft team
 (https://github.com/storytold/craft-anything), modified by Aleksandr Mitroshenkov. The fork starts
 from upstream commit `4f0f744b`; everything below is on top of it. The original history is kept in
 full. Entries below this first one say OSCraft, the name they were made under.
@@ -26,21 +26,21 @@ full. Entries below this first one say OSCraft, the name they were made under.
 - The Windows release workflow publishes a GitHub Release only for tag pushes; a manual run on a
   branch only keeps the installers as the run's artifacts.
 
-## The Takumi Anything name
-- New name **Takumi Anything** (匠 *takumi*, master craftsman). Binaries `takumi-anything` and
-  `takumi-anything-cli`, app id `io.github.mitroshenkov87.takumi-anything`, MCP server name
-  `takumi-anything`, repository `github.com/Mitroshenkov87/takumi-anything`.
+## The TakumiCraft name
+- New name **TakumiCraft** (匠 *takumi*, master craftsman). Binaries `takumicraft` and
+  `takumicraft-cli`, app id `io.github.mitroshenkov87.takumicraft`, MCP server name
+  `takumicraft`, repository `github.com/Mitroshenkov87/takumicraft`.
 - New flat icon, a mason's trowel laying a brick wall (`assets/app-icon`), with a small drawing for
-  16-32 px and the title bar, and a new wordmark (`docs/brand/takumi-anything-wordmark.svg`). The
+  16-32 px and the title bar, and a new wordmark (`docs/brand/takumicraft-wordmark.svg`). The
   hydra-and-anvil icon and the OSCraft wordmark are gone.
-- Settings live in `%APPDATA%\takumi-anything`, the engine and models in
-  `%LOCALAPPDATA%\takumi-anything` (`TakumiAnythingData` beside a portable exe), new projects in
-  `Documents\Takumi Anything`; `TAKUMI_ANYTHING_CONFIG_DIR` replaces `OSCRAFT_CONFIG_DIR`.
+- Settings live in `%APPDATA%\takumicraft`, the engine and models in
+  `%LOCALAPPDATA%\takumicraft` (`TakumiCraftData` beside a portable exe), new projects in
+  `Documents\TakumiCraft`; `TAKUMICRAFT_CONFIG_DIR` replaces `OSCRAFT_CONFIG_DIR`.
 - The first start copies (never moves) what the new folders lack from the OSCraft ones, once, and
   leaves `migrated-from-oscraft.txt`; big files are hard-linked when on the same drive. Craft
   Anything's folders are still never read.
-- The MSI keeps the OSCraft UpgradeCode, so installing Takumi Anything removes an OSCraft install
-  and installs to `Program Files\Takumi Anything`.
+- The MSI keeps the OSCraft UpgradeCode, so installing TakumiCraft removes an OSCraft install
+  and installs to `Program Files\TakumiCraft`.
 
 - Irreversible phone changes at your own risk: a red option at the bottom of a project's
   Approvals menu, off by default, lets flashing, rooting, unlocking the bootloader and wiping

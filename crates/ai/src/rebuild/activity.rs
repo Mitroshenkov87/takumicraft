@@ -432,7 +432,7 @@ impl ActivityFile {
             // A failed write, this header's own included, may have stopped part-way through a
             // line: start the header on a new one.
             let fresh = if self.failed { "\n" } else { "" };
-            let head = format!("{fresh}--- Takumi Anything {}: a run started {} ---\n", env!("CARGO_PKG_VERSION"), now.format("%Y-%m-%d %H:%M:%S %:z"));
+            let head = format!("{fresh}--- TakumiCraft {}: a run started {} ---\n", env!("CARGO_PKG_VERSION"), now.format("%Y-%m-%d %H:%M:%S %:z"));
             file.write_all(head.as_bytes())?;
             self.stamp = Some(stamp_of(now));
             self.file = Some(file);

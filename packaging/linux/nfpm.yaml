@@ -1,6 +1,6 @@
 # .deb and .rpm packages (nfpm: https://nfpm.goreleaser.com). Run by package.sh, which stages
 # the file tree, substitutes its path for ${STAGE} (nfpm doesn't expand env vars in `src`),
-# drops the lines marked `#cli` when the workspace has no apps/takumi-anything-cli, and exports VERSION,
+# drops the lines marked `#cli` when the workspace has no apps/takumicraft-cli, and exports VERSION,
 # NFPM_ARCH and CRAFT_ANYTHING_MAINTAINER.
 #
 #   nfpm package -f packaging/linux/nfpm.yaml -p deb -t dist/release/
@@ -15,7 +15,7 @@ section: devel
 priority: optional
 maintainer: ${CRAFT_ANYTHING_MAINTAINER}
 vendor: Aleksandr Mitroshenkov
-homepage: https://github.com/Mitroshenkov87/takumi-anything
+homepage: https://github.com/Mitroshenkov87/takumicraft
 license: MIT OR Apache-2.0
 description: |-
   Find out how any software works, then craft your own.

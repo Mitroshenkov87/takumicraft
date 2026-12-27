@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/brand/takumi-anything-wordmark.svg" alt="Takumi Anything" width="360">
+  <img src="docs/brand/takumicraft-wordmark.svg" alt="TakumiCraft" width="360">
 </p>
 
 <p align="center">
-  <img src="assets/app-icon/hicolor/256x256/apps/io.github.mitroshenkov87.takumi-anything.png" width="128" height="128" alt="Takumi Anything icon: a mason's trowel laying a brick wall">
+  <img src="assets/app-icon/hicolor/256x256/apps/io.github.mitroshenkov87.takumicraft.png" width="128" height="128" alt="TakumiCraft icon: a mason's trowel laying a brick wall">
 </p>
 
-<h1 align="center">Takumi Anything</h1>
+<h1 align="center">TakumiCraft</h1>
 
 <p align="center">
   [![declauded](https://raw.githubusercontent.com/delip/declauded/main/declauded.svg)](https://github.com/delip/declauded)
@@ -24,7 +24,7 @@
   <img alt="Status: experimental fork" src="https://img.shields.io/badge/status-experimental%20fork-FF5A1F?style=flat-square">
 </p>
 
-> **Takumi Anything is based on [Craft Anything](https://github.com/storytold/craft-anything) by the ArtCraft team,
+> **TakumiCraft is based on [Craft Anything](https://github.com/storytold/craft-anything) by the ArtCraft team,
 > modified by Aleksandr Mitroshenkov.** It is an independent, unofficial fork. It is not made,
 > endorsed or supported by the ArtCraft team, and it uses none of their names, logos or icons as its own.
 > Upstream license (MIT OR Apache-2.0) is kept.
@@ -32,7 +32,7 @@
 ## Why we made this
 
 We downloaded the earlier Craft and found no way to connect **Kimi Code** as a builder, so we built that.
-Local models were a hot topic, so we added them our way — Takumi Anything's own **llama.cpp** engine
+Local models were a hot topic, so we added them our way — TakumiCraft's own **llama.cpp** engine
 and a Local AI tab, without importing another app's settings.
 
 We did this before the upstream release / refactor that ArtCraft has been talking about. Treat this
@@ -43,7 +43,7 @@ it is here to show what could be added.
 
 ## What's different from Craft Anything
 
-| | Takumi Anything |
+| | TakumiCraft |
 |---|---|
 | Builders | **Kimi Code CLI**, **Grok Build**, and other Agent CLIs over ACP |
 | Local AI | Settings → Local AI — the program's **own llama.cpp** (nothing sent away) |
@@ -52,21 +52,21 @@ it is here to show what could be added.
 | Modes | Clean room / Deep |
 | Native decompilers | Ghidra stays for Deep mode. **Zword** is a second engine for fast whole-binary decompilation, built from a pinned commit when you ask |
 | UI | Two standard button sizes; flat-vector branding (trowel and wall) |
-| CLI | `takumi-anything-cli` matches the desktop app |
+| CLI | `takumicraft-cli` matches the desktop app |
 | Start | Starts from zero; never imports Craft Anything settings |
 
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/h-color-lines-0.7.1.png" alt="Color Lines game built by Takumi Anything 0.7.1" width="40%">
+  <img src="docs/screenshots/h-color-lines-0.7.1.png" alt="Color Lines game built by TakumiCraft 0.7.1" width="40%">
   &nbsp;
   <img src="docs/screenshots/h-settings-ai-dialog-0.7.1.png" alt="Settings, AI: a custom compatible endpoint with model google/gemini-4-neon" width="56%">
-  <br><sub>Left: the Color Lines game Takumi Anything built. Right: Settings → AI with a custom compatible endpoint and Gemini 4 Neon.</sub>
+  <br><sub>Left: the Color Lines game TakumiCraft built. Right: Settings → AI with a custom compatible endpoint and Gemini 4 Neon.</sub>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/h-settings-ai-0.7.1.png" alt="Takumi Anything 0.7.1 with Settings open on the AI tab" width="100%">
-  <br><sub>Takumi Anything 0.7.1, Settings → AI.</sub>
+  <img src="docs/screenshots/h-settings-ai-0.7.1.png" alt="TakumiCraft 0.7.1 with Settings open on the AI tab" width="100%">
+  <br><sub>TakumiCraft 0.7.1, Settings → AI.</sub>
 </p>
 
 ## What's new in 0.7.1
@@ -76,16 +76,16 @@ it is here to show what could be added.
 - On Windows, a Rust build that fails for want of `dlltool`, `gcc` or `link.exe` says how to get the toolchain (MSVC or MinGW-w64).
 - The activity log no longer says "Asking permission" for build steps nobody was asked about.
 - A project whose last run failed shows **Failed**; **Needs you** is kept for a real question or approval.
-- Settings re-reads the AI configuration when it opens, so a model set with the CLI (`takumi-anything-cli ai model …`) shows in the app.
+- Settings re-reads the AI configuration when it opens, so a model set with the CLI (`takumicraft-cli ai model …`) shows in the app.
 - Settings → AI: the **Cancel** link beside the model list stays on one line, and the model list scrolls inside the dialog.
 - Demo: a Color Lines game built end-to-end from the command line on a custom compatible endpoint with Gemini 4 Neon in about 6 minutes; 3 of 4 automatic checks passed.
 
-Download: [Takumi Anything 0.7.1 for Windows (x64)](https://github.com/Mitroshenkov87/takumi-anything/releases/tag/v0.7.1).
+Download: [TakumiCraft 0.7.1 for Windows (x64)](https://github.com/Mitroshenkov87/takumicraft/releases/tag/v0.7.1).
 
 ## Example: Color Lines
 
 [`examples/color-lines`](examples/color-lines) is a classic Color Lines desktop game (9×9, eframe/egui)
-**generated by Kimi Code through Takumi Anything**. License MIT OR Apache-2.0.
+**generated by Kimi Code through TakumiCraft**. License MIT OR Apache-2.0.
 
 ```sh
 cd examples/color-lines && cargo run --release
@@ -96,8 +96,8 @@ cd examples/color-lines && cargo run --release
 Stable Rust toolchain. From the repository root:
 
 ```sh
-cargo build --release -p takumi-anything -p takumi-anything-cli
-cargo run --release -p takumi-anything
+cargo build --release -p takumicraft -p takumicraft-cli
+cargo run --release -p takumicraft
 ```
 
 Does **not** replace Craft Anything and never reads `%APPDATA%\craft-anything`.
@@ -108,7 +108,7 @@ Experimental fork / early prototype. This release follows Craft Anything 0.7.0
 (`craft-libs` `32764922248316a8888aa68721cda80c368d505b`) and adds Zword beside Ghidra.
 Used daily on Windows 11. macOS, Linux and FreeBSD packaging is inherited from upstream and untested here.
 
-**Responsible use.** Use Takumi Anything on software you own or are allowed to examine. It never
+**Responsible use.** Use TakumiCraft on software you own or are allowed to examine. It never
 bypasses DRM, logins or anti-cheat.
 
 ## Support
@@ -123,13 +123,13 @@ Donations go to AI tokens used to develop the app.
 
 ## License and credits
 
-Takumi Anything and its modifications are licensed under **Apache 2.0-NC** ([LICENSE](LICENSE), https://no-claude.com/), while upstream Craft Anything by ArtCraft is licensed under MIT OR Apache-2.0 (see [NOTICE](NOTICE) and [ATTRIBUTION.md](ATTRIBUTION.md)).
+TakumiCraft and its modifications are licensed under **Apache 2.0-NC** ([LICENSE](LICENSE), https://no-claude.com/), while upstream Craft Anything by ArtCraft is licensed under MIT OR Apache-2.0 (see [NOTICE](NOTICE) and [ATTRIBUTION.md](ATTRIBUTION.md)).
 
 Based on Craft Anything by the ArtCraft team: Copyright (c) 2026 ArtCraft Team and the Craft Anything
 contributors ([CONTRIBUTORS.md](CONTRIBUTORS.md)). Modifications Copyright (c) 2026 Aleksandr
 Mitroshenkov. Notices: [NOTICE](NOTICE). Bundled fonts and icons: [ATTRIBUTION.md](ATTRIBUTION.md).
 
-"Craft Anything" and "ArtCraft" name the original project and its makers only. The Takumi Anything
+"Craft Anything" and "ArtCraft" name the original project and its makers only. The TakumiCraft
 icon and wordmark are original work for this fork (`assets/app-icon/LICENSE.txt`).
 
 See also [CHANGES.md](CHANGES.md) for a detailed changelog of the fork.

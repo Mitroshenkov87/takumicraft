@@ -1,6 +1,6 @@
 # Security
 
-Takumi Anything reads hostile files and runs other programs, so we take reports seriously.
+TakumiCraft reads hostile files and runs other programs, so we take reports seriously.
 
 ## Reporting a vulnerability
 

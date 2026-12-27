@@ -353,7 +353,7 @@ fn decide_command(cmd: &str, app: &Path) -> Decision {
     let parts: Vec<&str> = c.split("&&").map(str::trim).collect();
     if parts.iter().any(|p| never_exits(p)) {
         return Decision::Deny(
-            "Don't start dev servers or watchers: they never exit. Run `npm run build` (or `cargo build`) instead; Takumi Anything serves and checks the build itself."
+            "Don't start dev servers or watchers: they never exit. Run `npm run build` (or `cargo build`) instead; TakumiCraft serves and checks the build itself."
                 .into(),
         );
     }
@@ -1726,7 +1726,7 @@ pub fn kind_of(ws: Option<&Workspace>, tool: &str, input: &Value) -> ActionKind 
 }
 
 /// Every kind an action is: one for most, but a shell command can be several at once (a push and
-/// a system change, `git push && takumi-anything-cli …`), and each of their choices applies. The
+/// a system change, `git push && takumicraft-cli …`), and each of their choices applies. The
 /// first is [`kind_of`]'s.
 pub fn kinds_of(ws: Option<&Workspace>, tool: &str, input: &Value) -> Vec<ActionKind> {
     kinds_of_from(ws, tool, input, None)
@@ -1870,7 +1870,7 @@ fn without(c: &str, gone: &[char]) -> String {
 }
 
 /// Whether a lower-cased command names what lets a builder loosen its own approvals: the tool that
-/// sets them (`takumi-anything-cli` can call it) or the marker that makes our CLI call as an agent
+/// sets them (`takumicraft-cli` can call it) or the marker that makes our CLI call as an agent
 /// ([`crate::AGENT_ENV`]). Refused even in a command that only reads.
 fn names_controls(c: &str) -> bool {
     let joined = without(c, &['"', '\'', '\\', '`']);
@@ -3582,8 +3582,8 @@ mod tests {
         let (_d, w) = ws();
         let inbox = w.inbox_dir().display().to_string();
         for cmd in [
-            "takumi-anything-cli call project_approvals_set --project . --kind publish --mode allow",
-            "takumi-anything-cli project-approvals-set --kind publish --mode allow",
+            "takumicraft-cli call project_approvals_set --project . --kind publish --mode allow",
+            "takumicraft-cli project-approvals-set --kind publish --mode allow",
             "python -c \"import json; d=json.load(open('craft.json'))\"",
             "echo '{}' > ../craft.json",
             "rm inbox/craft.lock",
@@ -3592,7 +3592,7 @@ mod tests {
             "rm inbox/spending.lock",
             &format!("echo yes > \"{inbox}/1.answer.json\""),
             // The shell joins quoted pieces, and the marker can be taken away first.
-            "env -u CRAFT_ANYTHING_AGENT takumi-anything-cli project-approv'als-set' --kind publish --mode allow",
+            "env -u CRAFT_ANYTHING_AGENT takumicraft-cli project-approv'als-set' --kind publish --mode allow",
             "unset CRAFT_ANYTHING_AGENT; cat craft.\"json\"",
         ] {
             assert_eq!(kind_of(Some(&w), "Bash", &json!({"command": cmd})), ActionKind::System, "{cmd}");
@@ -3750,7 +3750,7 @@ mod tests {
     #[test]
     fn a_command_of_several_kinds_needs_each_allowed() {
         let (_d, mut w) = ws();
-        let mixed = json!({"command": "git push && env -u CRAFT_ANYTHING_AGENT takumi-anything-cli project-approvals-set --kind system --mode allow"});
+        let mixed = json!({"command": "git push && env -u CRAFT_ANYTHING_AGENT takumicraft-cli project-approvals-set --kind system --mode allow"});
         assert_eq!(kinds_of(Some(&w), "Bash", &mixed), [ActionKind::Publish, ActionKind::System]);
         // Pushing allowed, system changes refused: refused, and the message names the refused kind.
         w.manifest.approvals.insert(ActionKind::Publish, Approval::Allow);
@@ -3935,7 +3935,7 @@ mod tests {
             "git log --oneline -5",
             "git status",
             "npm run publish-docs",
-            "gh repo clone Mitroshenkov87/takumi-anything",
+            "gh repo clone Mitroshenkov87/takumicraft",
             "gh pr checkout 12",
             "gh run watch 42",
             "gh api repos/o/r/pulls -XGET",

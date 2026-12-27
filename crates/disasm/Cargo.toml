@@ -1,6 +1,6 @@
 [package]
 name = "craft-anything-disasm"
-description = "Takumi Anything's own native engine: decoding, functions, control flow, references, pseudo-C"
+description = "TakumiCraft's own native engine: decoding, functions, control flow, references, pseudo-C"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

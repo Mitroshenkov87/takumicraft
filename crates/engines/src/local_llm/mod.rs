@@ -7,7 +7,7 @@
 //! - Models come from a short catalog ([`catalog`]) downloaded from Hugging Face (resumable, size
 //!   and SHA-256 checked), or are any `.gguf` file the person links where it is.
 //! - One server runs at a time. Its address is kept in `server.json` in the engine folder, so
-//!   another Takumi Anything process (the CLI) can see and stop it.
+//!   another TakumiCraft process (the CLI) can see and stop it.
 //!
 //! Nothing here reads or changes what is said to the model: prompts and answers pass through as
 //! they are.
@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-/// The llama.cpp release Takumi Anything installs.
+/// The llama.cpp release TakumiCraft installs.
 pub const BUILD: &str = "b12722";
 /// Its release page, for installing by hand.
 pub const PAGE: &str = "https://github.com/ggml-org/llama.cpp/releases/tag/b12722";
@@ -31,7 +31,7 @@ pub const CONTEXT: u32 = 32768;
 /// Free video memory (MiB) the fast looped-MoE layout needs; below it the safer layout is used.
 /// Inkling at 32k with the fast layout takes about 15,000 MiB (about 39 tokens a second on a
 /// 16 GB laptop card, against 35 with the safe one); this leaves about 300 MiB to spare, so it is
-/// still chosen with Takumi Anything's own window open on the same card.
+/// still chosen with TakumiCraft's own window open on the same card.
 pub const LOOPED_FAST_FREE_MB: u64 = 15_360;
 
 /// One pinned download of the engine.
@@ -63,7 +63,7 @@ pub fn engine_pins() -> &'static [EnginePin] {
     if cfg!(all(windows, target_arch = "x86_64")) { WINDOWS_CUDA } else { &[] }
 }
 
-/// Whether Takumi Anything can install the engine here (Windows x64 today).
+/// Whether TakumiCraft can install the engine here (Windows x64 today).
 pub fn can_install() -> bool {
     !engine_pins().is_empty()
 }
@@ -104,7 +104,7 @@ fn find_below(dir: &Path, exe: &str, depth: u32) -> Option<PathBuf> {
     subdirs.iter().find_map(|d| find_below(d, exe, depth - 1))
 }
 
-/// The engine Takumi Anything installed in `engine_dir`, if it is there. Takumi Anything runs only this one: its
+/// The engine TakumiCraft installed in `engine_dir`, if it is there. TakumiCraft runs only this one: its
 /// own pinned, checksum-checked build in its own data folder.
 pub fn managed_server(engine_dir: &Path) -> Option<PathBuf> {
     find_server(&engine_dir.join(FOLDER))
@@ -119,7 +119,7 @@ pub fn managed_server(engine_dir: &Path) -> Option<PathBuf> {
 pub fn install_engine(engine_dir: &Path, cancel: Option<Cancel>, progress: &dyn Fn(&str, u64, Option<u64>)) -> Result<PathBuf, ToolError> {
     let pins = engine_pins();
     if pins.is_empty() {
-        return Err(ToolError::new(ErrorCode::NotSupported, "Takumi Anything installs its llama.cpp engine only on Windows (x64) so far."));
+        return Err(ToolError::new(ErrorCode::NotSupported, "TakumiCraft installs its llama.cpp engine only on Windows (x64) so far."));
     }
     std::fs::create_dir_all(engine_dir).map_err(|e| ToolError::io(engine_dir.display(), e))?;
     let incoming = engine_dir.join(format!(".{FOLDER}.incoming-{}", std::process::id()));
@@ -257,7 +257,7 @@ struct CatalogFile {
     models: Vec<CatalogModel>,
 }
 
-/// The models Takumi Anything offers to download: five with refusals removed and five official ones, one
+/// The models TakumiCraft offers to download: five with refusals removed and five official ones, one
 /// per video-memory tier.
 pub fn catalog() -> &'static [CatalogModel] {
     static CATALOG: OnceLock<Vec<CatalogModel>> = OnceLock::new();
@@ -431,7 +431,7 @@ fn state_file(engine_dir: &Path) -> PathBuf {
     engine_dir.join("server.json")
 }
 
-/// The server's status: the one this process started, else one another Takumi Anything process started
+/// The server's status: the one this process started, else one another TakumiCraft process started
 /// that still answers on its port.
 pub fn status(engine_dir: &Path) -> Status {
     {
@@ -543,7 +543,7 @@ pub fn start(server: &Path, model: &Path, engine_dir: &Path, cancel: Option<Canc
     Ok(info)
 }
 
-/// Stop the server, the one this process started or one recorded by another Takumi Anything process.
+/// Stop the server, the one this process started or one recorded by another TakumiCraft process.
 /// Returns whether one was running.
 pub fn stop(engine_dir: &Path) -> bool {
     let mine = RUNNING.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
@@ -554,14 +554,14 @@ pub fn stop(engine_dir: &Path) -> bool {
     } else if let Some(info) = read_state(engine_dir)
         && healthy(info.port, Duration::from_secs(1))
     {
-        // Started by another Takumi Anything process and still answering on its port: end it by its id.
+        // Started by another TakumiCraft process and still answering on its port: end it by its id.
         stopped = kill_pid(info.pid);
     }
     let _ = std::fs::remove_file(state_file(engine_dir));
     stopped
 }
 
-/// Stop the server this process started, if it did (the app closing): one another Takumi Anything
+/// Stop the server this process started, if it did (the app closing): one another TakumiCraft
 /// process started is left alone.
 pub fn stop_own() {
     if let Some((launched, info)) = RUNNING.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() {

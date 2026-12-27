@@ -513,7 +513,7 @@ Every round spends the person's money or quota. One that can't do anything shoul
       bytes as `usage.json`. Unit test of the retry (#2212 review)
       — #2493; claimed: rmsff, branch bugfix/r5.3-usage-reset-follow-up
 - [x] On a drive without hard links, a reset checked that no record was set aside and then
-      renamed `usage.json` over the name, so a second Takumi Anything resetting in between could
+      renamed `usage.json` over the name, so a second TakumiCraft resetting in between could
       replace the set-aside record. It now creates `usage.unreadable.json` only where nothing is
       (`create_new`), copies the record into it and then replaces `usage.json`. Unit test with
       linking made to fail (#2212 review)
@@ -645,7 +645,7 @@ Every round spends the person's money or quota. One that can't do anything shoul
 - [x] An OpenCode builder wrote its own progress notes (`{"step":"done",…}`) to
       `inbox/build-progress.json`, so every run after it stopped at "Couldn't read
       inbox/build-progress.json: unknown field `step`", with no way forward given. Only a build
-      started in the person's own folder is told to leave Takumi Anything's records alone: tell every
+      started in the person's own folder is told to leave TakumiCraft's records alone: tell every
       builder, and say in the error that something else wrote the file and how to go on
       — claimed: youkaicountry, branch bugfix/r5.3-builder-wrote-progress-record
 - [x] A builder turn that did nothing no longer uses up the request without a word (#2431: a
@@ -901,7 +901,7 @@ been run live.
       — claimed: youkaicountry, branch bugfix/r5.4-blind-builder-prompts
 - [x] The carry-on and follow-up prompts (`continue_prompt`, `follow_up`) ask an API-loop builder
       to check its work with rebuild_check, which the loop refuses while it builds; only its first
-      message says so. Say "Takumi Anything checks it after your turn" there instead
+      message says so. Say "TakumiCraft checks it after your turn" there instead
       — claimed: Afloat16, branch bugfix/r5.4-api-follow-up-check
 - [x] When a server refuses a request for its context window and says the size (Ollama, llama.cpp,
       OpenAI-style), fit the conversation to that window and ask once more, else say how to raise it (#962)
@@ -1131,7 +1131,7 @@ Owner: open · Status: todo
       a moment for the exit. The wait after a failed write has no test of its own (it's a race)
 - [x] An API backend's failure log leaves out what the service said: `write_failure_log` wrote
       the error's message, where a service or a proxy in front of it can repeat the key or words
-      from the request (raised in review of #1049). It keeps Takumi Anything's code, the HTTP
+      from the request (raised in review of #1049). It keeps TakumiCraft's code, the HTTP
       status, the context window and request size, and the service's error code only when it is
       one of `failure::KNOWN_PROVIDER_ERRORS`
       — claimed: scks1, branch bugfix/r5.5-api-failure-log-service-text
@@ -1265,7 +1265,7 @@ yet, and the quick start is how every new person begins.
       Deep mode)
       — claimed: Fadlalla-ai, branch test/ghidra-setup-linux
 - [ ] Ghidra setup tried for real on macOS (the Java pins were checked by tests only)
-- [x] Ghidra 12.2 is the release Takumi Anything installs, with Temurin 25, which 12.2 needs (12.1.4 is no
+- [x] Ghidra 12.2 is the release TakumiCraft installs, with Temurin 25, which 12.2 needs (12.1.4 is no
       longer an install target, but a kept one: it still works and its listing says a newer version exists;
       its Java floor is 21). Homebrew's Ghidra formula is found with no setting —
       `opt/ghidra/libexec/support/analyzeHeadless` under `/opt/homebrew` and `/usr/local`, with a
@@ -1562,7 +1562,7 @@ Owner: open · Status: in progress
       only for Grok. Clean room, deep chat, and questions are refused, because Grok can read and
       edit without a permission request. Verified against Grok 1.0.77's ACP handshake and
       `session/set_config_option` (the CLI `--model` flag does not stick after `session/new`). A
-      live deep build on 2026-11-06 (Grok 1.0.77) finished, called the Takumi Anything server, and
+      live deep build on 2026-11-06 (Grok 1.0.77) finished, called the TakumiCraft server, and
       answered one permission request. Clean room and deep chat were not run live; those runs
       are refused.
       See [Grok Build](grok.md).
@@ -1629,10 +1629,10 @@ Owner: open · Status: in progress
       and model-with-variant command forms, and share transport selection between preflight and runs.
 - [x] Rebase after #567 and translate the ten model-selection strings and two agent tool titles
       in the `ru` catalogue, restoring coverage and catalogue key parity.
-- [x] Supply and verify the run's Takumi Anything MCP server in native OpenCode before enabling
+- [x] Supply and verify the run's TakumiCraft MCP server in native OpenCode before enabling
       explicit model/thinking execution: a config file in `OPENCODE_CONFIG` with `run --standalone`
       (verified live locally). — claimed: advokat11, branch bugfix/r2.2-opencode-native-mcp
-- [x] Hand native OpenCode runs over SSH the Takumi Anything MCP server (the config file is local).
+- [x] Hand native OpenCode runs over SSH the TakumiCraft MCP server (the config file is local).
       One `ssh` run checks `craft-anything-cli` is on the host's PATH and writes the config on the
       host (`~/.cache/craft-anything/`, mode 600, atomic rename); the builder fails fast with the
       fix if the helper is missing. Verified: POSIX-shell regression test (`the_remote_line_runs_on_a_posix_shell`)
@@ -1658,7 +1658,7 @@ Owner: open · Status: in progress
       OpenCode 2.2.5 on Windows: a killed `run --standalone` session stays `running` and the
       service resumes it; `session delete --standalone` removes it without resuming it
       — claimed: justinjohn0306, branch bugfix/r2.2-opencode-interrupted-sessions
-- [x] When Takumi Anything itself is killed mid-turn (uninstalled, a crash; closing the app during a
+- [x] When TakumiCraft itself is killed mid-turn (uninstalled, a crash; closing the app during a
       build isn't known to wait for the delete either), no turn is left to delete the OpenCode
       session, and the service still resumes it (#1115): each turn records its session under a
       lock the system drops when the process ends; the next agent turn and
@@ -2655,7 +2655,7 @@ Gaps found while using the app for real projects.
       dialog that ends later, so a version made on Make can't edit that project, and an address
       in its request isn't read as an original to recreate (review of #686) — claimed: xerenon, branch bugfix/r2.9-own-project-review; PR #750
 - [x] `build_files_list` lists an edited-in-place project from the project folder itself, not a
-      missing or nested `app/`, and leaves Takumi Anything's own records out
+      missing or nested `app/`, and leaves TakumiCraft's own records out
       — claimed: AlexJoaquimPereira, branch `bugfix/r2.9-build-files-in-place`; commit 1ffeb40
 - [x] `build_file_read` read the whole project file into memory before paging, so a large
       generated file under `app/` could freeze or kill the app; it now refuses a file over 16 MiB
@@ -2856,7 +2856,7 @@ Gaps found while using the app for real projects.
       save isn't recovered over it. The test through a real link skips itself on a Windows account
       that can't create links (as here), so that path ran only from what the system answers
       — claimed: hichang4u, branch bugfix/r2.9-config-link-no-target
-- [x] A website build has no `dev` or `start` script, since Takumi Anything serves its built
+- [x] A website build has no `dev` or `start` script, since TakumiCraft serves its built
       folder itself, so outside the app there was nothing to run (#1590): the builder writes
       app/README.md saying how to build it and which folder to serve
       — claimed: justinjohn0306, branch bugfix/r2.9-site-readme-how-to-run

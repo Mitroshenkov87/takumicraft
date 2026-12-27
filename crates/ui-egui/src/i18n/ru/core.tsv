@@ -95,7 +95,7 @@ Add to a running build	Добавить к запущенной сборке
 Added	Добавлено
 Added {n} picture(s). The builder uses them from your next change.	Добавлено изображений: {n}. Конструктор использует их при следующем изменении.
 Address to file offset	Адрес в смещение файла
-Adds its decompiler to Deep mode. Takumi Anything can download and set it up for you.	Добавляет свой декомпилятор в режим «Глубокий». Takumi Anything может скачать и настроить его для вас.
+Adds its decompiler to Deep mode. TakumiCraft can download and set it up for you.	Добавляет свой декомпилятор в режим «Глубокий». TakumiCraft может скачать и настроить его для вас.
 Advanced	Расширенный
 After installing one, look for it again.	После установки одного из них повторите поиск.
 Agent	Агент
@@ -237,7 +237,7 @@ Classes	Классы
 Claude Code folder (CLAUDE_CONFIG_DIR)	Папка Claude Code (CLAUDE_CONFIG_DIR)
 Clean room	Чистая комната
 Clean room / Deep	Чистая комната / Глубокий
-Clean room never reads the original's code, files or page source. Deep mode reads them with every tool Takumi Anything has.	Режим «Чистая комната» никогда не читает код, файлы или исходник страницы оригинала. Режим «Глубокий» читает их всеми инструментами Takumi Anything.
+Clean room never reads the original's code, files or page source. Deep mode reads them with every tool TakumiCraft has.	Режим «Чистая комната» никогда не читает код, файлы или исходник страницы оригинала. Режим «Глубокий» читает их всеми инструментами TakumiCraft.
 Clean room never reads the original's code, files or page source: it works from what you can see. Deep reads them with every tool, and with Ghidra when it's installed. Every finding records which was used.	Режим «Чистая комната» никогда не читает код, файлы или исходник страницы оригинала: он работает с тем, что вы можете увидеть. «Глубокий» читает их всеми инструментами, а также Ghidra, если он установлен. Каждая находка записывает, что использовалось.
 Clean room on	Включена чистая комната
 Clean room or Deep	Чистая комната или Глубокий
@@ -295,13 +295,13 @@ Couldn't save your settings.	Не удалось сохранить настро
 Couldn't start a worker thread: {e}	Не удалось запустить рабочий поток: {e}
 Couldn't start it.	Не удалось запустить.
 Coverage unknown	Покрытие неизвестно
-Takumi Anything	Takumi Anything
-Takumi Anything can't build with {engine}, so Unity is the closest match.	Takumi Anything не может собирать с помощью {engine}, поэтому Unity — ближайшее совпадение.
-Takumi Anything or the computer closed while it was working. Everything so far is kept; Continue picks up where it stopped.	Takumi Anything или компьютер закрылись во время работы. Всё сделанное до сих пор сохранено; «Продолжить» продолжит с того места, где остановилось.
-Takumi Anything reads its code and files with every tool it has. For your private use.	Takumi Anything читает его код и файлы всеми имеющимися инструментами. Для вашего личного использования.
-Takumi Anything reads the original's code, files and page source with every tool it has, and with Ghidra when it's installed.	Takumi Anything читает код, файлы и исходник страницы оригинала всеми имеющимися инструментами, а также Ghidra, если он установлен.
-Takumi Anything report.md	Takumi Anything report.md
-Takumi Anything's records, checks and anything it built in app/ are deleted. Your own files in the folder stay as they are.	Записи Takumi Anything, проверки и всё, что он собрал в app/, удалены. Ваши собственные файлы в папке остаются как есть.
+TakumiCraft	TakumiCraft
+TakumiCraft can't build with {engine}, so Unity is the closest match.	TakumiCraft не может собирать с помощью {engine}, поэтому Unity — ближайшее совпадение.
+TakumiCraft or the computer closed while it was working. Everything so far is kept; Continue picks up where it stopped.	TakumiCraft или компьютер закрылись во время работы. Всё сделанное до сих пор сохранено; «Продолжить» продолжит с того места, где остановилось.
+TakumiCraft reads its code and files with every tool it has. For your private use.	TakumiCraft читает его код и файлы всеми имеющимися инструментами. Для вашего личного использования.
+TakumiCraft reads the original's code, files and page source with every tool it has, and with Ghidra when it's installed.	TakumiCraft читает код, файлы и исходник страницы оригинала всеми имеющимися инструментами, а также Ghidra, если он установлен.
+TakumiCraft report.md	TakumiCraft report.md
+TakumiCraft's records, checks and anything it built in app/ are deleted. Your own files in the folder stay as they are.	Записи TakumiCraft, проверки и всё, что он собрал в app/, удалены. Ваши собственные файлы в папке остаются как есть.
 Crash dump	Дамп сбоя
 Create the project	Создать проект
 Critical	Критический
@@ -497,7 +497,7 @@ Hide the console	Скрыть консоль
 High	Высокий
 Home	Главная
 How alike a rebuild must look to the original before refining stops.	Насколько похожей пересборка должна быть на оригинал, прежде чем уточнение остановится.
-How closely may Takumi Anything look at it?	Насколько подробно Takumi Anything может его изучать?
+How closely may TakumiCraft look at it?	Насколько подробно TakumiCraft может его изучать?
 How complete is the rebuild	Насколько полна пересборка
 How do I open an app?	Как открыть приложение?
 How do the window and the page talk to each other?	Как общаются окно и страница?
@@ -557,7 +557,7 @@ Is there any readable text inside?	Есть ли внутри читаемый �
 Is this file safe to open?	Безопасно ли открывать этот файл?
 It closed straight away.	Оно сразу закрылось.
 It closed straight away. It said:	Оно сразу закрылось. Оно сказало:
-It isn't on this computer yet. Takumi Anything can download Ghidra {version} and the Java runtime it needs (about {mb} MB), check both against their publishers' checksums, and set them up in its own folder. Nothing else on your computer changes.	Его ещё нет на этом компьютере. Takumi Anything может скачать Ghidra {version} и нужную ей среду выполнения Java (около {mb} МБ), проверить обе по контрольным суммам издателей и настроить их в собственной папке. Ничего другого на вашем компьютере не изменится.
+It isn't on this computer yet. TakumiCraft can download Ghidra {version} and the Java runtime it needs (about {mb} MB), check both against their publishers' checksums, and set them up in its own folder. Nothing else on your computer changes.	Его ещё нет на этом компьютере. TakumiCraft может скачать Ghidra {version} и нужную ей среду выполнения Java (около {mb} МБ), проверить обе по контрольным суммам издателей и настроить их в собственной папке. Ничего другого на вашем компьютере не изменится.
 It isn't on this computer yet. Install Ghidra {version} from its release page, then choose its folder.	Его ещё нет на этом компьютере. Установите Ghidra {version} со страницы релиза, затем выберите его папку.
 It's already open.	Оно уже открыто.
 It's already open. Right-click it to open another copy.	Оно уже открыто. Щёлкните правой кнопкой, чтобы открыть ещё одну копию.
@@ -602,7 +602,7 @@ Last: {what}	Последнее: {what}
 Launch an app	Запустить приложение
 Leave a few GB for the rest of your computer.	Оставьте несколько ГБ для остальной части компьютера.
 Leave a path empty to use the managed install. We never need environment variables.	Оставьте путь пустым, чтобы использовать управляемую установку. Переменные среды нам не нужны.
-Leave empty to use the one Takumi Anything sets up.	Оставьте пустым, чтобы использовать тот, который настраивает Takumi Anything.
+Leave empty to use the one TakumiCraft sets up.	Оставьте пустым, чтобы использовать тот, который настраивает TakumiCraft.
 Let a project generate assets	Разрешить проекту генерировать ресурсы
 Let's go	Поехали
 Lets the builder make realistic 3D models and textures for games, {model} a model, with a {budget} budget per project.	Позволяет конструктору создавать реалистичные 3D-модели и текстуры для игр, {model} модель, с бюджетом {budget} на проект.
@@ -735,8 +735,8 @@ Not now	Не сейчас
 Nothing allowed yet.	Пока ничего не разрешено.
 Nothing found	Ничего не найдено
 Nothing inside it is read.	Внутри ничего не читается.
-Nothing inside it is read; Takumi Anything works from what you can see. Your version gets its own art.	Внутри ничего не читается; Takumi Anything работает с тем, что вы можете увидеть. Ваша версия получит собственную графику.
-Nothing inside the original is read: not its code, files or page source. Takumi Anything works from what you can see: pictures, the page as a visitor sees it, and watching it run.	Внутри оригинала ничего не читается: ни код, ни файлы, ни исходник страницы. Takumi Anything работает с тем, что вы можете увидеть: изображениями, страницей глазами посетителя и наблюдением за её работой.
+Nothing inside it is read; TakumiCraft works from what you can see. Your version gets its own art.	Внутри ничего не читается; TakumiCraft работает с тем, что вы можете увидеть. Ваша версия получит собственную графику.
+Nothing inside the original is read: not its code, files or page source. TakumiCraft works from what you can see: pictures, the page as a visitor sees it, and watching it run.	Внутри оригинала ничего не читается: ни код, ни файлы, ни исходник страницы. TakumiCraft работает с тем, что вы можете увидеть: изображениями, страницей глазами посетителя и наблюдением за её работой.
 Nothing made yet. What you make shows up here.	Пока ничего не сделано. То, что вы создаёте, появляется здесь.
 Nothing matches the filter.	Ничего не совпадает с фильтром.
 Nothing matches.	Совпадений нет.
@@ -864,7 +864,7 @@ Plugin command or address	Команда или адрес плагина
 Plugin id	Идентификатор плагина
 Plugin removed.	Плагин удалён.
 Plugins	Плагины
-Plugins add tools Takumi Anything offers as its own: MCP servers (a command or an address; read their tools after adding) or WebAssembly components (a .wasm file, which can't touch your files or the network).	Плагины добавляют инструменты, которые Takumi Anything предлагает как свои: MCP-серверы (команда или адрес; прочитайте их инструменты после добавления) или компоненты WebAssembly (файл .wasm, который не может обращаться к вашим файлам или сети).
+Plugins add tools TakumiCraft offers as its own: MCP servers (a command or an address; read their tools after adding) or WebAssembly components (a .wasm file, which can't touch your files or the network).	Плагины добавляют инструменты, которые TakumiCraft предлагает как свои: MCP-серверы (команда или адрес; прочитайте их инструменты после добавления) или компоненты WebAssembly (файл .wasm, который не может обращаться к вашим файлам или сети).
 Plugins added here always ask before each call.	Плагины, добавленные здесь, всегда спрашивают перед каждым вызовом.
 Plugins read. Their new tools are offered from the next start.	Плагины прочитаны. Их новые инструменты будут предложены со следующего запуска.
 Preserving software that's no longer supported.	Сохранение программного обеспечения, которое больше не поддерживается.
@@ -1036,7 +1036,7 @@ Sign in and add the Unity Editor	Войдите и добавьте Unity Editor
 Sign in and install Unreal Engine	Войдите и установите Unreal Engine
 Simple	Простой
 Simple: say what you want and it's handled for you. Advanced: every tool, the evidence and the logs.	Простой: скажите, что хотите, и это сделают за вас. Расширенный: все инструменты, доказательства и журналы.
-Since Takumi Anything opened.	С момента открытия Takumi Anything.
+Since TakumiCraft opened.	С момента открытия TakumiCraft.
 Size	Размер
 Skip setup	Пропустить настройку
 Smart contract interface	Интерфейс смарт-контракта
@@ -1093,14 +1093,14 @@ Take files out of an Unreal pak	Извлечь файлы из пака Unreal
 Take out packed files	Извлечь упакованные файлы
 Target	Цель
 Targets	Цели
-That folder already has {names}, where Takumi Anything keeps its own files. Pick another folder, or move those out first.	В этой папке уже есть {names}, где Takumi Anything хранит свои файлы. Выберите другую папку или сначала переместите их.
+That folder already has {names}, where TakumiCraft keeps its own files. Pick another folder, or move those out first.	В этой папке уже есть {names}, где TakumiCraft хранит свои файлы. Выберите другую папку или сначала переместите их.
 That folder is already a project, so it's open now.	Эта папка уже является проектом, поэтому она сейчас открыта.
 The Rust toolchain (rustup.rs).	Инструментарий Rust (rustup.rs).
 The builder answers its own questions and says what it chose ("I decided: …"), so you can change it.	Конструктор отвечает на свои вопросы и сообщает, что выбрал («Я решил: …»), чтобы вы могли это изменить.
 The builder makes the game's 3D models and textures from descriptions of original designs, paid from your fal.ai account. Models are low-poly so the game runs fast. A textured model costs {model} and a picture {picture}. Each project has a {budget} budget, and you're asked before it goes over. The key is kept in your system keychain.	Конструктор создаёт 3D-модели и текстуры игры по описаниям оригинальных дизайнов, оплачивая с вашего аккаунта fal.ai. Модели низкополигональные, чтобы игра работала быстро. Текстурированная модель стоит {model}, а изображение {picture}. У каждого проекта бюджет {budget}, и вас спрашивают, прежде чем его превысить. Ключ хранится в системной связке ключей.
 The builder reads them (code, notes, pictures) and builds the app in a new app folder beside them. Your files stay as they are.	Конструктор читает их (код, заметки, изображения) и собирает приложение в новой папке приложения рядом с ними. Ваши файлы остаются как есть.
 The builder will decide its questions and tell you what it chose.	Конструктор сам решит свои вопросы и сообщит, что выбрал.
-The builder works on these files directly and keeps what works. Takumi Anything adds a few records of its own beside them.	Конструктор работает с этими файлами напрямую и сохраняет то, что работает. Takumi Anything добавляет рядом несколько собственных записей.
+The builder works on these files directly and keeps what works. TakumiCraft adds a few records of its own beside them.	Конструктор работает с этими файлами напрямую и сохраняет то, что работает. TakumiCraft добавляет рядом несколько собственных записей.
 The builder's questions	Вопросы конструктора
 The builder's questions come to you as cards, and it waits for your answer.	Вопросы конструктора приходят к вам в виде карточек, и он ждёт вашего ответа.
 The builder's questions will come to you.	Вопросы конструктора придут к вам.
@@ -1217,7 +1217,7 @@ What a program exports	Что экспортирует программа
 What a program imports	Что импортирует программа
 What are its main parts?	Каковы его основные части?
 What brings you here?	Что привело вас сюда?
-What can Takumi Anything do?	Что может Takumi Anything?
+What can TakumiCraft do?	Что может TakumiCraft?
 What data was sent?	Какие данные были отправлены?
 What do you want to look inside?	Что вы хотите изучить изнутри?
 What do you want to make?	Что вы хотите создать?
@@ -1272,7 +1272,7 @@ Why we ask	Зачем мы спрашиваем
 Window / focus info	Сведения об окне / фокусе
 Windows resources	Ресурсы Windows
 Wireshark tools check	Проверка инструментов Wireshark
-Without it, Deep mode uses Takumi Anything's own decompiler, which is rougher.	Без него режим «Глубокий» использует собственный декомпилятор Takumi Anything, который грубее.
+Without it, Deep mode uses TakumiCraft's own decompiler, which is rougher.	Без него режим «Глубокий» использует собственный декомпилятор TakumiCraft, который грубее.
 Work out a copy's size	Вычислить размер копии
 Work out what an installed app is built on	Выяснить, на чём построено установленное приложение
 Workbench	Рабочее место
@@ -1433,12 +1433,12 @@ View	Вид
 Window	Окно
 Help	Справка
 Command palette	Палитра команд
-Takumi Anything on GitHub	Takumi Anything на GitHub
+TakumiCraft on GitHub	TakumiCraft на GitHub
 Report a problem…	Сообщить о проблеме…
-Quit Takumi Anything	Завершить Takumi Anything
-About Takumi Anything	О программе Takumi Anything
+Quit TakumiCraft	Завершить TakumiCraft
+About TakumiCraft	О программе TakumiCraft
 Services	Службы
-Hide Takumi Anything	Скрыть Takumi Anything
+Hide TakumiCraft	Скрыть TakumiCraft
 Hide others	Скрыть остальные
 Show all	Показать все
 Close window	Закрыть окно
@@ -1595,12 +1595,12 @@ llama.cpp is installed.	llama.cpp установлен.
 {tier} GB tier · {size} GB file · about {vram} GB of video memory with a 32k context · {license}	Ступень {tier} ГБ · файл {size} ГБ · около {vram} ГБ видеопамяти при контексте 32k · {license}
 Engine	Движок
 Status	Состояние
-llama.cpp's server. Takumi Anything downloads the official build and checks it against its published checksum.	Сервер llama.cpp. Takumi Anything скачивает официальную сборку и сверяет её с опубликованной контрольной суммой.
+llama.cpp's server. TakumiCraft downloads the official build and checks it against its published checksum.	Сервер llama.cpp. TakumiCraft скачивает официальную сборку и сверяет её с опубликованной контрольной суммой.
 Starting it adds it to your AIs as Local: and the model's name.	После запуска она появится среди ваших ИИ как «Local:» с названием модели.
 Refusals removed. Quick and light: fine for small pages, weak on long builds.	Отказы убраны. Быстрая и лёгкая: подходит для небольших страниц, слаба на долгих сборках.
 Refusals removed. Calls tools; modest on long builds.	Отказы убраны. Вызывает инструменты; на долгих сборках скромна.
 Refusals removed. Strong tool use; fits a 16 GB card with a 32k context.	Отказы убраны. Хорошо вызывает инструменты; влезает в карту на 16 ГБ с контекстом 32k.
-Refusals removed. A strong coder. On a 16 GB card Takumi Anything keeps some of its experts in system memory.	Отказы убраны. Сильна в программировании. На карте 16 ГБ Takumi Anything держит часть её экспертов в оперативной памяти.
+Refusals removed. A strong coder. On a 16 GB card TakumiCraft keeps some of its experts in system memory.	Отказы убраны. Сильна в программировании. На карте 16 ГБ TakumiCraft держит часть её экспертов в оперативной памяти.
 Refusals removed. The strongest here; needs a 32 GB card.	Отказы убраны. Самая сильная здесь; нужна карта на 32 ГБ.
 Recommended for 8 GB: strong tool use and agentic coding for its size. Also a strong option on 16 GB with long context.	Рекомендуется для 8 ГБ: для своего размера хорошо вызывает инструменты и пишет код как агент. Хороший выбор и для 16 ГБ с длинным контекстом.
 Calls tools; modest on long builds.	Вызывает инструменты; на долгих сборках скромна.
@@ -1611,7 +1611,7 @@ Install the engine first.	Сначала установите движок.
 Local AI	Локальный ИИ
 Install the engine	Установите движок
 llama.cpp, the official build	llama.cpp, официальная сборка
-Takumi Anything installs its llama.cpp engine only on Windows (x64) so far.	Пока Takumi Anything устанавливает свой движок llama.cpp только в Windows (x64).
+TakumiCraft installs its llama.cpp engine only on Windows (x64) so far.	Пока TakumiCraft устанавливает свой движок llama.cpp только в Windows (x64).
 A .gguf file you have. It stays where it is.	Ваш файл .gguf. Он остаётся на месте.
 Download another model	Скачать другую модель
 Or download one	Или скачайте
@@ -1625,14 +1625,14 @@ Recommended	Рекомендуем
 A reverse-engineering toolkit for the builder: native programs through Ghidra, JavaScript and web bundles, archives and more.	Набор инструментов для реверс-инжиниринга: нативные программы через Ghidra, JavaScript и веб-бандлы, архивы и многое другое.
 REA {version} on its own Node.js, with Ghidra when it's installed.	REA {version} на собственном Node.js, с Ghidra, если она установлена.
 Reinstall	Переустановить
-A REA plugin set up by hand is here. Installing replaces it with Takumi Anything's own copy.	Здесь есть плагин REA, настроенный вручную. Установка заменит его собственной копией Takumi Anything.
+A REA plugin set up by hand is here. Installing replaces it with TakumiCraft's own copy.	Здесь есть плагин REA, настроенный вручную. Установка заменит его собственной копией TakumiCraft.
 Downloads Node.js and REA (about 80 MB), and Ghidra with its Java if they're missing. Each file is checked against its published checksum.	Скачиваются Node.js и REA (около 80 МБ), а также Ghidra с Java, если их нет. Каждый файл сверяется с опубликованной контрольной суммой.
 Install REA	Установить REA
 Installing REA	Установка REA
 REA is installed. Reading its tools…	REA установлен. Читаю его инструменты…
 Based on Craft Anything 0.8.0 (commit {commit}).	Основан на Craft Anything 0.8.0 (коммит {commit}).
-Takumi Anything is a fork of Craft Anything, made with AI agents. It studies a program, a site or a device and builds a working version of it, the same way, with these additions:	Takumi Anything — форк Craft Anything, сделанный с помощью ИИ-агентов. Он изучает программу, сайт или устройство и собирает работающую версию, так же как оригинал. Что добавлено:
-Local models: run a GGUF model on this computer with Takumi Anything's own llama.cpp, on the Local AI tab.	Локальные модели: GGUF-модель запускается на этом компьютере собственным llama.cpp Takumi Anything, на вкладке «Локальный ИИ».
+TakumiCraft is a fork of Craft Anything, made with AI agents. It studies a program, a site or a device and builds a working version of it, the same way, with these additions:	TakumiCraft — форк Craft Anything, сделанный с помощью ИИ-агентов. Он изучает программу, сайт или устройство и собирает работающую версию, так же как оригинал. Что добавлено:
+Local models: run a GGUF model on this computer with TakumiCraft's own llama.cpp, on the Local AI tab.	Локальные модели: GGUF-модель запускается на этом компьютере собственным llama.cpp TakumiCraft, на вкладке «Локальный ИИ».
 REA: a reverse-engineering toolkit installed as a plugin with one button.	REA: набор инструментов для реверс-инжиниринга, ставится как плагин одной кнопкой.
 Ghidra 12.2 with Java 25 for Deep mode.	Ghidra 12.2 с Java 25 для режима «Глубокий».
 Self-repair fixes found while repairing a broken install.	Исправления самовосстановления, найденные при починке сломанной установки.

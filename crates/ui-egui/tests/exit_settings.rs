@@ -17,7 +17,7 @@ fn exit_save_preserves_latest_ai_and_pending_app_settings() {
             Process::new(std::env::current_exe().unwrap())
                 .args(["--exact", "exit_save_preserves_latest_ai_and_pending_app_settings", "--nocapture"])
                 .env(CHILD, dir.path())
-                .env("TAKUMI_ANYTHING_CONFIG_DIR", dir.path())
+                .env("TAKUMICRAFT_CONFIG_DIR", dir.path())
                 .env("CRAFT_ANYTHING_EXIT_SAVE_BUSY", busy)
                 .timeout(Duration::from_secs(30))
                 .run_checked()

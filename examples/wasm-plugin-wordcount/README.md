@@ -1,6 +1,6 @@
 # Example WASM plugin: word count
 
-A Takumi Anything plugin with one tool, `count_words`, written in Rust. It implements
+A TakumiCraft plugin with one tool, `count_words`, written in Rust. It implements
 `craft-anything:plugin/tools` from [`crates/engines/wit/plugin.wit`](../../crates/engines/wit/plugin.wit)
 and imports nothing, so it runs sandboxed: no files, network or environment.
 
@@ -18,7 +18,7 @@ what it exports.
 
 ## Use
 
-Takumi Anything built with `--features wasm-plugins`, and in `config.toml`:
+TakumiCraft built with `--features wasm-plugins`, and in `config.toml`:
 
 ```toml
 [[plugins.wasm]]
@@ -27,7 +27,7 @@ path = "/full/path/to/wordcount.wasm"
 ```
 
 Its tool is then `wordcount_count_words`, everywhere: the app, the CLI
-(`takumi-anything-cli wordcount-count-words --text "one two"`), MCP and the agent.
+(`takumicraft-cli wordcount-count-words --text "one two"`), MCP and the agent.
 
 ## Check it
 

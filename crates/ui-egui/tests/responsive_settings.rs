@@ -18,7 +18,7 @@ const TABS: [(SettingsTab, &str, &str); 8] = [
     (SettingsTab::Builds, "Builds", "Good enough"),
     (SettingsTab::Plugins, "Plugins", "No plugins yet."),
     (SettingsTab::Safety, "Safety", "Ask before running anything"),
-    (SettingsTab::About, "About", "Takumi Anything"),
+    (SettingsTab::About, "About", "TakumiCraft"),
 ];
 
 fn harness(mode: Mode, size: egui::Vec2, zoom: f32, lang: &str) -> Harness<'static, CraftApp> {

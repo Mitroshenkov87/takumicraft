@@ -2,7 +2,7 @@
 //! the app's Local model card, the CLI and an agent all do it the same way: see what is here,
 //! install the engine, download a catalog model, start and stop the server. Starting it adds (or
 //! updates) an OpenAI-compatible backend named `Local: <model>`, which builds like any other AI
-//! and in Clean room too: Takumi Anything's own tools do all the reading.
+//! and in Clean room too: TakumiCraft's own tools do all the reading.
 
 use crate::{AiConfig, BackendConfig, BackendEntry, BackendKind, BackendOptions};
 use craft_anything_engine::Settings;
@@ -35,7 +35,7 @@ pub fn specs() -> Vec<ToolSpec> {
         spec(
             "ai_local_status",
             "Show the local model setup",
-            "The local-model engine (Takumi Anything's own pinned llama.cpp build in its data folder, installed or not), the graphics cards and their memory, the models folder, the catalog of models to download with how each fits this card, the linked model files, and whether the server is running (its address and model).",
+            "The local-model engine (TakumiCraft's own pinned llama.cpp build in its data folder, installed or not), the graphics cards and their memory, the models folder, the catalog of models to download with how each fits this card, the linked model files, and whether the server is running (its address and model).",
             "Shows what's set up for running a model on this computer.",
             Effects::READ_ONLY,
             schema_of::<NoParams>,
@@ -44,7 +44,7 @@ pub fn specs() -> Vec<ToolSpec> {
         spec(
             "ai_local_engine_install",
             "Install the local model engine",
-            "Download llama.cpp's official Windows CUDA release and its CUDA runtime (pinned, each checked against its published SHA-256) into Takumi Anything's local engine folder.",
+            "Download llama.cpp's official Windows CUDA release and its CUDA runtime (pinned, each checked against its published SHA-256) into TakumiCraft's local engine folder.",
             "Installs the engine that runs models on this computer.",
             Effects::ACCESSES_NETWORK.union(Effects::WRITES_FILESYSTEM),
             schema_of::<NoParams>,
@@ -71,7 +71,7 @@ pub fn specs() -> Vec<ToolSpec> {
         spec(
             "ai_local_stop",
             "Stop the local model",
-            "Stop the llama-server Takumi Anything started, freeing the graphics card.",
+            "Stop the llama-server TakumiCraft started, freeing the graphics card.",
             "Stops the model running on this computer.",
             Effects::LAUNCHES_PROCESS,
             schema_of::<NoParams>,

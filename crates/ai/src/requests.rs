@@ -45,7 +45,7 @@ pub enum Progress {
     Held,
     NoReply,
     Receiving,
-    /// It failed, and Takumi Anything sends it again at this time. `refused`: with HTTP 429.
+    /// It failed, and TakumiCraft sends it again at this time. `refused`: with HTTP 429.
     Retry {
         at: Instant,
         refused: bool,

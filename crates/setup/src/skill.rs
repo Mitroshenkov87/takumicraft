@@ -5,17 +5,17 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 
 /// Folder name under each skills directory.
-pub const SKILL_DIR: &str = "takumi-anything";
+pub const SKILL_DIR: &str = "takumicraft";
 /// Bumped whenever the skill text changes.
 pub const SKILL_VERSION: &str = "3";
 /// How an installed SKILL.md identifies itself as ours.
-pub const SKILL_PREFIX: &str = "---\nname: takumi-anything\n";
-const REFERENCE_MARKER: &str = "<!-- takumi-anything skill reference -->";
+pub const SKILL_PREFIX: &str = "---\nname: takumicraft\n";
+const REFERENCE_MARKER: &str = "<!-- takumicraft skill reference -->";
 
 pub const SKILL_MD: &str = include_str!("skill.md");
 pub const RECOVERY_MD: &str = include_str!("skill_recovery.md");
 
-/// The managed files, relative to `<skills dir>/takumi-anything/`.
+/// The managed files, relative to `<skills dir>/takumicraft/`.
 pub fn files() -> [(&'static str, &'static str); 2] {
     [("SKILL.md", SKILL_MD), ("references/recovery.md", RECOVERY_MD)]
 }
@@ -56,7 +56,7 @@ pub struct SkillFileAction {
 
 pub fn backup_path(p: &Path) -> PathBuf {
     let mut s = p.as_os_str().to_os_string();
-    s.push(".takumi-anything.backup");
+    s.push(".takumicraft.backup");
     PathBuf::from(s)
 }
 
@@ -113,7 +113,7 @@ fn rollback(done: &[(PathBuf, Option<Vec<u8>>)]) {
             None => std::fs::remove_file(path).map_err(|e| e.to_string()),
         };
         if let Err(e) = r {
-            log::warn!("could not roll back {}: {e}; restore it from its .takumi-anything.backup copy", path.display());
+            log::warn!("could not roll back {}: {e}; restore it from its .takumicraft.backup copy", path.display());
         }
     }
 }

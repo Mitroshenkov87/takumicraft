@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Build and package Takumi Anything for FreeBSD:
+# Build and package TakumiCraft for FreeBSD:
 #
-#   $DIST/takumi-anything-<version>-freebsd-x86_64.tar.gz   a /usr/local-style tree:
-#       takumi-anything-<version>-freebsd-x86_64/{bin, share/applications, share/icons,
-#       share/metainfo, share/doc/takumi-anything}
-#   bin/ holds takumi-anything, plus takumi-anything-cli once apps/takumi-anything-cli exists, which also
+#   $DIST/takumicraft-<version>-freebsd-x86_64.tar.gz   a /usr/local-style tree:
+#       takumicraft-<version>-freebsd-x86_64/{bin, share/applications, share/icons,
+#       share/metainfo, share/doc/takumicraft}
+#   bin/ holds takumicraft, plus takumicraft-cli once apps/takumicraft-cli exists, which also
 #   brings share/man/man1 and the bash, zsh and fish completions.
 #
 # Install by copying the tree's contents into /usr/local:
-#   tar -xzf takumi-anything-<version>-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local
+#   tar -xzf takumicraft-<version>-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local
 #
 # Usage: packaging/freebsd/package.sh [--skip-build] [--dry-run]
 #   --dry-run   stage the tree from stub binaries and list it, without building (works on any OS)
@@ -18,7 +18,7 @@ set -euo pipefail
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 LINUX="$ROOT/packaging/linux"
-APP_ID=io.github.mitroshenkov87.takumi-anything
+APP_ID=io.github.mitroshenkov87.takumicraft
 
 SKIP_BUILD=0
 DRY_RUN=0
@@ -59,9 +59,9 @@ if [[ "$DRY_RUN" = 0 ]] && [[ "$(uname -s)" != FreeBSD ]]; then
   echo "error: build on FreeBSD (or pass --dry-run to check the tree layout)" >&2
   exit 2
 fi
-BASENAME="takumi-anything-$VERSION-freebsd-$ARCH"
+BASENAME="takumicraft-$VERSION-freebsd-$ARCH"
 
-echo "==> Takumi Anything $VERSION for FreeBSD $ARCH"
+echo "==> TakumiCraft $VERSION for FreeBSD $ARCH"
 
 # The release VM has 12 GB; full parallelism on the biggest crates runs it out of memory.
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
@@ -70,7 +70,7 @@ if [[ "$SKIP_BUILD" = 0 ]]; then
   if [[ "$HAS_CLI" = 1 ]]; then
     # Host-built even in a cross build: the example runs here, on the build VM, so it must not
     # inherit CARGO_BUILD_TARGET (that would put an aarch64 executable under $CARGO_BUILD_TARGET/).
-    (cd "$ROOT" && env -u CARGO_BUILD_TARGET cargo build --release --locked -p takumi-anything-cli --example man-and-completions)
+    (cd "$ROOT" && env -u CARGO_BUILD_TARGET cargo build --release --locked -p takumicraft-cli --example man-and-completions)
   fi
 fi
 WORK="$CARGO_TARGET_DIR/freebsd-package"
@@ -95,43 +95,43 @@ fi
 # ---- stage a /usr/local-style tree --------------------------------------------------------------
 # FreeBSD's install(1) has no -D: create the directories first.
 mkdir -p "$STAGE/bin" "$STAGE/share/applications" \
-  "$STAGE/share/metainfo" "$STAGE/share/icons" "$STAGE/share/doc/takumi-anything"
+  "$STAGE/share/metainfo" "$STAGE/share/icons" "$STAGE/share/doc/takumicraft"
 for b in "${BINS[@]}"; do
   install -m 755 "$BIN/$b" "$STAGE/bin/"
   strip "$STAGE/bin/$b" 2>/dev/null || true
 done
-# takumi-anything-cli's man pages and bash, zsh and fish completions (RFC-0018 rule 1.9), written from
+# takumicraft-cli's man pages and bash, zsh and fish completions (RFC-0018 rule 1.9), written from
 # its clap definition by the man-and-completions example (built apart from the binaries, so its
 # dev-dependencies' features don't reach them; a dry run uses stub files).
 if [[ "$HAS_CLI" = 1 ]]; then
   CLI_DOCS="$WORK/cli-docs"
   mkdir -p "$CLI_DOCS"
   if [[ "$DRY_RUN" = 1 ]]; then
-    for f in takumi-anything-cli.1 takumi-anything-cli.bash _takumi-anything-cli takumi-anything-cli.fish; do : >"$CLI_DOCS/$f"; done
+    for f in takumicraft-cli.1 takumicraft-cli.bash _takumicraft-cli takumicraft-cli.fish; do : >"$CLI_DOCS/$f"; done
   else
     # Host-built (see the build above), so a cross build finds it in the host's release directory.
     GENERATOR="$CARGO_TARGET_DIR/release/examples/man-and-completions"
-    if [[ ! -x "$GENERATOR" ]]; then echo "error: $GENERATOR is not built (env -u CARGO_BUILD_TARGET cargo build --release -p takumi-anything-cli --example man-and-completions)" >&2; exit 1; fi
+    if [[ ! -x "$GENERATOR" ]]; then echo "error: $GENERATOR is not built (env -u CARGO_BUILD_TARGET cargo build --release -p takumicraft-cli --example man-and-completions)" >&2; exit 1; fi
     "$GENERATOR" "$CLI_DOCS"
   fi
   mkdir -p "$STAGE/share/man/man1" "$STAGE/share/bash-completion/completions" \
     "$STAGE/share/zsh/site-functions" "$STAGE/share/fish/vendor_completions.d"
   for page in "$CLI_DOCS"/*.1; do install -m 644 "$page" "$STAGE/share/man/man1/"; done
-  install -m 644 "$CLI_DOCS/takumi-anything-cli.bash" "$STAGE/share/bash-completion/completions/takumi-anything-cli"
-  install -m 644 "$CLI_DOCS/_takumi-anything-cli" "$STAGE/share/zsh/site-functions/_takumi-anything-cli"
-  install -m 644 "$CLI_DOCS/takumi-anything-cli.fish" "$STAGE/share/fish/vendor_completions.d/takumi-anything-cli.fish"
+  install -m 644 "$CLI_DOCS/takumicraft-cli.bash" "$STAGE/share/bash-completion/completions/takumicraft-cli"
+  install -m 644 "$CLI_DOCS/_takumicraft-cli" "$STAGE/share/zsh/site-functions/_takumicraft-cli"
+  install -m 644 "$CLI_DOCS/takumicraft-cli.fish" "$STAGE/share/fish/vendor_completions.d/takumicraft-cli.fish"
 fi
 # The desktop entry, metainfo and icons are the freedesktop files Linux ships.
 install -m 644 "$LINUX/$APP_ID.desktop" "$STAGE/share/applications/$APP_ID.desktop"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$CRAFT_ANYTHING_BUILD_DATE/g" \
   "$LINUX/$APP_ID.metainfo.xml.in" >"$STAGE/share/metainfo/$APP_ID.metainfo.xml"
 cp -R "$ROOT/assets/app-icon/hicolor" "$STAGE/share/icons/"
-copy_docs "$STAGE/share/doc/takumi-anything"
-if [[ -f "$ROOT/ATTRIBUTION.md" ]]; then install -m 644 "$ROOT/ATTRIBUTION.md" "$STAGE/share/doc/takumi-anything/"; fi
+copy_docs "$STAGE/share/doc/takumicraft"
+if [[ -f "$ROOT/ATTRIBUTION.md" ]]; then install -m 644 "$ROOT/ATTRIBUTION.md" "$STAGE/share/doc/takumicraft/"; fi
 
 for f in "${BINS[@]/#/bin/}" "share/applications/$APP_ID.desktop" \
   "share/icons/hicolor/256x256/apps/$APP_ID.png" \
-  share/doc/takumi-anything/LICENSE-MIT share/doc/takumi-anything/LICENSE-APACHE; do
+  share/doc/takumicraft/LICENSE-MIT share/doc/takumicraft/LICENSE-APACHE; do
   if [[ ! -e "$STAGE/$f" ]]; then echo "error: $f is missing from the package" >&2; exit 1; fi
 done
 

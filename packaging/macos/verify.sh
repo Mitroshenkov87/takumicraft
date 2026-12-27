@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Check the macOS release artifacts exactly as users download them:
 #
-#   $DIST/takumi-anything-<version>-macos-<arch>.dmg       signed, notarized, ticket stapled
-#   $DIST/takumi-anything-cli-<version>-macos-<arch>.zip   (when apps/takumi-anything-cli exists) unpacked here; the binary inside must be
+#   $DIST/takumicraft-<version>-macos-<arch>.dmg       signed, notarized, ticket stapled
+#   $DIST/takumicraft-cli-<version>-macos-<arch>.zip   (when apps/takumicraft-cli exists) unpacked here; the binary inside must be
 #                                                    Developer ID signed with the hardened runtime,
 #                                                    timestamped and notarized
 #
@@ -37,8 +37,8 @@ case "$ARCH" in
   *) echo "unknown --arch $ARCH" >&2; exit 2 ;;
 esac
 
-DMG="$DIST/takumi-anything-$VERSION-macos-$ARCH.dmg"
-CLI_ZIP="$DIST/takumi-anything-cli-$VERSION-macos-$ARCH.zip"
+DMG="$DIST/takumicraft-$VERSION-macos-$ARCH.dmg"
+CLI_ZIP="$DIST/takumicraft-cli-$VERSION-macos-$ARCH.zip"
 IDENTITY="${MACOS_SIGN_IDENTITY:--}"
 STRICT=0
 if [[ "$IDENTITY" != "-" ]] && [[ -n "${APPLE_ID:-}" ]] && [[ -n "${APPLE_PASSWORD:-}" ]] && [[ -n "${APPLE_TEAM_ID:-}" ]]; then
@@ -89,20 +89,20 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# ---- CLI zip (when apps/takumi-anything-cli exists) ----------------------------------------------------
+# ---- CLI zip (when apps/takumicraft-cli exists) ----------------------------------------------------
 if [[ "$HAS_CLI" = 1 ]]; then
   echo "==> $(basename "$CLI_ZIP")"
   ditto -x -k "$CLI_ZIP" "$WORK/cli"
-  CLI="$WORK/cli/takumi-anything-cli-$VERSION-macos-$ARCH/takumi-anything-cli"
+  CLI="$WORK/cli/takumicraft-cli-$VERSION-macos-$ARCH/takumicraft-cli"
   if [[ ! -x "$CLI" ]]; then
-    echo "error: $(basename "$CLI_ZIP") has no executable takumi-anything-cli-$VERSION-macos-$ARCH/takumi-anything-cli" >&2
+    echo "error: $(basename "$CLI_ZIP") has no executable takumicraft-cli-$VERSION-macos-$ARCH/takumicraft-cli" >&2
     exit 1
   fi
 
   have_archs="$(lipo -archs "$CLI" | tr ' ' '\n' | awk 'NF' | sort | paste -sd ' ' -)"
   want_archs="$(printf '%s\n' "$WANT_ARCHS" | tr ' ' '\n' | awk 'NF' | sort | paste -sd ' ' -)"
   if [[ "$have_archs" != "$want_archs" ]]; then
-    echo "error: takumi-anything-cli architectures mismatch (want: $want_archs, has: $have_archs)" >&2
+    echo "error: takumicraft-cli architectures mismatch (want: $want_archs, has: $have_archs)" >&2
     exit 1
   fi
 
@@ -112,22 +112,22 @@ if [[ "$HAS_CLI" = 1 ]]; then
   printf '%s\n' "$details" | grep -E '^(Identifier|Format|CodeDirectory|Authority|Timestamp|TeamIdentifier)[= ]' || true
 
   printf '%s\n' "$details" | grep -Eq '^CodeDirectory .*flags=0x[0-9a-f]+\([^)]*runtime' \
-    || fail "takumi-anything-cli is not signed with the hardened runtime"
+    || fail "takumicraft-cli is not signed with the hardened runtime"
   printf '%s\n' "$details" | grep -q '^Authority=Developer ID Application:' \
-    || fail "takumi-anything-cli is not signed with a Developer ID Application identity"
+    || fail "takumicraft-cli is not signed with a Developer ID Application identity"
   printf '%s\n' "$details" | grep -q '^Timestamp=' \
-    || fail "takumi-anything-cli signature has no secure timestamp"
+    || fail "takumicraft-cli signature has no secure timestamp"
   if [[ -n "${APPLE_TEAM_ID:-}" ]]; then
     printf '%s\n' "$details" | grep -qx "TeamIdentifier=$APPLE_TEAM_ID" \
-      || fail "takumi-anything-cli is signed by a different team"
+      || fail "takumicraft-cli is signed by a different team"
   fi
   if gk="$(assess --assess --type install -vv "$CLI")"; then
     printf '%s\n' "$gk"
     printf '%s\n' "$gk" | grep -q 'source=Notarized Developer ID' \
-      || fail "Gatekeeper accepts takumi-anything-cli but not as notarized"
+      || fail "Gatekeeper accepts takumicraft-cli but not as notarized"
   else
     printf '%s\n' "$gk"
-    fail "Gatekeeper rejects takumi-anything-cli (not notarized?)"
+    fail "Gatekeeper rejects takumicraft-cli (not notarized?)"
   fi
   HOST_ARCH="$(uname -m)"
   if [[ "$ARCH" = universal || ( "$ARCH" = aarch64 && "$HOST_ARCH" = arm64 ) || ( "$ARCH" = x86_64 && "$HOST_ARCH" = x86_64 ) ]]; then
@@ -135,7 +135,7 @@ if [[ "$HAS_CLI" = 1 ]]; then
   elif [[ "$ARCH" = x86_64 ]] && arch -x86_64 /usr/bin/true 2>/dev/null; then
     arch -x86_64 "$CLI" --version
   else
-    warn "macOS: skipped takumi-anything-cli --version (cannot execute $ARCH binary on $HOST_ARCH host without Rosetta)"
+    warn "macOS: skipped takumicraft-cli --version (cannot execute $ARCH binary on $HOST_ARCH host without Rosetta)"
   fi
 fi
 

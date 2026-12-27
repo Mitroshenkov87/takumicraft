@@ -4,9 +4,9 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 publish = false
-description = "Classic Color Lines, written by Kimi Code through Takumi Anything."
+description = "Classic Color Lines, written by Kimi Code through TakumiCraft."
 
-# Not part of the Takumi Anything workspace: it builds on its own.
+# Not part of the TakumiCraft workspace: it builds on its own.
 [workspace]
 
 [dependencies]

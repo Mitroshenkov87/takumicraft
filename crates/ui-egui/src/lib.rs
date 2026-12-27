@@ -1,4 +1,4 @@
-//! The Takumi Anything egui interface: Simple mode (make something from a prompt, or ask about a
+//! The TakumiCraft egui interface: Simple mode (make something from a prompt, or ask about a
 //! target) and Advanced mode (the full workbench). Both drive the same engine.
 //!
 //! Threading: the UI thread never waits. Engine tools, AI detection, file dialogs and file writes
@@ -993,11 +993,11 @@ impl CraftApp {
         let said = match why {
             RendererSetAside::Failed => return,
             RendererSetAside::JustFailed => i18n::trf(
-                "The window couldn't open with {renderer}, the renderer chosen in Settings, so Takumi Anything draws it as Automatic would until you choose another one in Settings › General and start Takumi Anything again.",
+                "The window couldn't open with {renderer}, the renderer chosen in Settings, so TakumiCraft draws it as Automatic would until you choose another one in Settings › General and start TakumiCraft again.",
                 &[("renderer", &renderer)],
             ),
             RendererSetAside::NotRecorded => i18n::trf(
-                "Your choice of {renderer} in Settings was set aside at this start: Takumi Anything couldn't save a note beside its settings, which it needs in case the window doesn't open. The window draws as Automatic would until that note can be saved.",
+                "Your choice of {renderer} in Settings was set aside at this start: TakumiCraft couldn't save a note beside its settings, which it needs in case the window doesn't open. The window draws as Automatic would until that note can be saved.",
                 &[("renderer", &renderer)],
             ),
         };
@@ -2168,7 +2168,7 @@ impl CraftApp {
         if self.headless {
             return;
         }
-        let name = self.view.active_target().map(|t| format!("{} report.md", t.name)).unwrap_or_else(|| "Takumi Anything report.md".into());
+        let name = self.view.active_target().map(|t| format!("{} report.md", t.name)).unwrap_or_else(|| "TakumiCraft report.md".into());
         let engine = self.engine.clone();
         #[cfg(not(target_arch = "wasm32"))]
         self.jobs.spawn("Export report", true, move |_| {
@@ -3093,12 +3093,12 @@ pub fn bounded_zoom(zoom: f32) -> f32 {
 }
 
 /// The 256 px app icon.
-pub static APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/app-icon/hicolor/256x256/apps/io.github.mitroshenkov87.takumi-anything.png");
+pub static APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/app-icon/hicolor/256x256/apps/io.github.mitroshenkov87.takumicraft.png");
 /// The app icon's master SVG, drawn at the exact pixel size wherever the app shows its icon.
-pub static APP_ICON_SVG: &[u8] = include_bytes!("../../../assets/app-icon/takumi-anything.svg");
+pub static APP_ICON_SVG: &[u8] = include_bytes!("../../../assets/app-icon/takumicraft.svg");
 
 /// The app icon drawn for small sizes (thicker joints), used at 40 points or less.
-pub static APP_ICON_SMALL_SVG: &[u8] = include_bytes!("../../../assets/app-icon/takumi-anything-small.svg");
+pub static APP_ICON_SMALL_SVG: &[u8] = include_bytes!("../../../assets/app-icon/takumicraft-small.svg");
 
 /// The app icon at `size` points: the small drawing in the title bar, the full one elsewhere.
 pub fn app_icon(size: f32) -> egui::Image<'static> {

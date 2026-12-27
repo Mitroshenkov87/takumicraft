@@ -72,7 +72,7 @@ impl Found {
     }
 }
 
-/// An engine Takumi Anything can build a game with.
+/// An engine TakumiCraft can build a game with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Builder {
@@ -561,7 +561,7 @@ pub struct Places {
     pub applications: Option<PathBuf>,
     /// The folder every account on a Mac shares, where the Epic launcher puts its engines.
     pub shared: Option<PathBuf>,
-    /// Takumi Anything's own engine store (where it puts Godot).
+    /// TakumiCraft's own engine store (where it puts Godot).
     pub store: PathBuf,
     /// Look on PATH too (off in tests).
     pub use_path: bool,
@@ -954,7 +954,7 @@ fn has_msvc_compiler(toolset: &Path) -> bool {
 
 // ---- getting one ---------------------------------------------------------------------------------
 
-/// The Godot release Takumi Anything downloads.
+/// The Godot release TakumiCraft downloads.
 pub const GODOT_VERSION: &str = "4.4.1-stable";
 /// Largest file unpacked from Godot's download: the macOS app's universal program is over the
 /// 256 MB other engines' files are held to (#100). The download is checked against Godot's own

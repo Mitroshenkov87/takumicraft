@@ -51,17 +51,17 @@ fn a_registration_by_bare_name_is_looked_up_on_path() {
     let empty = home.join("empty");
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::create_dir_all(&empty).unwrap();
-    let cli = bin.join(if cfg!(windows) { "takumi-anything-cli.exe" } else { "takumi-anything-cli" });
+    let cli = bin.join(if cfg!(windows) { "takumicraft-cli.exe" } else { "takumicraft-cli" });
     std::fs::write(&cli, "").unwrap();
     // A file by the bare name itself, which a check of the current folder would take.
-    std::fs::write(bin.join("takumi-anything-cli"), "").unwrap();
+    std::fs::write(bin.join("takumicraft-cli"), "").unwrap();
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
         std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
     std::fs::create_dir_all(home.join(".gemini")).unwrap();
-    std::fs::write(home.join(".gemini/settings.json"), r#"{"mcpServers": {"takumi-anything": {"command": "takumi-anything-cli", "args": ["mcp"]}}}"#).unwrap();
+    std::fs::write(home.join(".gemini/settings.json"), r#"{"mcpServers": {"takumicraft": {"command": "takumicraft-cli", "args": ["mcp"]}}}"#).unwrap();
 
     let on_path = registration(home, &cli, &bin);
     assert_ne!(on_path.status, CheckStatus::Fail, "{on_path:?}");

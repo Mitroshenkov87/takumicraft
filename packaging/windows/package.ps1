@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-  Build, sign and package Takumi Anything for Windows.
+  Build, sign and package TakumiCraft for Windows.
 
 .DESCRIPTION
   Produces, in $env:DIST (default: dist/release):
-    takumi-anything-<version>-windows-<arch>.msi            per-machine installer (WiX v5)
-    takumi-anything-<version>-windows-<arch>-portable.zip   takumi-anything.exe (+ takumi-anything-cli.exe), portable.txt and the licences
+    takumicraft-<version>-windows-<arch>.msi            per-machine installer (WiX v5)
+    takumicraft-<version>-windows-<arch>-portable.zip   takumicraft.exe (+ takumicraft-cli.exe), portable.txt and the licences
 
-  takumi-anything-cli.exe is built and shipped once apps/takumi-anything-cli exists in the workspace.
+  takumicraft-cli.exe is built and shipped once apps/takumicraft-cli exists in the workspace.
 
   The binaries link the C runtime statically (+crt-static), so neither the MSI nor the portable
   zip needs the Visual C++ redistributable. Signing is delegated to sign.ps1 (skipped with a
@@ -59,11 +59,11 @@ New-Item -ItemType Directory -Force -Path $Dist | Out-Null
 if (-not $env:CRAFT_ANYTHING_BUILD_SHA) { $env:CRAFT_ANYTHING_BUILD_SHA = (git -C $Root rev-parse HEAD 2>$null) }
 if (-not $env:CRAFT_ANYTHING_BUILD_DATE) { $env:CRAFT_ANYTHING_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd') }
 
-# The headless CLI ships next to the app once apps/takumi-anything-cli exists.
-$HasCli = Test-Path (Join-Path $Root 'apps\takumi-anything-cli\Cargo.toml')
-$Bins = @('takumi-anything'); if ($HasCli) { $Bins += 'takumi-anything-cli' }
+# The headless CLI ships next to the app once apps/takumicraft-cli exists.
+$HasCli = Test-Path (Join-Path $Root 'apps\takumicraft-cli\Cargo.toml')
+$Bins = @('takumicraft'); if ($HasCli) { $Bins += 'takumicraft-cli' }
 
-Write-Output "Takumi Anything $Version for Windows $Arch ($Target): $($Bins -join ', ')"
+Write-Output "TakumiCraft $Version for Windows $Arch ($Target): $($Bins -join ', ')"
 
 # A nightly build is a separate channel: it delegates to nightly.ps1 before any stable packaging.
 if ($Nightly) {
@@ -93,7 +93,7 @@ function Get-PeHeader([string] $Path) {
   return @{ Machine = [BitConverter]::ToUInt16($bytes, $pe + 4); Subsystem = [BitConverter]::ToUInt16($bytes, $pe + 0x5C) }
 }
 $Machine = switch ($Arch) { 'x64' { 0x8664 } 'x86' { 0x14C } 'arm64' { 0xAA64 } }
-$checks = @(, @('takumi-anything.exe', 2)); if ($HasCli) { $checks += , @('takumi-anything-cli.exe', 3) }
+$checks = @(, @('takumicraft.exe', 2)); if ($HasCli) { $checks += , @('takumicraft-cli.exe', 3) }
 foreach ($check in $checks) {
   $h = Get-PeHeader (Join-Path $Bin $check[0])
   if ($h.Machine -ne $Machine) { throw "$($check[0]) is for machine 0x$('{0:X}' -f $h.Machine), expected 0x$('{0:X}' -f $Machine) ($Arch)" }
@@ -109,7 +109,7 @@ foreach ($exe in $Exes) { Copy-Item (Join-Path $Bin $exe) $Stage }
 & (Join-Path $PSScriptRoot 'sign.ps1') @($Exes | ForEach-Object { Join-Path $Stage $_ })
 
 # ---- MSI ---------------------------------------------------------------------------------------
-# The setup wizard's art, drawn here from the app icon so the MSI shows Takumi Anything rather than
+# The setup wizard's art, drawn here from the app icon so the MSI shows TakumiCraft rather than
 # WiX's stock bitmaps: a 493x58 banner across the top of the inner pages (the page title is drawn
 # over its left side, so that stays white) and a 493x312 backdrop for the Welcome and Finish pages
 # (their text sits on the right; the left 164 px are ours). Both must be 24-bit BMPs.
@@ -144,15 +144,15 @@ function New-InstallerArt([string] $IconPng, [string] $BannerOut, [string] $Dial
 }
 $Banner = Join-Path $Stage 'installer-banner.bmp'
 $Dialog = Join-Path $Stage 'installer-dialog.bmp'
-New-InstallerArt (Join-Path $Root 'assets\app-icon\hicolor\256x256\apps\io.github.mitroshenkov87.takumi-anything.png') $Banner $Dialog
+New-InstallerArt (Join-Path $Root 'assets\app-icon\hicolor\256x256\apps\io.github.mitroshenkov87.takumicraft.png') $Banner $Dialog
 
-$Msi = Join-Path $Dist "takumi-anything-$Version-windows-$Arch.msi"
+$Msi = Join-Path $Dist "takumicraft-$Version-windows-$Arch.msi"
 & (Join-Path $PSScriptRoot 'check-icons.ps1')
 Invoke-Native 'wix build' {
-  wix build (Join-Path $PSScriptRoot 'takumi-anything.wxs') -arch $Arch `
+  wix build (Join-Path $PSScriptRoot 'takumicraft.wxs') -arch $Arch `
     -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext `
-    -culture en-US -loc (Join-Path $PSScriptRoot 'takumi-anything.en-us.wxl') `
-    -d "Version=$MsiVersion" -d "DisplayVersion=$Version" -d "BinDir=$Stage" -d "IconPath=$(Join-Path $Root 'assets\app-icon\takumi-anything.ico')" `
+    -culture en-US -loc (Join-Path $PSScriptRoot 'takumicraft.en-us.wxl') `
+    -d "Version=$MsiVersion" -d "DisplayVersion=$Version" -d "BinDir=$Stage" -d "IconPath=$(Join-Path $Root 'assets\app-icon\takumicraft.ico')" `
     -d "BannerBmp=$Banner" -d "DialogBmp=$Dialog" -d "HasCli=$([int]$HasCli)" -d "RepoRoot=$Root" -d "LicenseRtf=$(Join-Path $PSScriptRoot 'LICENSE.rtf')" `
     -o $Msi
 }
@@ -164,7 +164,7 @@ Remove-Item -Force -ErrorAction SilentlyContinue ([IO.Path]::ChangeExtension($Ms
 & (Join-Path $PSScriptRoot 'sign.ps1') $Msi
 
 # ---- portable zip ------------------------------------------------------------------------------
-$Portable = Join-Path $TargetDir "windows-package\takumi-anything-$Version-windows-$Arch-portable"
+$Portable = Join-Path $TargetDir "windows-package\takumicraft-$Version-windows-$Arch-portable"
 Remove-Item -Recurse -Force $Portable -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $Portable | Out-Null
 Copy-Item (Join-Path $Stage '*.exe') $Portable
@@ -178,19 +178,19 @@ Get-ChildItem -Path (Join-Path $Root 'assets\fonts') -Filter 'OFL-*.txt' -ErrorA
 if ($env:CRAFT_FONTS_DIR) {
   Get-ChildItem -Path (Join-Path $env:CRAFT_FONTS_DIR 'fonts\*\OFL.txt') -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName (Join-Path $Portable "OFL-$($_.Directory.Name).txt") }
 }
-# portable.txt beside takumi-anything.exe switches on portable mode: settings, logs and the engine
-# store go to TakumiAnythingData\ next to the exe instead of %APPDATA% (crates/engine/src/settings.rs).
+# portable.txt beside takumicraft.exe switches on portable mode: settings, logs and the engine
+# store go to TakumiCraftData\ next to the exe instead of %APPDATA% (crates/engine/src/settings.rs).
 Copy-Item (Join-Path $PSScriptRoot 'portable.txt') $Portable
-$Zip = Join-Path $Dist "takumi-anything-$Version-windows-$Arch-portable.zip"
+$Zip = Join-Path $Dist "takumicraft-$Version-windows-$Arch-portable.zip"
 Remove-Item -Force $Zip -ErrorAction SilentlyContinue
 Compress-Archive -Path $Portable -DestinationPath $Zip
 
 # Smoke-test the CLI when this machine can run it. An ARM64 build made on an x64 runner can't run
 # here; .github/workflows/windows-arm64.yml installs and runs it on ARM64 instead.
 $HostArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
-$Smoke = if ($HasCli) { 'takumi-anything-cli.exe' } else { 'takumi-anything.exe' }
+$Smoke = if ($HasCli) { 'takumicraft-cli.exe' } else { 'takumicraft.exe' }
 if ($Arch -ne 'arm64' -or $HostArch -eq 'arm64') {
-  # takumi-anything.exe is a GUI-subsystem exe: pipe it so PowerShell waits and shows its --version output.
+  # takumicraft.exe is a GUI-subsystem exe: pipe it so PowerShell waits and shows its --version output.
   Invoke-Native "$Smoke --version" { & (Join-Path $Stage $Smoke) --version | Out-Host }
 } else {
   Write-Output "skipping $Smoke --version: an $Arch build doesn't run on this $HostArch machine"

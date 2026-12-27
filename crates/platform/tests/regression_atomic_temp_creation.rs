@@ -4,7 +4,7 @@ use craft_anything_platform::fs::write_atomic_private;
 use std::path::{Path, PathBuf};
 
 fn temporary(dir: &Path, counter: u64) -> PathBuf {
-    dir.join(format!(".takumi-anything.tmp-{}-{counter}", std::process::id()))
+    dir.join(format!(".takumicraft.tmp-{}-{counter}", std::process::id()))
 }
 
 #[test]

@@ -102,7 +102,7 @@ pub struct KindWords {
     pub change_hint: &'static str,
 }
 
-/// A kind of thing Takumi Anything can make.
+/// A kind of thing TakumiCraft can make.
 pub trait TargetKind: Send + Sync {
     /// Stable id, stored with the project: `"website"`, `"app"`, `"game"`.
     fn id(&self) -> &'static str;

@@ -194,13 +194,13 @@ pub struct Settings {
     /// (`native_window_capture` into capture/window.png). Off by default: it runs the person's
     /// program.
     pub runtime_study: bool,
-    /// Check quietly for a newer Takumi Anything when the app opens, and say so on Home.
+    /// Check quietly for a newer TakumiCraft when the app opens, and say so on Home.
     /// The requests carry no personal information, but their servers see network metadata such as the
     /// public IP address; a failure is silent.
     pub check_for_updates: bool,
     /// Recently opened projects and targets.
     pub recent: Vec<PathBuf>,
-    /// Where new projects are created; `None` = `Documents/Takumi Anything`.
+    /// Where new projects are created; `None` = `Documents/TakumiCraft`.
     pub projects_dir: Option<PathBuf>,
     /// More places projects are listed from: folders of projects, or projects started in a folder
     /// the person picked (added when they start one there).
@@ -210,7 +210,7 @@ pub struct Settings {
     pub existing_files: Option<crate::workspace::ExistingFiles>,
     /// Generated game assets: the budget a new project starts with and the picture model.
     pub assets: AssetSettings,
-    /// External MCP servers whose tools are offered as Takumi Anything tools (`[[plugins.mcp]]`).
+    /// External MCP servers whose tools are offered as TakumiCraft tools (`[[plugins.mcp]]`).
     pub plugins: crate::plugins::PluginSettings,
     /// How builds are checked and when refining stops (`[build]`).
     pub build: BuildSettings,
@@ -269,11 +269,8 @@ fn save_lock_path(path: &Path) -> PathBuf {
 
 /// The refusal for a file written by a newer build: an older one never replaces it.
 fn newer_on_disk(path: &Path, version: u32) -> ToolError {
-    ToolError::new(
-        ErrorCode::BadSettings,
-        format!("{} was written by a newer Takumi Anything (version {version}), so this one doesn't change it.", path.display()),
-    )
-    .with_remediation("Update Takumi Anything to change settings, or move config.toml aside to start fresh. Nothing was written.")
+    ToolError::new(ErrorCode::BadSettings, format!("{} was written by a newer TakumiCraft (version {version}), so this one doesn't change it.", path.display()))
+        .with_remediation("Update TakumiCraft to change settings, or move config.toml aside to start fresh. Nothing was written.")
 }
 
 /// Apply to `onto` every key that `next` changed from `base`: tables key by key, anything else
@@ -298,12 +295,12 @@ fn apply_changes(onto: &mut toml::Table, base: &toml::Table, next: &toml::Table)
     }
 }
 
-/// A model run on this computer with Takumi Anything's own llama.cpp engine: the models folder and the
+/// A model run on this computer with TakumiCraft's own llama.cpp engine: the models folder and the
 /// model files the person linked where they are.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LocalModelSettings {
-    /// Where downloaded models go; `None` = `models` in Takumi Anything's local data folder.
+    /// Where downloaded models go; `None` = `models` in TakumiCraft's local data folder.
     pub models_dir: Option<PathBuf>,
     /// The person has answered where downloaded models go (asked once, before the first download).
     pub models_dir_asked: bool,
@@ -633,46 +630,46 @@ pub fn set_config_dir_override(dir: PathBuf) -> Result<(), PathBuf> {
 }
 
 /// Where settings, logs and the engine store live: a process-locked override (Nightly profile),
-/// `TAKUMI_ANYTHING_CONFIG_DIR`, then a portable `portable.txt` marker next to the executable,
+/// `TAKUMICRAFT_CONFIG_DIR`, then a portable `portable.txt` marker next to the executable,
 /// then the platform config dir.
 pub fn config_dir() -> PathBuf {
-    chosen_config_dir().unwrap_or_else(|| platform_config_dir().unwrap_or_else(|| PathBuf::from(".takumi-anything")))
+    chosen_config_dir().unwrap_or_else(|| platform_config_dir().unwrap_or_else(|| PathBuf::from(".takumicraft")))
 }
 
 /// [`config_dir`] when something other than the platform default chose it (a Nightly profile,
-/// `TAKUMI_ANYTHING_CONFIG_DIR` or `portable.txt`), so per-user files such as the window's saved
+/// `TAKUMICRAFT_CONFIG_DIR` or `portable.txt`), so per-user files such as the window's saved
 /// state can follow it instead of being shared with every other copy (#2893).
 pub fn chosen_config_dir() -> Option<PathBuf> {
     if let Some(dir) = CONFIG_DIR_OVERRIDE.get() {
         return Some(dir.clone());
     }
-    if let Some(dir) = std::env::var_os("TAKUMI_ANYTHING_CONFIG_DIR") {
+    if let Some(dir) = std::env::var_os("TAKUMICRAFT_CONFIG_DIR") {
         return Some(PathBuf::from(dir));
     }
     std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(Path::to_path_buf))
         .filter(|exe_dir| exe_dir.join("portable.txt").exists())
-        .map(|exe_dir| exe_dir.join("TakumiAnythingData"))
+        .map(|exe_dir| exe_dir.join("TakumiCraftData"))
 }
 
-/// Takumi Anything's folder for big local data that isn't settings (the local-model engine and models):
-/// `%LOCALAPPDATA%\takumi-anything` on Windows, the local data folder elsewhere. A config folder set with
-/// `TAKUMI_ANYTHING_CONFIG_DIR`, or a portable install, keeps it there too.
+/// TakumiCraft's folder for big local data that isn't settings (the local-model engine and models):
+/// `%LOCALAPPDATA%\takumicraft` on Windows, the local data folder elsewhere. A config folder set with
+/// `TAKUMICRAFT_CONFIG_DIR`, or a portable install, keeps it there too.
 pub fn local_data_dir() -> PathBuf {
-    if CONFIG_DIR_OVERRIDE.get().is_some() || std::env::var_os("TAKUMI_ANYTHING_CONFIG_DIR").is_some() {
+    if CONFIG_DIR_OVERRIDE.get().is_some() || std::env::var_os("TAKUMICRAFT_CONFIG_DIR").is_some() {
         return config_dir();
     }
     if let Some(exe_dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf))
         && exe_dir.join("portable.txt").exists()
     {
-        return exe_dir.join("TakumiAnythingData");
+        return exe_dir.join("TakumiCraftData");
     }
-    dirs::data_local_dir().map(|d| d.join("takumi-anything")).unwrap_or_else(config_dir)
+    dirs::data_local_dir().map(|d| d.join("takumicraft")).unwrap_or_else(config_dir)
 }
 
 fn platform_config_dir() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("takumi-anything"))
+    dirs::config_dir().map(|d| d.join("takumicraft"))
 }
 
 /// The marker a finished migration leaves in each new folder, so it runs once.
@@ -684,20 +681,20 @@ const LINK_AT: u64 = 32 * 1024 * 1024;
 
 /// One-time move from the OSCraft name: the old settings folder (`%APPDATA%\oscraft`, or
 /// `OSCraftData` beside a portable exe) and local-data folder (`%LOCALAPPDATA%\oscraft`, the
-/// engine and models) are copied into the Takumi Anything ones. Copy, never move: the old folders
+/// engine and models) are copied into the TakumiCraft ones. Copy, never move: the old folders
 /// stay as they were. Only what the new folder lacks is copied, so nothing there is overwritten,
 /// and a marker file keeps it from running twice. Craft Anything's folders are never read: Takumi
 /// Anything always starts from zero apart from its own earlier name. Skipped when
-/// `TAKUMI_ANYTHING_CONFIG_DIR` picks the folder. Returns one line per folder it copied.
+/// `TAKUMICRAFT_CONFIG_DIR` picks the folder. Returns one line per folder it copied.
 pub fn migrate_from_oscraft() -> Vec<String> {
-    if CONFIG_DIR_OVERRIDE.get().is_some() || std::env::var_os("TAKUMI_ANYTHING_CONFIG_DIR").is_some() {
+    if CONFIG_DIR_OVERRIDE.get().is_some() || std::env::var_os("TAKUMICRAFT_CONFIG_DIR").is_some() {
         return Vec::new();
     }
     let mut pairs: Vec<(PathBuf, PathBuf)> = Vec::new();
     if let Some(exe_dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf))
         && exe_dir.join("portable.txt").exists()
     {
-        pairs.push((exe_dir.join("OSCraftData"), exe_dir.join("TakumiAnythingData")));
+        pairs.push((exe_dir.join("OSCraftData"), exe_dir.join("TakumiCraftData")));
     } else {
         if let Some(d) = dirs::config_dir() {
             pairs.push((d.join("oscraft"), config_dir()));
@@ -855,7 +852,7 @@ impl Settings {
         let e = match read {
             Ok(s) => {
                 if s.version > SETTINGS_VERSION {
-                    log::warn!("{} is from a newer Takumi Anything (version {}); changes won't be saved over it", path.display(), s.version);
+                    log::warn!("{} is from a newer TakumiCraft (version {}); changes won't be saved over it", path.display(), s.version);
                 }
                 return s;
             }
@@ -867,7 +864,7 @@ impl Settings {
             .and_then(|t| t.get("version").and_then(toml::Value::as_integer))
             .and_then(|n| u32::try_from(n).ok());
         if let Some(version) = newer.filter(|v| *v > SETTINGS_VERSION) {
-            log::warn!("{} is from a newer Takumi Anything (version {version}) and unreadable here ({e}); using defaults without saving", path.display());
+            log::warn!("{} is from a newer TakumiCraft (version {version}) and unreadable here ({e}); using defaults without saving", path.display());
             return Settings { version, ..Settings::default() };
         }
         match set_aside(path) {
@@ -948,7 +945,7 @@ impl Settings {
             Err(e) => return Err(ToolError::io(path.display(), e)),
         };
         if current.version > SETTINGS_VERSION || pending.version > SETTINGS_VERSION {
-            return Err(ToolError::new(ErrorCode::BadSettings, "Update Takumi Anything to recover settings saved by a newer version."));
+            return Err(ToolError::new(ErrorCode::BadSettings, "Update TakumiCraft to recover settings saved by a newer version."));
         }
         pending.ai = current.ai;
         // The deferred edits replace the file whole, keeping only its AI table.
@@ -959,7 +956,7 @@ impl Settings {
 
     /// Save settings privately. A non-empty parent is treated as a dedicated config directory:
     /// create it if needed and restrict it to 0700 on Unix before replacing the 0600 file.
-    /// This includes an existing directory selected by `TAKUMI_ANYTHING_CONFIG_DIR`; callers must
+    /// This includes an existing directory selected by `TAKUMICRAFT_CONFIG_DIR`; callers must
     /// not select an unrelated shared directory. Ancestors are not chmodded. A bare filename does
     /// not change the working directory's permissions. Directory preparation failure leaves any
     /// existing config file unchanged; directory creation/permission changes are not rolled back.
@@ -982,7 +979,7 @@ impl Settings {
     fn save_to_waiting(&mut self, path: &Path, set_private_dir: impl FnOnce(&Path) -> Result<(), ToolError>, wait: Duration) -> Result<(), ToolError> {
         self.check_savable(path)?;
         // `config.toml` can hold plugin headers and environment (API keys), so it is owner-only,
-        // as is the folder that holds it (audit: takumi-anything #2).
+        // as is the folder that holds it (audit: takumicraft #2).
         if let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir).map_err(|e| ToolError::io(dir.display(), e))?;
             set_private_dir(dir)?;
@@ -994,7 +991,7 @@ impl Settings {
     fn check_savable(&self, path: &Path) -> Result<(), ToolError> {
         if let Some(why) = &self.not_loaded {
             return Err(ToolError::new(ErrorCode::BadSettings, format!("Settings weren't saved: {why}, so these are defaults standing in for it."))
-                .with_remediation("Nothing was written. Make that file readable or move it aside, then start Takumi Anything again."));
+                .with_remediation("Nothing was written. Make that file readable or move it aside, then start TakumiCraft again."));
         }
         if self.version > SETTINGS_VERSION {
             return Err(newer_on_disk(path, self.version));
@@ -1049,13 +1046,13 @@ impl Settings {
         self.save_to(&Settings::path())
     }
 
-    /// Where Takumi Anything installs llama.cpp for local models (`%LOCALAPPDATA%\takumi-anything\engine`).
+    /// Where TakumiCraft installs llama.cpp for local models (`%LOCALAPPDATA%\takumicraft\engine`).
     pub fn local_engine_dir(&self) -> PathBuf {
         local_data_dir().join("engine")
     }
 
     /// Where downloaded local models go: the folder the person chose, else `models` in the local
-    /// data folder (`%LOCALAPPDATA%\takumi-anything\models`).
+    /// data folder (`%LOCALAPPDATA%\takumicraft\models`).
     pub fn local_models_dir(&self) -> PathBuf {
         self.local_model.models_dir.clone().unwrap_or_else(|| local_data_dir().join("models"))
     }
@@ -2060,7 +2057,7 @@ mod migrate_tests {
     fn copies_only_what_is_missing_once_and_leaves_the_old_folder() {
         let tmp = tempfile::tempdir().unwrap();
         let old = tmp.path().join("oscraft");
-        let new = tmp.path().join("takumi-anything");
+        let new = tmp.path().join("takumicraft");
         std::fs::create_dir_all(old.join("models")).unwrap();
         std::fs::write(old.join("config.toml"), "old").unwrap();
         std::fs::write(old.join("models").join("m.gguf"), "weights").unwrap();

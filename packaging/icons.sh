@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Regenerate every app icon from assets/app-icon/takumi-anything.svg (40 px and up) and
-# takumi-anything-small.svg (16-32 px). Needs rsvg-convert (librsvg) and Python with Pillow.
+# Regenerate every app icon from assets/app-icon/takumicraft.svg (40 px and up) and
+# takumicraft-small.svg (16-32 px). Needs rsvg-convert (librsvg) and Python with Pillow.
 # The outputs are committed, so building and packaging never need these tools.
 #
 #   packaging/icons.sh

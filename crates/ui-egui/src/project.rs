@@ -1624,7 +1624,7 @@ fn status_at(step: Step) -> Status {
 
 /// A project's folder name, to say which one a notification is about.
 fn folder_name(root: &std::path::Path) -> String {
-    root.file_name().map_or_else(|| "Takumi Anything".into(), |n| n.to_string_lossy().into_owned())
+    root.file_name().map_or_else(|| "TakumiCraft".into(), |n| n.to_string_lossy().into_owned())
 }
 
 /// The side panel's width, and the room the screen needs to keep it beside the feed.
@@ -2543,7 +2543,7 @@ fn continue_card(app: &mut CraftApp, ui: &mut Ui, ws: &Workspace) {
     let (title, body) = if interrupted(app, ws) {
         (
             "This build stopped part-way",
-            "Takumi Anything or the computer closed while it was working. Everything so far is kept; Continue picks up where it stopped.",
+            "TakumiCraft or the computer closed while it was working. Everything so far is kept; Continue picks up where it stopped.",
         )
     } else {
         ("Paused", "Everything so far is kept. Continue picks up where it stopped.")

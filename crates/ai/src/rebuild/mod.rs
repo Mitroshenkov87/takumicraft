@@ -756,11 +756,12 @@ const LEAVING_REFRESH_WAIT: Duration = Duration::from_secs(2);
 /// Said when a coding agent on an API key that takes no cap of its own starts a build (R5.3).
 /// Said when a coding agent runs over SSH on a project with a spending limit and this adapter
 /// can't ask what it is billed to (R5.3).
-const REMOTE_UNHELD: &str = "This builder runs on another computer over SSH, where Takumi Anything can't ask whether it uses an API key, so this project's spending limit doesn't hold it.";
+const REMOTE_UNHELD: &str =
+    "This builder runs on another computer over SSH, where TakumiCraft can't ask whether it uses an API key, so this project's spending limit doesn't hold it.";
 
 /// Said when the adapter can ask, but the remote agent's answer was unreadable (R5.3). The build
 /// goes on as before rather than guessing that a key isn't billed.
-const REMOTE_UNCHECKED: &str = "This builder runs on another computer over SSH. Takumi Anything asked what it is billed to but couldn't find out, so this project's spending limit doesn't hold this build.";
+const REMOTE_UNCHECKED: &str = "This builder runs on another computer over SSH. TakumiCraft asked what it is billed to but couldn't find out, so this project's spending limit doesn't hold this build.";
 
 const BETWEEN_TURNS: &str = "This builder uses an API key, so what it reports spending counts against this project's spending limit. It is checked between the builder's turns, so one turn may go over the limit.";
 
@@ -1063,7 +1064,7 @@ impl Worker {
             key: crate::cli_agents::acp::key_for(&self.keys, &entry.config.model, &entry.config.name, entry.config.kind),
             resume: ws.manifest.agent_session_for_mode(&entry.config.model, deep).map(str::to_string),
             preamble: Some(
-                "You work inside Takumi Anything for a person who doesn't code. The message below is your task.
+                "You work inside TakumiCraft for a person who doesn't code. The message below is your task.
 
 "
                 .into(),
@@ -2615,7 +2616,7 @@ const FRESH_CONVERSATION_STEP: &str =
     "Starting a new conversation with the builder, as you asked. It gets the brief and what the project kept of the earlier one…";
 
 /// What an API-backend builder is told first: its tools differ from an agent app's.
-const API_BUILDER: &str = "Your tools: build_files_list, build_files_search, build_file_read, build_file_write and build_file_edit for the project's files (paths relative to the project folder, e.g. app/src/main.rs), and build_command_run for commands, which run in app/ (never start dev servers or watchers). Where the steps below mention Read, Write, Edit or Bash, use these. For the checklist step use build_checklist (the same shape as TodoWrite: todos with content, activeForm and status) and call it again as you go. Ask the person with core_person_ask only when a choice really changes the result. Other Takumi Anything tools are available too; enable a toolset with enable_toolset when you need it. rebuild_check isn't available in this loop: Takumi Anything checks your build after each turn instead.";
+const API_BUILDER: &str = "Your tools: build_files_list, build_files_search, build_file_read, build_file_write and build_file_edit for the project's files (paths relative to the project folder, e.g. app/src/main.rs), and build_command_run for commands, which run in app/ (never start dev servers or watchers). Where the steps below mention Read, Write, Edit or Bash, use these. For the checklist step use build_checklist (the same shape as TodoWrite: todos with content, activeForm and status) and call it again as you go. Ask the person with core_person_ask only when a choice really changes the result. Other TakumiCraft tools are available too; enable a toolset with enable_toolset when you need it. rebuild_check isn't available in this loop: TakumiCraft checks your build after each turn instead.";
 
 /// Added to the API loop's note for a builder that can't look at pictures.
 const BLIND_BUILDER: &str = " You can't look at pictures: use capture/README.md, capture/capture.json and the evidence instead.";
@@ -2671,7 +2672,7 @@ pub fn builder_backend(cfg: &crate::AiConfig, named: Option<&str>) -> Result<cra
     if let Some(n) = named {
         let Some(entry) = cfg.get(n) else {
             return Err(
-                ToolError::invalid(format!("No AI backend named {n:?}")).with_remediation("See `takumi-anything-cli ai list`, or add one in Settings → AI.")
+                ToolError::invalid(format!("No AI backend named {n:?}")).with_remediation("See `takumicraft-cli ai list`, or add one in Settings → AI.")
             );
         };
         if !entry.config.enabled {
@@ -2706,7 +2707,7 @@ fn missing_program_stop(stack: &str, have: impl Fn(&str) -> bool, flatpak: bool)
 }
 
 /// A builder's permission request for one of our own tool server's tools, named the way an ACP
-/// agent names it (`mcp__takumi-anything__core_session_show`). Those tools ask the person themselves where
+/// agent names it (`mcp__takumicraft__core_session_show`). Those tools ask the person themselves where
 /// they need to, as an adapter's allowed-tools list already assumes, so the
 /// approval policy's "other tools" (refused in Auto mode) are only the agent's own. Before this,
 /// Kimi Code's calls to the build checklist and `rebuild_check` were refused in Auto mode.

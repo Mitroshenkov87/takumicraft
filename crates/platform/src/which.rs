@@ -472,12 +472,12 @@ impl Lookup {
     }
 }
 
-/// File name of the command-line binary (`takumi-anything-cli`, plus `.exe` on Windows).
+/// File name of the command-line binary (`takumicraft-cli`, plus `.exe` on Windows).
 pub fn cli_file_name() -> String {
-    format!("takumi-anything-cli{}", std::env::consts::EXE_SUFFIX)
+    format!("takumicraft-cli{}", std::env::consts::EXE_SUFFIX)
 }
 
-/// Absolute path of the installed `takumi-anything-cli`: this executable when it is the CLI, else
+/// Absolute path of the installed `takumicraft-cli`: this executable when it is the CLI, else
 /// a sibling of this executable (the desktop app ships next to it), else the first one on `PATH`.
 pub fn self_cli_path() -> Option<PathBuf> {
     // The prefix is dropped from the path found, not from this executable's: a sibling is longer,
@@ -509,7 +509,7 @@ fn find_cli() -> Option<PathBuf> {
             }
         }
     }
-    which("takumi-anything-cli")
+    which("takumicraft-cli")
 }
 
 /// `target/<profile>` for a test binary in Cargo's newer build-dir layout (Rust 1.100), which puts
@@ -611,7 +611,7 @@ mod tests {
 
     #[test]
     fn plain_form_drops_the_extended_length_prefix_only_when_it_names_the_same_file() {
-        assert_eq!(plain_form(r"\\?\C:\Apps\takumi-anything-cli.exe").as_deref(), Some(r"C:\Apps\takumi-anything-cli.exe"));
+        assert_eq!(plain_form(r"\\?\C:\Apps\takumicraft-cli.exe").as_deref(), Some(r"C:\Apps\takumicraft-cli.exe"));
         assert_eq!(plain_form(r"\\?\UNC\server\share\bin\cli.exe").as_deref(), Some(r"\\server\share\bin\cli.exe"));
         // Not extended-length, or not a drive or UNC path behind the prefix: left alone.
         for p in [

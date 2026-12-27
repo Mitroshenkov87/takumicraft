@@ -35,7 +35,7 @@ use std::sync::{Arc, OnceLock, PoisonError};
 use std::time::Duration;
 
 /// Name our MCP server is registered under.
-pub const MCP_NAME: &str = "takumi-anything";
+pub const MCP_NAME: &str = "takumicraft";
 
 /// Known agent CLIs: (agent id, program, display name).
 pub const KNOWN: &[(&str, &str, &str)] = &[
@@ -374,13 +374,13 @@ pub struct McpCommand {
 }
 
 impl McpCommand {
-    /// Our installed CLI (`takumi-anything-cli mcp [--project <dir>] [--inbox <dir>]`). Remote runs
+    /// Our installed CLI (`takumicraft-cli mcp [--project <dir>] [--inbox <dir>]`). Remote runs
     /// use the name on the remote PATH and have no local project or inbox.
     pub fn local_or_remote(remote: bool, project: Option<PathBuf>, inbox: Option<PathBuf>) -> McpCommand {
         let command = if remote {
-            "takumi-anything-cli".to_string()
+            "takumicraft-cli".to_string()
         } else {
-            craft_anything_platform::self_cli_path().map(|p| p.display().to_string()).unwrap_or_else(|| "takumi-anything-cli".to_string())
+            craft_anything_platform::self_cli_path().map(|p| p.display().to_string()).unwrap_or_else(|| "takumicraft-cli".to_string())
         };
         let mut args = vec!["mcp".to_string()];
         if let Some(p) = project.filter(|_| !remote) {
@@ -396,19 +396,19 @@ impl McpCommand {
     }
 }
 
-/// Whether the `takumi-anything-cli` a builder's tool server runs from (None: there isn't one) can
+/// Whether the `takumicraft-cli` a builder's tool server runs from (None: there isn't one) can
 /// start. Without it an agent stops at its first approval with a stack trace (#91). A check
 /// that ran out of time says nothing about the program, so the build goes ahead. Stopping the
 /// build ends the check, as `ErrorCode::Cancelled`.
 pub fn cli_can_start(cli: Option<&Path>, stop: &CancelToken) -> Result<(), ToolError> {
-    const REINSTALL: &str = "Install the latest Takumi Anything again: it keeps this helper next to the app. If you built the app yourself, run `cargo build -p takumi-anything-cli` too.";
+    const REINSTALL: &str =
+        "Install the latest TakumiCraft again: it keeps this helper next to the app. If you built the app yourself, run `cargo build -p takumicraft-cli` too.";
     let Some(cli) = cli else {
-        return Err(ToolError::new(ErrorCode::EngineMissing, "Takumi Anything's helper program (takumi-anything-cli) is missing, so the builder can't start.")
+        return Err(ToolError::new(ErrorCode::EngineMissing, "TakumiCraft's helper program (takumicraft-cli) is missing, so the builder can't start.")
             .with_remediation(REINSTALL));
     };
     let failed = |why: String| {
-        ToolError::new(ErrorCode::EngineMissing, format!("Takumi Anything's helper program at {} wouldn't start: {why}", cli.display()))
-            .with_remediation(REINSTALL)
+        ToolError::new(ErrorCode::EngineMissing, format!("TakumiCraft's helper program at {} wouldn't start: {why}", cli.display())).with_remediation(REINSTALL)
     };
     let stop = stop.clone();
     match Process::new(cli.as_os_str()).arg("--version").timeout(Duration::from_secs(30)).stdout_cap(64 * 1024).cancel_when(move || stop.is_cancelled()).run() {
@@ -682,7 +682,7 @@ pub struct StreamParser {
 }
 
 /// The id of one of our own tools as a builder names it in a permission request
-/// (`mcp__takumi-anything__core_session_show`, `takumi-anything__core_session_show`); None for anything else.
+/// (`mcp__takumicraft__core_session_show`, `takumicraft__core_session_show`); None for anything else.
 pub fn own_tool_id(name: &str) -> Option<&str> {
     name.strip_prefix(&format!("mcp__{MCP_NAME}__")).or_else(|| name.strip_prefix(&format!("{MCP_NAME}__")))
 }
@@ -1293,7 +1293,7 @@ fn run_cli(spec: &CliSpec, text: &str, retry: bool, tx: &Sender<AgentEvent>, sto
     };
     let _ =
         tx.send(AgentEvent::Status { text: format!("Asking {}{}…", display_for(&agent), remote.as_ref().map(|h| format!(" on {h}")).unwrap_or_default()) });
-    // Sessions earlier turns left behind when Takumi Anything was killed mid-turn (#1115). Off this
+    // Sessions earlier turns left behind when TakumiCraft was killed mid-turn (#1115). Off this
     // thread: a delete over SSH may wait on a host that's away.
     let records = spec.logs.as_deref().map(unfinished::dir_in);
     if let Some(dir) = records.clone() {
@@ -1442,7 +1442,7 @@ fn run_cli(spec: &CliSpec, text: &str, retry: bool, tx: &Sender<AgentEvent>, sto
                 Ok(out) => (Some(out), None),
                 Err(e) => (None, Some(e.message.as_str())),
             };
-            if let Some(path) = shown.save_with(&agent, out, Some("Takumi Anything's tools did not start."), error).0 {
+            if let Some(path) = shown.save_with(&agent, out, Some("TakumiCraft's tools did not start."), error).0 {
                 let _ = tx.send(AgentEvent::Status { text: format!("The details are in {}", path.display()) });
             }
         }
@@ -2032,7 +2032,7 @@ mod tests {
                 assert!(adapter.check_native_options(&options, None).is_ok());
             }
         }
-        let mcp = McpCommand { command: "takumi-anything-cli".into(), args: vec![], notes: None };
+        let mcp = McpCommand { command: "takumicraft-cli".into(), args: vec![], notes: None };
         assert!(adapter.mcp_env(&mcp, Access::Build).unwrap().is_some());
     }
 
@@ -2227,7 +2227,7 @@ mod tests {
     }
 
     fn mcp() -> McpCommand {
-        McpCommand { command: "/opt/ca/takumi-anything-cli".into(), args: vec!["mcp".into(), "--project".into(), "/p/x.cany".into()], notes: None }
+        McpCommand { command: "/opt/ca/takumicraft-cli".into(), args: vec!["mcp".into(), "--project".into(), "/p/x.cany".into()], notes: None }
     }
 
     #[test]
@@ -2419,7 +2419,7 @@ mod tests {
         let mut g = StreamParser::new(adapter_for("gemini-cli"));
         let ev: Vec<_> = [
             json!({"type":"message","role":"assistant","content":"Hi","delta":true}),
-            json!({"type":"tool_use","tool_name":"takumi-anything__core_targets_list","tool_id":"x","parameters":{}}),
+            json!({"type":"tool_use","tool_name":"takumicraft__core_targets_list","tool_id":"x","parameters":{}}),
             json!({"type":"tool_result","tool_id":"x","status":"error","output":"boom"}),
         ]
         .iter()
@@ -2848,11 +2848,11 @@ while [ $# -gt 1 ]; do if [ "$1" = "--message-file" ]; then cp "$2" "$d/message"
     fn a_missing_or_broken_helper_is_said_plainly() {
         let stop = CancelToken::default();
         let none = cli_can_start(None, &stop).unwrap_err();
-        assert!(none.message.contains("takumi-anything-cli") && none.message.contains("missing"), "{none:?}");
+        assert!(none.message.contains("takumicraft-cli") && none.message.contains("missing"), "{none:?}");
         assert!(none.remediation.as_deref().is_some_and(|r| r.contains("Install the latest")), "{none:?}");
 
         let dir = tempfile::tempdir().unwrap();
-        let gone = cli_can_start(Some(&dir.path().join("takumi-anything-cli")), &stop).unwrap_err();
+        let gone = cli_can_start(Some(&dir.path().join("takumicraft-cli")), &stop).unwrap_err();
         assert!(gone.message.contains("wouldn't start"), "{gone:?}");
         assert!(gone.remediation.is_some());
     }
@@ -3090,7 +3090,7 @@ while [ $# -gt 1 ]; do if [ "$1" = "--message-file" ]; then cp "$2" "$d/message"
         assert!(acp_for(&spec).is_some());
     }
 
-    /// A remote host runs whichever takumi-anything-cli it has, of any release. Every release, from
+    /// A remote host runs whichever takumicraft-cli it has, of any release. Every release, from
     /// 0.1.0 on, knows the global `--deep` and `--clean-room` and applies them in `mcp`, and has
     /// `mcp --all-tools`, so a remote tool server gets only those. A flag outside them needs the remote CLI checked first, or an older one
     /// stops the build at its first tool. Of our own variables the remote side gets only
@@ -3113,7 +3113,7 @@ while [ $# -gt 1 ]; do if [ "$1" = "--message-file" ]; then cp "$2" "$d/message"
                 spec.builder = builder.then(|| Builder { investigation: Some(PathBuf::from("/p/investigation")), inbox: PathBuf::from("/p/inbox") });
                 spec.targets = vec![TargetContext { path: PathBuf::from("/p/original.bin"), sha256: "0".repeat(64), kind: TargetKind::Elf, raw: None }];
                 let mcp = mcp_for(&spec, true);
-                assert_eq!(mcp.command, "takumi-anything-cli", "the remote PATH's");
+                assert_eq!(mcp.command, "takumicraft-cli", "the remote PATH's");
                 assert!(mcp.args.iter().all(|a| ["mcp", "--deep", "--clean-room", "--all-tools"].contains(&a.as_str())), "{deep} {builder}: {:?}", mcp.args);
                 assert!(mcp.args.contains(&if deep { "--deep" } else { "--clean-room" }.to_string()), "the run's mode, whatever the remote settings say");
             }
@@ -3150,7 +3150,7 @@ while [ $# -gt 1 ]; do if [ "$1" = "--message-file" ]; then cp "$2" "$d/message"
             .unwrap();
         assert_eq!(out.code, Some(127));
         let err = adapters::remote_failure("build-box", &out);
-        assert!(err.message.contains("takumi-anything-cli wasn't found on build-box"), "{}", err.message);
+        assert!(err.message.contains("takumicraft-cli wasn't found on build-box"), "{}", err.message);
         assert!(err.remediation.unwrap_or_default().contains("PATH"));
     }
 

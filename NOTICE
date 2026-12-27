@@ -1,8 +1,8 @@
-Takumi Anything
+TakumiCraft
 Based on Craft Anything by the ArtCraft team (https://github.com/storytold/craft-anything),
-modified by Aleksandr Mitroshenkov. Takumi Anything and its modifications are Copyright (c) 2026
+modified by Aleksandr Mitroshenkov. TakumiCraft and its modifications are Copyright (c) 2026
 Aleksandr Mitroshenkov and licensed under the Apache 2.0-NC License (LICENSE, https://no-claude.com/).
-The ArtCraft marks are not included in Takumi Anything.
+The ArtCraft marks are not included in TakumiCraft.
 
 Craft Anything
 Copyright (c) 2026 ArtCraft Team and the Craft Anything contributors.
@@ -36,7 +36,7 @@ Rust crates are listed with their licences in the third-party licence bundle shi
 release (see docs/licences.md).
 
 Zword (https://github.com/sai2fast/zword, Apache-2.0) is an optional external decompiler. It is
-not linked or bundled. When asked, Takumi Anything builds commit
+not linked or bundled. When asked, TakumiCraft builds commit
 13399e63690f8a15fdede1657a841b2aa420dcf6 into its engine store and runs that program.
 
 The website-language parser uses icu_locale_core 2.3.0 (Unicode ICU4X), unmodified, under

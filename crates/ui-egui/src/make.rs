@@ -659,7 +659,7 @@ fn sign_in(app: &mut CraftApp, ui: &mut Ui, url: Option<&str>, from_request: boo
             let hint = tr(if saved {
                 "The window opens with the saved sign-in; what you leave when you close it replaces it. To use another account, sign out on the site there first."
             } else {
-                "A browser window opens: sign in there yourself, then close it. Takumi Anything never sees your password. The sign-in is kept on this computer and used when this site is studied."
+                "A browser window opens: sign in there yourself, then close it. TakumiCraft never sees your password. The sign-in is kept on this computer and used when this site is studied."
             });
             let free = app.creating.is_none();
             let busy = tr("Wait until the new project is made.");
@@ -710,7 +710,7 @@ fn look_inside(app: &mut CraftApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     // The app's one setting (the title bar shows it), not this project's: said where it's chosen.
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(tr("How closely may Takumi Anything look at it?")).size(theme::BODY).color(t.text_dim));
+        ui.label(RichText::new(tr("How closely may TakumiCraft look at it?")).size(theme::BODY).color(t.text_dim));
         ui.label(RichText::new(tr("For everything you make. The title bar shows the current choice.")).size(theme::SMALL).color(t.text_faint));
     });
     ui.add_space(theme::space::SM);
@@ -724,8 +724,8 @@ fn look_inside(app: &mut CraftApp, ui: &mut Ui) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = gap;
         for (on, icon, label, blurb) in [
-            (false, "shield-check", "Clean room", "Nothing inside it is read; Takumi Anything works from what you can see. Your version gets its own art."),
-            (true, "microscope", "Deep", "Takumi Anything reads its code and files with every tool it has. For your private use."),
+            (false, "shield-check", "Clean room", "Nothing inside it is read; TakumiCraft works from what you can see. Your version gets its own art."),
+            (true, "microscope", "Deep", "TakumiCraft reads its code and files with every tool it has. For your private use."),
         ] {
             let open = on || locked.is_none();
             let tile = ui.add_enabled_ui(open, |ui| widgets::choice_tile(ui, size, icon, label, blurb, deep == on)).inner;

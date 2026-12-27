@@ -64,7 +64,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: takumi-anything-windows-x64
+          name: takumicraft-windows-x64
           path: dist/release/*
           if-no-files-found: error
 
@@ -82,12 +82,12 @@ jobs:
           }
           $tag = "v$version"
           @"
-          Takumi Anything $version for Windows (x64).
+          TakumiCraft $version for Windows (x64).
 
           **Prototype, provided AS IS, with no warranty.** An independent, unofficial fork of Craft Anything. It is not made or endorsed by the ArtCraft team. Use it only on software you own or are allowed to examine.
 
-          - ``takumi-anything-$version-windows-x64.msi``: installer.
-          - ``takumi-anything-$version-windows-x64-portable.zip``: portable build; settings are kept next to the program.
+          - ``takumicraft-$version-windows-x64.msi``: installer.
+          - ``takumicraft-$version-windows-x64-portable.zip``: portable build; settings are kept next to the program.
           - ``SHA256SUMS.txt``: checksums.
 
           These files are built on GitHub Actions from the source in this repository and are not code-signed, so Windows SmartScreen may show a warning.
@@ -98,5 +98,5 @@ jobs:
           if ($exists) {
             gh release upload $tag (Get-ChildItem dist/release -File).FullName --clobber
           } else {
-            gh release create $tag (Get-ChildItem dist/release -File).FullName --target $env:GITHUB_SHA --title "Takumi Anything $version" --notes-file notes.md --prerelease
+            gh release create $tag (Get-ChildItem dist/release -File).FullName --target $env:GITHUB_SHA --title "TakumiCraft $version" --notes-file notes.md --prerelease
           }

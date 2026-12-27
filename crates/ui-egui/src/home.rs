@@ -251,7 +251,7 @@ pub fn modals(app: &mut CraftApp, ctx: &egui::Context) {
                         Modal::Requests => crate::requests_ui::list(app, ui, &mut close),
                         Modal::DeviceRisk(root) => crate::approvals::device_risk_modal(app, ui, root, &mut close),
                         Modal::About => {
-                            ui.label(theme::heading("Takumi Anything", theme::SECTION));
+                            ui.label(theme::heading("TakumiCraft", theme::SECTION));
                             ui.label(RichText::new(format!("{} {}", tr("Version"), env!("CARGO_PKG_VERSION"))).color(t.text_dim));
                             ui.add_space(theme::space::MD);
                             if widgets::primary(ui, "Close").clicked() {

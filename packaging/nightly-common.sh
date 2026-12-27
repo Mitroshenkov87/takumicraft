@@ -37,18 +37,18 @@ nightly_compile_gui() {
   # Signing material never reaches compilation (the Windows -CheckBuildEnvironment rule).
   nightly_refuse_signing_env
   (cd "$ROOT" && CRAFT_ANYTHING_BUILD_CHANNEL=nightly-v1 CRAFT_ANYTHING_VERSION="$VERSION" \
-    cargo build --release --locked -p takumi-anything --target "$NIGHTLY_RUST_TARGET")
-  NIGHTLY_GUI="$CARGO_TARGET_DIR/$NIGHTLY_RUST_TARGET/release/takumi-anything"
+    cargo build --release --locked -p takumicraft --target "$NIGHTLY_RUST_TARGET")
+  NIGHTLY_GUI="$CARGO_TARGET_DIR/$NIGHTLY_RUST_TARGET/release/takumicraft"
   [[ -f "$NIGHTLY_GUI" && ! -L "$NIGHTLY_GUI" ]] || nightly_die 'the owned GUI build did not produce a regular executable'
   [[ "$(git -C "$ROOT" rev-parse HEAD)" == "$CRAFT_ANYTHING_BUILD_SHA" && -z "$(git -C "$ROOT" status --porcelain)" ]] || nightly_die 'source changed during the build'
 }
 
-# The flavor prints exactly `TakumiAnything <prepared version> (nightly-v1)` -- so the check compares
+# The flavor prints exactly `TakumiCraft <prepared version> (nightly-v1)` -- so the check compares
 # that line, not a substring a stable binary could also print.
 nightly_build_gui() {
   nightly_compile_gui
   local actual expected query_root
-  expected="TakumiAnything $VERSION (nightly-v1)"
+  expected="TakumiCraft $VERSION (nightly-v1)"
   actual="$("$NIGHTLY_GUI" --version)" || nightly_die 'side-effect-free nightly version verification failed'
   [[ "$actual" == "$expected" ]] || nightly_die "the built identity is not the prepared nightly: $actual"
   query_root="$NIGHTLY_WORK/launcher-query-profile"

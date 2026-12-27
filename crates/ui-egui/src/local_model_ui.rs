@@ -1,5 +1,5 @@
 //! Settings → Local AI: run a model on this computer with llama.cpp, in three steps: install
-//! Takumi Anything's own pinned engine, choose a model (a .gguf file where it is, or one from the catalog,
+//! TakumiCraft's own pinned engine, choose a model (a .gguf file where it is, or one from the catalog,
 //! marked by whether it fits the graphics card), and Start / Stop with a status line. Starting it
 //! adds the `Local: <model>` AI that builds like any other, in Clean room too; Settings → AI shows
 //! it as one more AI. Launch flags and sampling come from the catalog preset and are not shown.
@@ -299,7 +299,7 @@ fn indented(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
 
 fn engine_step(app: &mut CraftApp, ui: &mut Ui, status: &Value) {
     let t = Tokens::get(ui.ctx());
-    // Only Takumi Anything's own pinned build, installed in its data folder, is ever run.
+    // Only TakumiCraft's own pinned build, installed in its data folder, is ever run.
     let server = path_of(&status["engine"]["server"]);
     if let Some((fraction, message)) = job_progress(app, app.local.install) {
         progress_bar(ui, fraction, &message);
@@ -317,7 +317,7 @@ fn engine_step(app: &mut CraftApp, ui: &mut Ui, status: &Value) {
             ui.add(widgets::Spinner::new().color(t.accent));
         }
         None => {
-            faint(ui, tr("llama.cpp's server. Takumi Anything downloads the official build and checks it against its published checksum."));
+            faint(ui, tr("llama.cpp's server. TakumiCraft downloads the official build and checks it against its published checksum."));
             ui.add_space(theme::space::XS);
             if local_llm::can_install() {
                 let label = trf("Install engine ({mb} MB)", &[("mb", &local_llm::engine_download_mb().to_string())]);
@@ -325,7 +325,7 @@ fn engine_step(app: &mut CraftApp, ui: &mut Ui, status: &Value) {
                     app.local_install_engine();
                 }
             } else {
-                faint(ui, tr("Takumi Anything installs its llama.cpp engine only on Windows (x64) so far."));
+                faint(ui, tr("TakumiCraft installs its llama.cpp engine only on Windows (x64) so far."));
             }
         }
     }

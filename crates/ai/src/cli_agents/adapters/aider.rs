@@ -515,7 +515,7 @@ fn check_setup(options: &BackendOptions, env: &dyn Fn(&str) -> Option<String>, f
             "Aider has no model or API key set up, so it would offer to sign in to OpenRouter and wait for a browser nobody is at.",
         )
         .with_remediation(
-                        "Set OPENROUTER_API_KEY, MOONSHOT_API_KEY or DEEPSEEK_API_KEY for the computer Takumi Anything runs on, or name a model in Aider's own ~/.aider.conf.yml. Aider's ~/.env counts too.",
+                        "Set OPENROUTER_API_KEY, MOONSHOT_API_KEY or DEEPSEEK_API_KEY for the computer TakumiCraft runs on, or name a model in Aider's own ~/.aider.conf.yml. Aider's ~/.env counts too.",
         )),
         Some(model) if model.starts_with("openrouter/") && !key_seen("OPENROUTER_API_KEY", options, env, files) => Err(ToolError::new(
             ErrorCode::BadSettings,
@@ -535,7 +535,7 @@ mod tests {
     }
 
     fn args_with(builder: bool, options: &BackendOptions, message_file: Option<&Path>) -> Vec<String> {
-        let mcp = McpCommand { command: "takumi-anything-cli".into(), args: vec!["mcp".into()], notes: None };
+        let mcp = McpCommand { command: "takumicraft-cli".into(), args: vec!["mcp".into()], notes: None };
         Aider.args(&ArgsCx {
             options,
             prompt: "make a game",

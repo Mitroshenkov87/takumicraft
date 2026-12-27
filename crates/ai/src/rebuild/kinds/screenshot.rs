@@ -13,7 +13,7 @@ use craft_anything_engine::workspace::Claim;
 use craft_anything_platform::process::Process;
 
 /// What every app and game brief asks for, so the check can see the result.
-pub const SCREENSHOT_CONTRACT: &str = "Give the program a `--screenshot <file.png>` option: start normally, draw about 120 frames, save the window's picture as a PNG to that file and exit. With the option, open the window without taking focus, so a check never gets in the way of what the person is doing, and on Windows also behind other windows (a covered window still draws there; on macOS and Linux it may stop drawing, so don't lower it there). Keep it drawing while it isn't focused, or the picture never comes. In egui: `ViewportBuilder::with_active(false)`, on Windows `with_window_level(WindowLevel::AlwaysOnBottom)`, and on macOS `with_activate_ignoring_other_apps(false)` through `NativeOptions::event_loop_builder`; in Unity, `Application.runInBackground = true`; other stacks, their own way. Started without the option, the program opens as usual. Takumi Anything runs it that way after each build to check the result, and a build without the option, or with a blank picture, doesn't pass. Try it yourself: run it with a file inside app/ (for example app/shots/now.png) and check that it saves the picture.";
+pub const SCREENSHOT_CONTRACT: &str = "Give the program a `--screenshot <file.png>` option: start normally, draw about 120 frames, save the window's picture as a PNG to that file and exit. With the option, open the window without taking focus, so a check never gets in the way of what the person is doing, and on Windows also behind other windows (a covered window still draws there; on macOS and Linux it may stop drawing, so don't lower it there). Keep it drawing while it isn't focused, or the picture never comes. In egui: `ViewportBuilder::with_active(false)`, on Windows `with_window_level(WindowLevel::AlwaysOnBottom)`, and on macOS `with_activate_ignoring_other_apps(false)` through `NativeOptions::event_loop_builder`; in Unity, `Application.runInBackground = true`; other stacks, their own way. Started without the option, the program opens as usual. TakumiCraft runs it that way after each build to check the result, and a build without the option, or with a blank picture, doesn't pass. Try it yourself: run it with a file inside app/ (for example app/shots/now.png) and check that it saves the picture.";
 
 /// Include the shared catalogue's supported entrypoints so the builder knows how checks start it.
 /// A builder that can look at pictures is also told to look at its own.
@@ -59,7 +59,7 @@ impl Check for ScreenshotCheck {
         let dir = ws.checks_dir().join(format!("round-{round}"));
         let shot = dir.join("screenshot.png");
         let (bytes, program, base_args) = match run_with(cx, "--screenshot", &shot)? {
-            // A plain page has no program to start: Takumi Anything serves it and pictures it itself.
+            // A plain page has no program to start: TakumiCraft serves it and pictures it itself.
             OwnRun::NoProgram => {
                 return Ok(match page_run(cx)? {
                     Some(page) => page_shot_result(cx, &page),
@@ -309,7 +309,7 @@ pub(super) enum OwnRun {
     Saved { bytes: Vec<u8>, program: PathBuf, args: Vec<String> },
 }
 
-/// A plain page Takumi Anything served and looked at in its private browser.
+/// A plain page TakumiCraft served and looked at in its private browser.
 pub(super) struct PageRun {
     /// Its first picture (a PNG).
     pub bytes: Vec<u8>,
@@ -387,7 +387,7 @@ fn page_shot_result(cx: &CheckCx, page: &PageRun) -> CheckResult {
     };
     CheckResult {
         artifacts,
-        ..CheckResult::new(id, round, true, format!("The page loads and draws ({}×{}); Takumi Anything served it itself.{alike}", img.width, img.height))
+        ..CheckResult::new(id, round, true, format!("The page loads and draws ({}×{}); TakumiCraft served it itself.{alike}", img.width, img.height))
     }
 }
 

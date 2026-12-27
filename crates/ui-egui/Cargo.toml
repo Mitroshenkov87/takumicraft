@@ -1,6 +1,6 @@
 [package]
 name = "craft-anything-ui-egui"
-description = "The Takumi Anything egui interface: Beginner and Experienced modes"
+description = "The TakumiCraft egui interface: Beginner and Experienced modes"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

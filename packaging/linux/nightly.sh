@@ -18,13 +18,13 @@ OUTPUT="$DIST/craft-anything-$VERSION-linux-x86_64-nightly.tar.gz"
 nightly_build_gui
 STAGE="$NIGHTLY_WORK/stage"
 mkdir -p "$STAGE"
-# The kit's flat tar layout: `takumi-anything` is the launcher people run and `takumi-anything-bin`
+# The kit's flat tar layout: `takumicraft` is the launcher people run and `takumicraft-bin`
 # the GUI it starts with this channel's own profile, so an unpacked copy never writes stable's settings.
-cp "$NIGHTLY_GUI" "$STAGE/takumi-anything-bin"
-chmod 755 "$STAGE/takumi-anything-bin"
-cp "$ROOT/packaging/linux/nightly-launch.sh" "$STAGE/takumi-anything"
-chmod 755 "$STAGE/takumi-anything"
-cp "$ROOT/assets/app-icon/takumi-anything-nightly.png" "$STAGE/takumi-anything-nightly.png"
+cp "$NIGHTLY_GUI" "$STAGE/takumicraft-bin"
+chmod 755 "$STAGE/takumicraft-bin"
+cp "$ROOT/packaging/linux/nightly-launch.sh" "$STAGE/takumicraft"
+chmod 755 "$STAGE/takumicraft"
+cp "$ROOT/assets/app-icon/takumicraft-nightly.png" "$STAGE/takumicraft-nightly.png"
 nightly_copy_notices "$STAGE"
 # The private mktemp cwd is the helper authority root, not a CLI path parent.
 (cd "$NIGHTLY_WORK" && python3 "$ROOT/packaging/nightly-archive.py" linux stage archive.tar.gz)

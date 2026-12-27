@@ -2,7 +2,7 @@ use craft_anything_setup::{ActionKind, CheckStatus, DoctorRequest, Host, Os, Pla
 use serde_json::json;
 
 fn cli() -> Vec<String> {
-    vec!["/b/takumi-anything-cli".to_string(), "mcp".to_string()]
+    vec!["/b/takumicraft-cli".to_string(), "mcp".to_string()]
 }
 
 /// Setup writes into an existing inline `mcp_servers` table (empty or with sibling servers), keeps
@@ -46,16 +46,16 @@ fn inline_mcp_servers_table_merges_owned_and_replaces_foreign_entries() {
     let client = all.iter().find(|c| c.id == "grok_build").unwrap();
     let entry = client.desired_entry(&cli());
 
-    let owned = "mcp_servers = { takumi-anything = { command = \"/old/takumi-anything-cli\", args = [\"mcp\"], enabled = false, disabled_tools = [\"x\"] }, other = { command = \"o\" } }\n";
+    let owned = "mcp_servers = { takumicraft = { command = \"/old/takumicraft-cli\", args = [\"mcp\"], enabled = false, disabled_tools = [\"x\"] }, other = { command = \"o\" } }\n";
     let merged = config::set_entry(client, owned, &entry).unwrap();
     let got = config::read_entry(client, &merged).unwrap().unwrap();
-    assert_eq!(got["command"], "/b/takumi-anything-cli");
+    assert_eq!(got["command"], "/b/takumicraft-cli");
     assert_eq!(got["enabled"], false);
     assert_eq!(got["disabled_tools"][0], "x");
     assert_eq!(config::parse(client, &merged).unwrap()["mcp_servers"]["other"]["command"], "o");
     assert_eq!(config::set_entry(client, &merged, &entry).unwrap(), merged);
 
-    let foreign = "mcp_servers = { takumi-anything = { url = \"https://example.test/mcp\" }, other = { command = \"o\" } }\n";
+    let foreign = "mcp_servers = { takumicraft = { url = \"https://example.test/mcp\" }, other = { command = \"o\" } }\n";
     let replaced = config::set_entry(client, foreign, &entry).unwrap();
     let got = config::read_entry(client, &replaced).unwrap().unwrap();
     assert!(got.get("url").is_none(), "{got}");
@@ -76,7 +76,7 @@ fn non_table_mcp_servers_values_are_still_refused() {
         assert!(err.contains("is not a table"), "{bad}: {err}");
     }
 
-    let regular_foreign = "[mcp_servers]\ntakumi-anything = { url = \"https://example.test/mcp\" }\nother = { command = \"o\" }\n";
+    let regular_foreign = "[mcp_servers]\ntakumicraft = { url = \"https://example.test/mcp\" }\nother = { command = \"o\" }\n";
     let replaced = config::set_entry(client, regular_foreign, &entry).unwrap();
     let got = config::read_entry(client, &replaced).unwrap().unwrap();
     assert!(got.get("url").is_none(), "{got}");
@@ -95,7 +95,7 @@ fn setup_plan_apply_doctor_and_uninstall_work_with_inline_mcp_servers() {
     std::fs::create_dir_all(home.join(".grok")).unwrap();
     let initial = "# Grok config\nmcp_servers = { other = { command = \"other-server\" } } # theirs\n";
     std::fs::write(home.join(".grok/config.toml"), initial).unwrap();
-    let bin = home.join("bin/takumi-anything-cli");
+    let bin = home.join("bin/takumicraft-cli");
     std::fs::create_dir_all(bin.parent().unwrap()).unwrap();
     std::fs::write(&bin, "#!/bin/sh\n").unwrap();
 

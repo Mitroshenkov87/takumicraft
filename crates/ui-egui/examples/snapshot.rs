@@ -1,4 +1,4 @@
-//! Render the Takumi Anything UI offscreen (no window) and save PNGs of the main screens.
+//! Render the TakumiCraft UI offscreen (no window) and save PNGs of the main screens.
 //!
 //! ```sh
 //! cargo run -p craft-anything-ui-egui --example snapshot -- --out-dir target/snapshots [--scale 2] [--light] [--only NAME] [--width 1440] [--height 900] [--lang fr]
@@ -43,7 +43,7 @@ fn render_then(
         egui_kittest::Harness::builder().with_size(egui::vec2(w, h)).with_pixels_per_point(scale).with_max_steps(64).wgpu().build_eframe(move |cc| {
             let mut app = make();
             // A made-up folder: the default names the account of whoever renders the pictures.
-            app.settings.projects_dir = Some(PathBuf::from("~/Documents/Takumi Anything"));
+            app.settings.projects_dir = Some(PathBuf::from("~/Documents/TakumiCraft"));
             if LIGHT.load(std::sync::atomic::Ordering::Relaxed) {
                 app.settings.theme = "studio-light".into();
             }
@@ -509,7 +509,7 @@ fn main() {
         a.builder = Some("Gemini CLI".into());
         a.extractor = Some("Kimi K3.1 Pro (OpenRouter)".into());
         if error {
-            a.toast("Couldn't save C:/Users/me/AppData/Roaming/takumi-anything/config.toml: access is denied.", true);
+            a.toast("Couldn't save C:/Users/me/AppData/Roaming/takumicraft/config.toml: access is denied.", true);
         }
         a
     };

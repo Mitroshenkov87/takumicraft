@@ -210,8 +210,8 @@ pub enum Caller {
     Agent,
 }
 
-/// Set in the environment of every coding agent Takumi Anything starts, and inherited by what it
-/// runs, so a `takumi-anything-cli` a builder starts calls tools as [`Caller::Agent`], not as the
+/// Set in the environment of every coding agent TakumiCraft starts, and inherited by what it
+/// runs, so a `takumicraft-cli` a builder starts calls tools as [`Caller::Agent`], not as the
 /// person (it can't loosen a project's approvals that way).
 pub const AGENT_ENV: &str = "CRAFT_ANYTHING_AGENT";
 
@@ -231,7 +231,7 @@ pub struct CliRunMode {
 }
 
 /// The mode for a CLI run. `asked` is `--deep` (`Some(true)`) or `--clean-room` (`Some(false)`);
-/// `agent` is [`AGENT_ENV`]'s value when a coding agent Takumi Anything started runs this CLI.
+/// `agent` is [`AGENT_ENV`]'s value when a coding agent TakumiCraft started runs this CLI.
 /// The person's own run takes what they asked. An agent's run takes the mode the app started it
 /// in, whatever the saved settings say: only a Deep run ([`agent_env_value`]) may go Deep, and any
 /// other value (Clean room, an older app's `1`, an empty one) keeps it in Clean room.

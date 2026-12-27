@@ -6,14 +6,14 @@ use serde_json::json;
 #[test]
 fn removing_the_last_member_of_plain_json_leaves_no_trailing_comma() {
     for original in [
-        "{\n  \"mcpServers\": {\n    \"other\": {\"command\": \"o\"},\n    \"takumi-anything\": {\"command\": \"c\"}\n  }\n}\n",
-        "{\r\n  \"mcpServers\": {\r\n    \"other\": {\"command\": \"o\"},\r\n    \"takumi-anything\": {\"command\": \"c\"}\r\n  }\r\n}\r\n",
+        "{\n  \"mcpServers\": {\n    \"other\": {\"command\": \"o\"},\n    \"takumicraft\": {\"command\": \"c\"}\n  }\n}\n",
+        "{\r\n  \"mcpServers\": {\r\n    \"other\": {\"command\": \"o\"},\r\n    \"takumicraft\": {\"command\": \"c\"}\r\n  }\r\n}\r\n",
         // Our name twice at the end (an older copy left behind): both go.
-        "{\n  \"mcpServers\": {\n    \"other\": 1,\n    \"takumi-anything\": 2,\n    \"takumi-anything\": 3\n  }\n}\n",
+        "{\n  \"mcpServers\": {\n    \"other\": 1,\n    \"takumicraft\": 2,\n    \"takumicraft\": 3\n  }\n}\n",
     ] {
-        let edited = parse(original, false).unwrap().remove(&["mcpServers", "takumi-anything"]).unwrap();
+        let edited = parse(original, false).unwrap().remove(&["mcpServers", "takumicraft"]).unwrap();
         let strict = parse(&edited, true).unwrap_or_else(|e| panic!("{original:?} became {edited:?}: {e}"));
-        assert_eq!(strict.get(&["mcpServers", "takumi-anything"]), None);
+        assert_eq!(strict.get(&["mcpServers", "takumicraft"]), None);
         assert!(strict.get(&["mcpServers", "other"]).is_some());
     }
     for strict in [false, true] {
@@ -28,8 +28,8 @@ fn removing_the_last_member_of_plain_json_leaves_no_trailing_comma() {
 fn trailing_comma_style_is_kept_both_ways() {
     let original = "{\n  \"servers\": {\n    \"other\": {\"command\": \"o\"}, // keep me\n  },\n}\n";
     let doc = parse(original, false).unwrap();
-    let added = doc.set(&["servers", "takumi-anything"], &json!({"command": "c"})).unwrap();
+    let added = doc.set(&["servers", "takumicraft"], &json!({"command": "c"})).unwrap();
     assert!(added.contains("\"command\": \"c\"\n    },\n  },"), "{added}");
-    let removed = parse(&added, false).unwrap().remove(&["servers", "takumi-anything"]).unwrap();
+    let removed = parse(&added, false).unwrap().remove(&["servers", "takumicraft"]).unwrap();
     assert_eq!(removed, original);
 }

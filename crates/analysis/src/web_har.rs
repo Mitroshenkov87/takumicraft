@@ -794,7 +794,7 @@ pub fn har_from_network(requests: &[Value], started: &str) -> Value {
     json!({
         "log": {
             "version": "1.2",
-            "creator": {"name": "Takumi Anything", "version": env!("CARGO_PKG_VERSION")},
+            "creator": {"name": "TakumiCraft", "version": env!("CARGO_PKG_VERSION")},
             "entries": entries,
         }
     })

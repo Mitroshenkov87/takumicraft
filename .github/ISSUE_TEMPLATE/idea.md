@@ -1,6 +1,6 @@
 ---
 name: An idea
-about: Something Takumi Anything should do, study or make
+about: Something TakumiCraft should do, study or make
 labels: idea
 ---
 

@@ -1,12 +1,12 @@
 # Contributors
 
-Takumi Anything is built by the people below and everyone in the repository's history. Anyone
+TakumiCraft is built by the people below and everyone in the repository's history. Anyone
 whose pull request is merged is a contributor.
 
 ## Before the public history (2026-10-12 to 2026-10-30)
 
-Takumi Anything was first developed in a private repository. The public history starts with a
-single commit, "Takumi Anything" (2026-10-31), that brought in that work, so it carries one
+TakumiCraft was first developed in a private repository. The public history starts with a
+single commit, "TakumiCraft" (2026-10-31), that brought in that work, so it carries one
 author. This is who did that work: 261 commits on the private `main`.
 
 **echelon** (4 commits) started the project: the first engine, 184 tools, the egui app, the CLI and the MCP

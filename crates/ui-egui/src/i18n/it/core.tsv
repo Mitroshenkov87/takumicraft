@@ -110,7 +110,7 @@ Add to a running build	Aggiungi a una costruzione in corso
 Added	Aggiunto
 Added {n} picture(s). The builder uses them from your next change.	Aggiunte {n} immagini. Il costruttore le usa dalla modifica successiva.
 Address to file offset	Da indirizzo a offset nel file
-Adds its decompiler to Deep mode. Takumi Anything can download and set it up for you.	Aggiunge il suo decompilatore alla modalità Approfondita. Takumi Anything può scaricarlo e prepararlo per te.
+Adds its decompiler to Deep mode. TakumiCraft can download and set it up for you.	Aggiunge il suo decompilatore alla modalità Approfondita. TakumiCraft può scaricarlo e prepararlo per te.
 Advanced	Avanzato
 After installing one, look for it again.	Dopo averne installato uno, cercalo di nuovo.
 Agent	Agente
@@ -250,7 +250,7 @@ Classes	Classi
 Claude Code folder (CLAUDE_CONFIG_DIR)	Cartella di Claude Code (CLAUDE_CONFIG_DIR)
 Clean room	Camera bianca
 Clean room / Deep	Camera bianca / Approfondito
-Clean room never reads the original's code, files or page source. Deep mode reads them with every tool Takumi Anything has.	La Camera bianca non legge mai il codice, i file o il sorgente della pagina dell'originale. La modalità Approfondita li legge con tutti gli strumenti di Takumi Anything.
+Clean room never reads the original's code, files or page source. Deep mode reads them with every tool TakumiCraft has.	La Camera bianca non legge mai il codice, i file o il sorgente della pagina dell'originale. La modalità Approfondita li legge con tutti gli strumenti di TakumiCraft.
 Clean room never reads the original's code, files or page source: it works from what you can see. Deep reads them with every tool, and with Ghidra when it's installed. Every finding records which was used.	La Camera bianca non legge mai il codice, i file o il sorgente della pagina dell'originale: lavora da quello che puoi vedere. Approfondito li legge con tutti gli strumenti, e con Ghidra se è installato. Ogni risultato registra quale è stato usato.
 Clean room on	Camera bianca attiva
 Clean room or Deep	Camera bianca o Approfondito
@@ -308,13 +308,13 @@ Couldn't save your settings.	Non ho potuto salvare le impostazioni.
 Couldn't start a worker thread: {e}	Non ho potuto avviare un thread di lavoro: {e}
 Couldn't start it.	Non ho potuto avviarlo.
 Coverage unknown	Copertura sconosciuta
-Takumi Anything	Takumi Anything
-Takumi Anything can't build with {engine}, so Unity is the closest match.	Takumi Anything non può costruire con {engine}, quindi Unity è la scelta più vicina.
-Takumi Anything or the computer closed while it was working. Everything so far is kept; Continue picks up where it stopped.	Takumi Anything o il computer si è chiuso mentre lavorava. Tutto quello fatto finora resta; Continua riprende da dove si era fermato.
-Takumi Anything reads its code and files with every tool it has. For your private use.	Takumi Anything legge il suo codice e i suoi file con tutti gli strumenti che ha. Per il tuo uso privato.
-Takumi Anything reads the original's code, files and page source with every tool it has, and with Ghidra when it's installed.	Takumi Anything legge il codice, i file e il sorgente della pagina dell'originale con tutti gli strumenti che ha, e con Ghidra se è installato.
-Takumi Anything report.md	Report di Takumi Anything.md
-Takumi Anything's records, checks and anything it built in app/ are deleted. Your own files in the folder stay as they are.	Le registrazioni di Takumi Anything, i controlli e tutto ciò che ha costruito in app/ vengono cancellati. I tuoi file nella cartella restano com'erano.
+TakumiCraft	TakumiCraft
+TakumiCraft can't build with {engine}, so Unity is the closest match.	TakumiCraft non può costruire con {engine}, quindi Unity è la scelta più vicina.
+TakumiCraft or the computer closed while it was working. Everything so far is kept; Continue picks up where it stopped.	TakumiCraft o il computer si è chiuso mentre lavorava. Tutto quello fatto finora resta; Continua riprende da dove si era fermato.
+TakumiCraft reads its code and files with every tool it has. For your private use.	TakumiCraft legge il suo codice e i suoi file con tutti gli strumenti che ha. Per il tuo uso privato.
+TakumiCraft reads the original's code, files and page source with every tool it has, and with Ghidra when it's installed.	TakumiCraft legge il codice, i file e il sorgente della pagina dell'originale con tutti gli strumenti che ha, e con Ghidra se è installato.
+TakumiCraft report.md	Report di TakumiCraft.md
+TakumiCraft's records, checks and anything it built in app/ are deleted. Your own files in the folder stay as they are.	Le registrazioni di TakumiCraft, i controlli e tutto ciò che ha costruito in app/ vengono cancellati. I tuoi file nella cartella restano com'erano.
 Crash dump	Dump di un crash
 Create the project	Crea il progetto
 Critical	Critico
@@ -508,7 +508,7 @@ Hide the console	Nascondi la console
 High	Alto
 Home	Inizio
 How alike a rebuild must look to the original before refining stops.	Quanto una ricostruzione deve somigliare all'originale prima che il rifinire si fermi.
-How closely may Takumi Anything look at it?	Quanto da vicino Takumi Anything può guardarlo?
+How closely may TakumiCraft look at it?	Quanto da vicino TakumiCraft può guardarlo?
 How complete is the rebuild	Quanto è completa la ricostruzione
 How do I open an app?	Come apro un'app?
 How do the window and the page talk to each other?	Come si parlano la finestra e la pagina?
@@ -568,7 +568,7 @@ Is there any readable text inside?	C'è del testo leggibile dentro?
 Is this file safe to open?	Questo file è sicuro da aprire?
 It closed straight away.	Si è chiuso subito.
 It closed straight away. It said:	Si è chiuso subito. Ha detto:
-It isn't on this computer yet. Takumi Anything can download Ghidra {version} and the Java runtime it needs (about {mb} MB), check both against their publishers' checksums, and set them up in its own folder. Nothing else on your computer changes.	Non è ancora su questo computer. Takumi Anything può scaricare Ghidra {version} e il runtime Java che gli serve (circa {mb} MB), confrontarli con le checksum dei loro editori e prepararli in una cartella sua. Nient'altro sul computer cambia.
+It isn't on this computer yet. TakumiCraft can download Ghidra {version} and the Java runtime it needs (about {mb} MB), check both against their publishers' checksums, and set them up in its own folder. Nothing else on your computer changes.	Non è ancora su questo computer. TakumiCraft può scaricare Ghidra {version} e il runtime Java che gli serve (circa {mb} MB), confrontarli con le checksum dei loro editori e prepararli in una cartella sua. Nient'altro sul computer cambia.
 It isn't on this computer yet. Install Ghidra {version} from its release page, then choose its folder.	Non è ancora su questo computer. Installa Ghidra {version} dalla sua pagina delle release, poi scegli la sua cartella.
 It's already open.	È già aperto.
 It's already open. Right-click it to open another copy.	È già aperto. Fai clic destro per aprirne un'altra copia.
@@ -613,7 +613,7 @@ Last: {what}	Ultimo: {what}
 Launch an app	Avvia un'app
 Leave a few GB for the rest of your computer.	Lascia qualche GB per il resto del computer.
 Leave a path empty to use the managed install. We never need environment variables.	Lascia un percorso vuoto per usare l'installazione gestita. Non ci servono variabili d'ambiente.
-Leave empty to use the one Takumi Anything sets up.	Lascia vuoto per usare quella che prepara Takumi Anything.
+Leave empty to use the one TakumiCraft sets up.	Lascia vuoto per usare quella che prepara TakumiCraft.
 Let a project generate assets	Lascia che un progetto generi asset
 Let's go	Andiamo
 Lets the builder make realistic 3D models and textures for games, {model} a model, with a {budget} budget per project.	Permette al costruttore di fare modelli 3D e texture realistici per i giochi, {model} a modello, con un budget di {budget} per progetto.
@@ -744,8 +744,8 @@ Not now	Non ora
 Nothing allowed yet.	Ancora nulla di consentito.
 Nothing found	Niente trovato
 Nothing inside it is read.	Dentro non si legge nulla.
-Nothing inside it is read; Takumi Anything works from what you can see. Your version gets its own art.	Dentro non si legge nulla; Takumi Anything lavora da quello che puoi vedere. La tua versione ha una grafica sua.
-Nothing inside the original is read: not its code, files or page source. Takumi Anything works from what you can see: pictures, the page as a visitor sees it, and watching it run.	Dentro l'originale non si legge nulla: né il codice, né i file, né il sorgente della pagina. Takumi Anything lavora da quello che puoi vedere: immagini, la pagina come la vede un visitatore, e l'osservazione mentre gira.
+Nothing inside it is read; TakumiCraft works from what you can see. Your version gets its own art.	Dentro non si legge nulla; TakumiCraft lavora da quello che puoi vedere. La tua versione ha una grafica sua.
+Nothing inside the original is read: not its code, files or page source. TakumiCraft works from what you can see: pictures, the page as a visitor sees it, and watching it run.	Dentro l'originale non si legge nulla: né il codice, né i file, né il sorgente della pagina. TakumiCraft lavora da quello che puoi vedere: immagini, la pagina come la vede un visitatore, e l'osservazione mentre gira.
 Nothing made yet. What you make shows up here.	Ancora niente di fatto. Quello che fai compare qui.
 Nothing matches the filter.	Niente corrisponde al filtro.
 Nothing matches.	Niente corrisponde.
@@ -868,7 +868,7 @@ Plugin command or address	Comando o indirizzo del plugin
 Plugin id	Id del plugin
 Plugin removed.	Plugin rimosso.
 Plugins	Plugin
-Plugins add tools Takumi Anything offers as its own: MCP servers (a command or an address; read their tools after adding) or WebAssembly components (a .wasm file, which can't touch your files or the network).	I plugin aggiungono strumenti che Takumi Anything offre come propri: server MCP (un comando o un indirizzo; leggi i loro strumenti dopo averli aggiunti) o componenti WebAssembly (un file .wasm, che non può toccare i tuoi file né la rete).
+Plugins add tools TakumiCraft offers as its own: MCP servers (a command or an address; read their tools after adding) or WebAssembly components (a .wasm file, which can't touch your files or the network).	I plugin aggiungono strumenti che TakumiCraft offre come propri: server MCP (un comando o un indirizzo; leggi i loro strumenti dopo averli aggiunti) o componenti WebAssembly (un file .wasm, che non può toccare i tuoi file né la rete).
 Plugins added here always ask before each call.	I plugin aggiunti qui chiedono sempre prima di ogni chiamata.
 Plugins read. Their new tools are offered from the next start.	Plugin letti. I loro strumenti nuovi sono disponibili dal prossimo avvio.
 Preserving software that's no longer supported.	Conservare software che non è più supportato.
@@ -1038,7 +1038,7 @@ Sign in and add the Unity Editor	Accedi e aggiungi Unity Editor
 Sign in and install Unreal Engine	Accedi e installa Unreal Engine
 Simple	Semplice
 Simple: say what you want and it's handled for you. Advanced: every tool, the evidence and the logs.	Semplice: di' cosa vuoi e viene fatto per te. Avanzato: ogni strumento, le prove e i registri.
-Since Takumi Anything opened.	Da quando Takumi Anything è stato aperto.
+Since TakumiCraft opened.	Da quando TakumiCraft è stato aperto.
 Size	Dimensione
 Skip setup	Salta la configurazione
 Smart contract interface	Interfaccia dello smart contract
@@ -1095,14 +1095,14 @@ Take files out of an Unreal pak	Estrai file da un pak Unreal
 Take out packed files	Estrai i file impacchettati
 Target	Obiettivo
 Targets	Obiettivi
-That folder already has {names}, where Takumi Anything keeps its own files. Pick another folder, or move those out first.	In quella cartella ci sono già {names}, dove Takumi Anything tiene i suoi file. Scegli un'altra cartella, oppure spostali prima.
+That folder already has {names}, where TakumiCraft keeps its own files. Pick another folder, or move those out first.	In quella cartella ci sono già {names}, dove TakumiCraft tiene i suoi file. Scegli un'altra cartella, oppure spostali prima.
 That folder is already a project, so it's open now.	Quella cartella è già un progetto, quindi ora è aperta.
 The Rust toolchain (rustup.rs).	La toolchain Rust (rustup.rs).
 The builder answers its own questions and says what it chose ("I decided: …"), so you can change it.	Il costruttore risponde da solo alle sue domande e dice cosa ha scelto («Ho deciso: …»), così puoi cambiarlo.
 The builder makes the game's 3D models and textures from descriptions of original designs, paid from your fal.ai account. Models are low-poly so the game runs fast. A textured model costs {model} and a picture {picture}. Each project has a {budget} budget, and you're asked before it goes over. The key is kept in your system keychain.	Il costruttore fa i modelli 3D e le texture del gioco da descrizioni di progetti originali, pagati dal tuo account fal.ai. I modelli sono low-poly così il gioco resta veloce. Un modello con texture costa {model} e un'immagine {picture}. Ogni progetto ha un budget di {budget}, e ti viene chiesto prima di superarlo. La chiave resta nel portachiavi di sistema.
 The builder reads them (code, notes, pictures) and builds the app in a new app folder beside them. Your files stay as they are.	Il costruttore li legge (codice, note, immagini) e costruisce l'app in una cartella app nuova accanto a loro. I tuoi file restano com'erano.
 The builder will decide its questions and tell you what it chose.	Il costruttore deciderà le sue domande e ti dirà cosa ha scelto.
-The builder works on these files directly and keeps what works. Takumi Anything adds a few records of its own beside them.	Il costruttore lavora direttamente su questi file e tiene ciò che funziona. Takumi Anything aggiunge accanto qualche registrazione sua.
+The builder works on these files directly and keeps what works. TakumiCraft adds a few records of its own beside them.	Il costruttore lavora direttamente su questi file e tiene ciò che funziona. TakumiCraft aggiunge accanto qualche registrazione sua.
 The builder's questions	Le domande del costruttore
 The builder's questions come to you as cards, and it waits for your answer.	Le domande del costruttore ti arrivano come schede, e lui aspetta la tua risposta.
 The builder's questions will come to you.	Le domande del costruttore arriveranno a te.
@@ -1216,7 +1216,7 @@ What a program exports	Cosa esporta un programma
 What a program imports	Cosa importa un programma
 What are its main parts?	Quali sono le sue parti principali?
 What brings you here?	Cosa ti porta qui?
-What can Takumi Anything do?	Cosa può fare Takumi Anything?
+What can TakumiCraft do?	Cosa può fare TakumiCraft?
 What data was sent?	Quali dati sono stati inviati?
 What do you want to look inside?	Dentro cosa vuoi guardare?
 What do you want to make?	Cosa vuoi fare?
@@ -1271,7 +1271,7 @@ Why we ask	Perché lo chiediamo
 Window / focus info	Informazioni su finestra e fuoco
 Windows resources	Risorse di Windows
 Wireshark tools check	Controllo degli strumenti Wireshark
-Without it, Deep mode uses Takumi Anything's own decompiler, which is rougher.	Senza, la modalità Approfondita usa il decompilatore di Takumi Anything, che è più grezzo.
+Without it, Deep mode uses TakumiCraft's own decompiler, which is rougher.	Senza, la modalità Approfondita usa il decompilatore di TakumiCraft, che è più grezzo.
 Work out a copy's size	Calcola lo spazio di una copia
 Work out what an installed app is built on	Capisci su cosa è costruita un'app installata
 Workbench	Banco di lavoro
@@ -1431,12 +1431,12 @@ View	Vista
 Window	Finestra
 Help	Aiuto
 Command palette	Tavolozza dei comandi
-Takumi Anything on GitHub	Takumi Anything su GitHub
+TakumiCraft on GitHub	TakumiCraft su GitHub
 Report a problem…	Segnala un problema…
-Quit Takumi Anything	Esci da Takumi Anything
-About Takumi Anything	Informazioni su Takumi Anything
+Quit TakumiCraft	Esci da TakumiCraft
+About TakumiCraft	Informazioni su TakumiCraft
 Services	Servizi
-Hide Takumi Anything	Nascondi Takumi Anything
+Hide TakumiCraft	Nascondi TakumiCraft
 Hide others	Nascondi le altre
 Show all	Mostra tutto
 Close window	Chiudi la finestra
@@ -1595,12 +1595,12 @@ llama.cpp is installed.	llama.cpp è installato.
 {tier} GB tier · {size} GB file · about {vram} GB of video memory with a 32k context · {license}	Fascia {tier} GB · file da {size} GB · circa {vram} GB di memoria video con contesto 32k · {license}
 Engine	Motore
 Status	Stato
-llama.cpp's server. Takumi Anything downloads the official build and checks it against its published checksum.	Il server di llama.cpp. Takumi Anything scarica la build ufficiale e la verifica con il checksum pubblicato.
+llama.cpp's server. TakumiCraft downloads the official build and checks it against its published checksum.	Il server di llama.cpp. TakumiCraft scarica la build ufficiale e la verifica con il checksum pubblicato.
 Starting it adds it to your AIs as Local: and the model's name.	Avviandolo si aggiunge alle tue IA come Local: e il nome del modello.
 Refusals removed. Quick and light: fine for small pages, weak on long builds.	Rifiuti rimossi. Veloce e leggero: va bene per pagine piccole, debole sulle costruzioni lunghe.
 Refusals removed. Calls tools; modest on long builds.	Rifiuti rimossi. Usa gli strumenti; modesto sulle costruzioni lunghe.
 Refusals removed. Strong tool use; fits a 16 GB card with a 32k context.	Rifiuti rimossi. Ottimo uso degli strumenti; sta in una scheda da 16 GB con contesto 32k.
-Refusals removed. A strong coder. On a 16 GB card Takumi Anything keeps some of its experts in system memory.	Rifiuti rimossi. Un ottimo programmatore. Su una scheda da 16 GB Takumi Anything tiene alcuni esperti nella memoria di sistema.
+Refusals removed. A strong coder. On a 16 GB card TakumiCraft keeps some of its experts in system memory.	Rifiuti rimossi. Un ottimo programmatore. Su una scheda da 16 GB TakumiCraft tiene alcuni esperti nella memoria di sistema.
 Refusals removed. The strongest here; needs a 32 GB card.	Rifiuti rimossi. Il più forte qui; serve una scheda da 32 GB.
 Recommended for 8 GB: strong tool use and agentic coding for its size. Also a strong option on 16 GB with long context.	Consigliato per 8 GB: ottimo uso degli strumenti e programmazione agentica per la sua taglia. Anche una buona scelta su 16 GB con contesto lungo.
 Calls tools; modest on long builds.	Usa gli strumenti; modesto sulle costruzioni lunghe.
@@ -1611,7 +1611,7 @@ Install the engine first.	Installa prima il motore.
 Local AI	IA locale
 Install the engine	Installa il motore
 llama.cpp, the official build	llama.cpp, la build ufficiale
-Takumi Anything installs its llama.cpp engine only on Windows (x64) so far.	Per ora Takumi Anything installa il suo motore llama.cpp solo su Windows (x64).
+TakumiCraft installs its llama.cpp engine only on Windows (x64) so far.	Per ora TakumiCraft installa il suo motore llama.cpp solo su Windows (x64).
 A .gguf file you have. It stays where it is.	Un file .gguf che hai già. Resta dov'è.
 Download another model	Scarica un altro modello
 Or download one	Oppure scaricane uno
@@ -1625,14 +1625,14 @@ Recommended	Consigliato
 A reverse-engineering toolkit for the builder: native programs through Ghidra, JavaScript and web bundles, archives and more.	Un kit di reverse engineering per il costruttore: programmi nativi tramite Ghidra, JavaScript e bundle web, archivi e altro.
 REA {version} on its own Node.js, with Ghidra when it's installed.	REA {version} sul suo Node.js, con Ghidra quando è installato.
 Reinstall	Reinstalla
-A REA plugin set up by hand is here. Installing replaces it with Takumi Anything's own copy.	C'è un plugin REA configurato a mano. L'installazione lo sostituisce con la copia di Takumi Anything.
+A REA plugin set up by hand is here. Installing replaces it with TakumiCraft's own copy.	C'è un plugin REA configurato a mano. L'installazione lo sostituisce con la copia di TakumiCraft.
 Downloads Node.js and REA (about 80 MB), and Ghidra with its Java if they're missing. Each file is checked against its published checksum.	Scarica Node.js e REA (circa 80 MB), e Ghidra con il suo Java se mancano. Ogni file è verificato con il checksum pubblicato.
 Install REA	Installa REA
 Installing REA	Installazione di REA
 REA is installed. Reading its tools…	REA è installato. Lettura dei suoi strumenti…
 Based on Craft Anything 0.8.0 (commit {commit}).	Basato su Craft Anything 0.8.0 (commit {commit}).
-Takumi Anything is a fork of Craft Anything, made with AI agents. It studies a program, a site or a device and builds a working version of it, the same way, with these additions:	Takumi Anything è un fork di Craft Anything realizzato con agenti IA. Studia un programma, un sito o un dispositivo e ne costruisce una versione funzionante, allo stesso modo. In più:
-Local models: run a GGUF model on this computer with Takumi Anything's own llama.cpp, on the Local AI tab.	Modelli locali: esegui un modello GGUF su questo computer con il llama.cpp di Takumi Anything, nella scheda IA locale.
+TakumiCraft is a fork of Craft Anything, made with AI agents. It studies a program, a site or a device and builds a working version of it, the same way, with these additions:	TakumiCraft è un fork di Craft Anything realizzato con agenti IA. Studia un programma, un sito o un dispositivo e ne costruisce una versione funzionante, allo stesso modo. In più:
+Local models: run a GGUF model on this computer with TakumiCraft's own llama.cpp, on the Local AI tab.	Modelli locali: esegui un modello GGUF su questo computer con il llama.cpp di TakumiCraft, nella scheda IA locale.
 REA: a reverse-engineering toolkit installed as a plugin with one button.	REA: un kit di reverse engineering installato come plugin con un solo pulsante.
 Ghidra 12.2 with Java 25 for Deep mode.	Ghidra 12.2 con Java 25 per la modalità Approfondito.
 Self-repair fixes found while repairing a broken install.	Correzioni di auto-riparazione trovate riparando un'installazione guasta.

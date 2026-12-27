@@ -530,9 +530,9 @@ fn ssh_run(host: &str, line: &str, timeout: std::time::Duration, stop: Option<&C
 /// `command -v` only promises a nonzero status for a missing program: 127 is the shell's own "not
 /// found", which [`crate::ssh::diagnose`] turns into how to install it or put it on the PATH.
 /// It prints where the helper is, which [`remote_cli_path`] reads.
-pub(super) const REMOTE_CHECK_LINE: &str = "command -v takumi-anything-cli || exit 127";
+pub(super) const REMOTE_CHECK_LINE: &str = "command -v takumicraft-cli || exit 127";
 
-/// Where `takumi-anything-cli` is on `host`, as an absolute path: an agent starts the tool
+/// Where `takumicraft-cli` is on `host`, as an absolute path: an agent starts the tool
 /// server with its own PATH, which may differ from the one ssh gave the check. None: the host
 /// didn't say, so the bare name stays.
 pub(super) fn remote_cli_path(host: &str) -> Option<String> {
@@ -552,10 +552,10 @@ mod remote_path_tests {
 
     #[test]
     fn only_an_absolute_path_is_taken_as_the_helper_location() {
-        assert_eq!(absolute_path_line("/home/a/.cargo/bin/takumi-anything-cli\n").as_deref(), Some("/home/a/.cargo/bin/takumi-anything-cli"));
-        assert_eq!(absolute_path_line("\n  /opt/ca/takumi-anything-cli  \n").as_deref(), Some("/opt/ca/takumi-anything-cli"));
-        assert_eq!(absolute_path_line("takumi-anything-cli"), None);
-        assert_eq!(absolute_path_line("alias takumi-anything-cli='x'"), None);
+        assert_eq!(absolute_path_line("/home/a/.cargo/bin/takumicraft-cli\n").as_deref(), Some("/home/a/.cargo/bin/takumicraft-cli"));
+        assert_eq!(absolute_path_line("\n  /opt/ca/takumicraft-cli  \n").as_deref(), Some("/opt/ca/takumicraft-cli"));
+        assert_eq!(absolute_path_line("takumicraft-cli"), None);
+        assert_eq!(absolute_path_line("alias takumicraft-cli='x'"), None);
         assert_eq!(absolute_path_line(""), None);
     }
 }
@@ -572,8 +572,8 @@ fn remote_check(host: &str, stop: Option<&CancelToken>) -> Result<(), ToolError>
 
 /// Map the remote failure onto the fix, reusing the ssh failure wording other remote runs use.
 pub(super) fn remote_failure(host: &str, out: &craft_anything_platform::Output) -> ToolError {
-    if let Some(failure) = crate::ssh::diagnose(host, "takumi-anything-cli", crate::ssh::is_git_server(host), out.code, out.stderr_end_text().as_str()) {
-        return ToolError::new(ErrorCode::EngineMissing, format!("Takumi Anything can't set up its tools on {host}: {}.", failure.what))
+    if let Some(failure) = crate::ssh::diagnose(host, "takumicraft-cli", crate::ssh::is_git_server(host), out.code, out.stderr_end_text().as_str()) {
+        return ToolError::new(ErrorCode::EngineMissing, format!("TakumiCraft can't set up its tools on {host}: {}.", failure.what))
             .with_remediation(failure.fix);
     }
     let end = out.end_text();
@@ -581,9 +581,9 @@ pub(super) fn remote_failure(host: &str, out: &craft_anything_platform::Output) 
     let n = trimmed.chars().count();
     let snippet: String = trimmed.chars().skip(n.saturating_sub(200)).collect();
     let exit = out.code.map_or_else(|| "it was stopped".to_string(), |code| format!("exit {code}"));
-    ToolError::new(ErrorCode::EngineMissing, format!("Takumi Anything couldn't set up its tools on {host}: ssh didn't come back as expected ({exit})."))
+    ToolError::new(ErrorCode::EngineMissing, format!("TakumiCraft couldn't set up its tools on {host}: ssh didn't come back as expected ({exit})."))
         .with_remediation(if snippet.is_empty() {
-            "Check that takumi-anything-cli is on the PATH this ssh session uses, and that the host lets you run programs over ssh.".to_string()
+            "Check that takumicraft-cli is on the PATH this ssh session uses, and that the host lets you run programs over ssh.".to_string()
         } else {
             format!("ssh said: {snippet}")
         })

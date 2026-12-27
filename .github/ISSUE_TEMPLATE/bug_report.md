@@ -11,6 +11,6 @@ labels: bug
 
 **What happened:** <!-- and what you expected instead -->
 
-**Version and system:** <!-- `takumi-anything-cli --version`, and Windows / macOS / Linux -->
+**Version and system:** <!-- `takumicraft-cli --version`, and Windows / macOS / Linux -->
 
-**Output:** <!-- `takumi-anything-cli doctor`, and the error or the project's last lines -->
+**Output:** <!-- `takumicraft-cli doctor`, and the error or the project's last lines -->

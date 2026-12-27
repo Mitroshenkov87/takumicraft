@@ -66,7 +66,7 @@ mod tests {
     use super::*;
 
     fn args(builder: bool, options: &BackendOptions) -> Vec<String> {
-        let mcp = McpCommand { command: "takumi-anything-cli".into(), args: vec!["mcp".into()], notes: None };
+        let mcp = McpCommand { command: "takumicraft-cli".into(), args: vec!["mcp".into()], notes: None };
         Maki.args(&ArgsCx {
             options,
             prompt: "make a game",

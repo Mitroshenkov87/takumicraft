@@ -17,9 +17,9 @@ function Get-NightlyArchiveSpec([string] $Version, [string] $Arch) {
   return @{
     Archive = "craft-anything-$Version-windows-x86_64-nightly.zip"
     UnsignedArchive = "craft-anything-$Version-windows-x86_64-nightly.unsigned.zip"
-    Executables = @('takumi-anything.exe')
+    Executables = @('takumicraft.exe')
     Channel = 'nightly-v1'
-    AppId = 'io.github.mitroshenkov87.takumi-anything.nightly-v1'
+    AppId = 'io.github.mitroshenkov87.takumicraft.nightly-v1'
   }
 }
 
@@ -43,7 +43,7 @@ function Get-NightlySourceState([string] $RepositoryRoot) {
 }
 
 function Assert-NightlyFlavor([string] $ProductName, [string] $VersionOutput, [string] $ExpectedVersion) {
-  if ($ProductName -ne 'TakumiAnything Nightly' -or $VersionOutput -cne "TakumiAnything $ExpectedVersion (nightly-v1)") {
+  if ($ProductName -ne 'TakumiCraft Nightly' -or $VersionOutput -cne "TakumiCraft $ExpectedVersion (nightly-v1)") {
     throw 'the executable is not the compiled nightly-v1 flavor'
   }
 }
@@ -82,7 +82,7 @@ try {
   $env:CRAFT_ANYTHING_BUILD_CHANNEL = 'nightly-v1'
   $env:CRAFT_ANYTHING_REQUIRE_WINRES = '1'
   $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
-  cargo build --release --locked -p takumi-anything --target $Target --target-dir $TargetDir
+  cargo build --release --locked -p takumicraft --target $Target --target-dir $TargetDir
   if ($LASTEXITCODE -ne 0) { throw "nightly cargo build failed: $LASTEXITCODE" }
 } finally {
   $env:CRAFT_ANYTHING_BUILD_CHANNEL = $oldChannel
@@ -90,7 +90,7 @@ try {
 $Source = Get-NightlySourceState $Root
 try { Assert-NightlySource $Version $env:CRAFT_ANYTHING_BUILD_SHA $env:CRAFT_ANYTHING_BUILD_DATE $Source.Head $Source.Status }
 catch { throw "source changed during the build: $_" }
-$Exe = Join-Path $TargetDir "$Target\release\takumi-anything.exe"
+$Exe = Join-Path $TargetDir "$Target\release\takumicraft.exe"
 $pe = [System.IO.File]::ReadAllBytes($Exe)
 if ($pe.Length -lt 64) { throw 'truncated nightly PE executable' }
 $offset = [BitConverter]::ToInt32($pe, 0x3C)
@@ -101,14 +101,14 @@ if ([BitConverter]::ToUInt16($pe, $offset + 4) -ne 0x8664 -or [BitConverter]::To
 $VersionInfo = (Get-Item -LiteralPath $Exe).VersionInfo
 $ProductName = $VersionInfo.ProductName
 if ($VersionInfo.ProductVersion -cne $Version) { throw 'nightly PE ProductVersion differs from the feed identity' }
-if ($ProductName -ne 'TakumiAnything Nightly') { throw 'nightly executable is missing the embedded build flavor' }
+if ($ProductName -ne 'TakumiCraft Nightly') { throw 'nightly executable is missing the embedded build flavor' }
 $VersionOutput = (& $Exe --version | Out-String).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'nightly --version query failed' }
 Assert-NightlyFlavor $ProductName $VersionOutput $Version
 $Stage = Join-Path $TargetDir 'windows-package\nightly-v1-x86_64'
 if (Test-Path -LiteralPath $Stage) { Remove-Item -LiteralPath $Stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $Stage | Out-Null
-Copy-Item -LiteralPath $Exe -Destination (Join-Path $Stage 'takumi-anything.exe')
+Copy-Item -LiteralPath $Exe -Destination (Join-Path $Stage 'takumicraft.exe')
 Copy-NightlyNotices $Root $env:CRAFT_FONTS_DIR $Stage
 if ((Get-ChildItem -LiteralPath $Stage -Filter '*.exe').Count -ne 1 -or (Test-Path (Join-Path $Stage 'portable.txt'))) {
   throw 'nightly stage contains an unexpected executable or portable fallback marker'
@@ -120,7 +120,7 @@ Compress-Archive -Path (Join-Path $Stage '*') -DestinationPath $Zip
 $Archive = [System.IO.Compression.ZipFile]::OpenRead($Zip)
 try {
   $Names = @($Archive.Entries | ForEach-Object { $_.FullName })
-  if ('takumi-anything.exe' -notin $Names -or 'takumi-anything-cli.exe' -in $Names -or 'portable.txt' -in $Names) {
+  if ('takumicraft.exe' -notin $Names -or 'takumicraft-cli.exe' -in $Names -or 'portable.txt' -in $Names) {
     throw 'nightly ZIP payload violates the GUI-only profile contract'
   }
 } finally { $Archive.Dispose() }

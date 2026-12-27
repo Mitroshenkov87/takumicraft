@@ -15,7 +15,7 @@
   timestamp server, ...). Optional overrides: WINDOWS_TIMESTAMP_URL, SIGNTOOL (path to signtool.exe).
 
 .EXAMPLE
-  pwsh packaging/windows/sign.ps1 dist/takumi-anything.exe dist/takumi-anything.msi
+  pwsh packaging/windows/sign.ps1 dist/takumicraft.exe dist/takumicraft.msi
 #>
 param(
   [Parameter(Position = 0, ValueFromRemainingArguments = $true)]
@@ -76,7 +76,7 @@ if (-not $haveCert -and -not $haveAzure) {
 }
 
 $script:SignTool = Find-SignTool
-$common = @('sign', '/v', '/fd', 'SHA256', '/td', 'SHA256', '/d', 'Takumi Anything', '/du', 'https://github.com/Mitroshenkov87/takumi-anything')
+$common = @('sign', '/v', '/fd', 'SHA256', '/td', 'SHA256', '/d', 'TakumiCraft', '/du', 'https://github.com/Mitroshenkov87/takumicraft')
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "craft-anything-sign-$PID"
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 

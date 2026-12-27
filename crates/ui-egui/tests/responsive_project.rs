@@ -1,4 +1,4 @@
-//! The project screen's side panel stays inside its column in a long language (#takumi-anything layout).
+//! The project screen's side panel stays inside its column in a long language (#takumicraft layout).
 //! Optional evidence: OSC_LAYOUT_SHOTS=<dir> cargo test -p craft-anything-ui-egui --test responsive_project
 
 use craft_anything_engine::Mode;

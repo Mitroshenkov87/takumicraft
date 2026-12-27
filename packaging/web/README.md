@@ -1,4 +1,4 @@
-# Hosting Takumi Anything for the web
+# Hosting TakumiCraft for the web
 
 `craft-anything-web-<version>.zip` (from the GitHub release, or `packaging/web/package.sh`) holds a
 static site in `craft-anything-web-<version>/`:
@@ -40,7 +40,7 @@ refuses.
 - **Content-Type sniffing:** send `X-Content-Type-Options: nosniff` on all responses. This stops
   browsers from guessing a file's type and ensures `.wasm` and `.js` are only executed under their
   declared MIME types. The `_headers` and `.htaccess` files already set it.
-- **No special isolation headers:** Takumi Anything doesn't use `SharedArrayBuffer`, so it doesn't
+- **No special isolation headers:** TakumiCraft doesn't use `SharedArrayBuffer`, so it doesn't
   need `Cross-Origin-Opener-Policy` or `Cross-Origin-Embedder-Policy`. If your site already sends
   COEP `require-corp`, also send `Cross-Origin-Resource-Policy: same-origin` (or `cross-origin`
   when the files live on a CDN) on the app's files.
@@ -48,7 +48,7 @@ refuses.
 nginx example:
 
 ```nginx
-location /takumi-anything/ {
+location /takumicraft/ {
     types { application/wasm wasm; text/javascript js; text/html html; }
     gzip on;
     gzip_types application/wasm text/javascript text/html;
@@ -63,8 +63,8 @@ Local test: `python3 -m http.server 8767` inside the folder, then open http://lo
 
 ```html
 <iframe
-  src="https://example.com/takumi-anything/"
-  title="Takumi Anything"
+  src="https://example.com/takumicraft/"
+  title="TakumiCraft"
   style="width: 100%; height: 720px; border: 0;"
   allow="fullscreen; clipboard-read; clipboard-write"
   allowfullscreen>
@@ -79,7 +79,7 @@ Local test: `python3 -m http.server 8767` inside the folder, then open http://lo
 
 ## Renderer
 
-Takumi Anything renders with wgpu: **WebGPU** when the browser has it, otherwise **WebGL2**.
+TakumiCraft renders with wgpu: **WebGPU** when the browser has it, otherwise **WebGL2**.
 
 ## Smoke test (headless Chrome)
 

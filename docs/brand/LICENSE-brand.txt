@@ -1,6 +1,6 @@
-Takumi Anything brand assets in this directory
+TakumiCraft brand assets in this directory
 
-docs/brand/takumi-anything-wordmark.svg is original work for the Takumi Anything fork
+docs/brand/takumicraft-wordmark.svg is original work for the TakumiCraft fork
 (Aleksandr Mitroshenkov, 2026). You may use it with this repository under the same
 terms as the project (MIT OR Apache-2.0).
 

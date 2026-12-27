@@ -8368,7 +8368,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "takumi-anything"
+name = "takumicraft"
 version = "0.8.0"
 dependencies = [
  "craft-anything-ai",
@@ -8385,7 +8385,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "takumi-anything-cli"
+name = "takumicraft-cli"
 version = "0.8.0"
 dependencies = [
  "clap",

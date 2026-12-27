@@ -7,7 +7,7 @@ version = "0.8.0"
 edition = "2024"
 license-file = "LICENSE"
 rust-version = "1.97"
-repository = "https://github.com/Mitroshenkov87/takumi-anything"
+repository = "https://github.com/Mitroshenkov87/takumicraft"
 
 [workspace.dependencies]
 craft-evm = { git = "https://github.com/storytold/craft-libs", rev = "763a806e44bc8f215d7fdd1e079a8f637abfb678" }
@@ -136,7 +136,7 @@ debug = false
 strip = true
 panic = "abort"
 
-# wgpu-hal with a Metal shader-language probe (Takumi Anything #742; upstream wgpu #10687).
+# wgpu-hal with a Metal shader-language probe (TakumiCraft #742; upstream wgpu #10687).
 # Remove this once the upstream wgpu release picks a Metal version the compiler accepts. See vendor/wgpu-hal/CRAFT_ANYTHING.md.
 [patch.crates-io]
 wgpu-hal = { path = "vendor/wgpu-hal" }

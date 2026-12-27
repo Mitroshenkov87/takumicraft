@@ -1,6 +1,6 @@
 [package]
 name = "craft-anything-mcp"
-description = "The Takumi Anything MCP server"
+description = "The TakumiCraft MCP server"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

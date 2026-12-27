@@ -28,7 +28,7 @@ fn fixture() -> Fx {
     std::fs::create_dir_all(home.join(".hermes")).unwrap();
     std::fs::write(home.join(".hermes/config.yaml"), HERMES).unwrap();
     std::fs::create_dir_all(home.join(".cursor")).unwrap(); // detected, no config yet
-    let cli = home.join("bin").join("takumi-anything-cli");
+    let cli = home.join("bin").join("takumicraft-cli");
     std::fs::create_dir_all(cli.parent().unwrap()).unwrap();
     std::fs::write(&cli, "#!/bin/sh\n").unwrap();
     Fx { _dir: dir, host, cli }
@@ -80,11 +80,11 @@ fn full_setup_preserves_comments_backs_up_and_is_idempotent() {
     assert!(hermes.contains("# friend") && hermes.contains("enabled: true"));
     assert!(h.join(".cursor/mcp.json").exists());
     // backups hold the originals; created files get none
-    assert_eq!(read(h.join(".grok/config.toml.takumi-anything.backup")), GROK);
-    assert!(!h.join(".cursor/mcp.json.takumi-anything.backup").exists());
+    assert_eq!(read(h.join(".grok/config.toml.takumicraft.backup")), GROK);
+    assert!(!h.join(".cursor/mcp.json.takumicraft.backup").exists());
     // skill landed in the shared folder and Hermes's own
-    assert!(h.join(".agents/skills/takumi-anything/SKILL.md").exists());
-    assert!(h.join(".hermes/skills/takumi-anything/SKILL.md").exists());
+    assert!(h.join(".agents/skills/takumicraft/SKILL.md").exists());
+    assert!(h.join(".hermes/skills/takumicraft/SKILL.md").exists());
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
@@ -101,10 +101,10 @@ fn full_setup_preserves_comments_backs_up_and_is_idempotent() {
 
     // A new command updates; the first backup is never overwritten.
     let mut moved = req(&fx, &["grok_build"]);
-    moved.command = vec!["/opt/new/takumi-anything-cli".into(), "mcp".into()];
+    moved.command = vec!["/opt/new/takumicraft-cli".into(), "mcp".into()];
     let r = apply(&plan(&fx.host, &moved).unwrap());
     assert_eq!(r.status, "configured");
-    assert_eq!(read(h.join(".grok/config.toml.takumi-anything.backup")), GROK);
+    assert_eq!(read(h.join(".grok/config.toml.takumicraft.backup")), GROK);
 
     // Doctor sees the aligned registrations and the stale one.
     let rep = doctor(&fx.host, &DoctorRequest { cli_path: Some(fx.cli.clone()), self_test: false, engines: false, ..Default::default() });
@@ -117,12 +117,12 @@ fn full_setup_preserves_comments_backs_up_and_is_idempotent() {
     let u = uninstall(&fx.host);
     assert_eq!(u.status, "removed", "{u:?}");
     let gemini = read(h.join(".gemini/settings.json"));
-    assert!(gemini.contains("// theirs") && gemini.contains("other-server") && !gemini.contains("takumi-anything-cli"));
+    assert!(gemini.contains("// theirs") && gemini.contains("other-server") && !gemini.contains("takumicraft-cli"));
     let grok = read(h.join(".grok/config.toml"));
-    assert!(grok.contains("# theirs") && !grok.contains("takumi-anything-cli"));
+    assert!(grok.contains("# theirs") && !grok.contains("takumicraft-cli"));
     let hermes = read(h.join(".hermes/config.yaml"));
     assert_eq!(hermes, HERMES);
-    assert!(!h.join(".agents/skills/takumi-anything/SKILL.md").exists());
+    assert!(!h.join(".agents/skills/takumicraft/SKILL.md").exists());
     assert_eq!(uninstall(&fx.host).status, "nothing_to_remove");
 }
 
@@ -140,7 +140,7 @@ fn malformed_config_blocks_plan_and_uninstall() {
     assert_eq!(read(h.join(".gemini/settings.json")), GEMINI);
     let u = uninstall(&fx.host);
     assert_eq!(u.status, "blocked");
-    assert!(read(h.join(".cursor/mcp.json")).contains("takumi-anything-cli"));
+    assert!(read(h.join(".cursor/mcp.json")).contains("takumicraft-cli"));
 }
 
 /// #238: Pi's folder exists but its mcp.json doesn't yet; setup creates it. An empty file is
@@ -154,7 +154,7 @@ fn pi_config_is_created_when_missing() {
     assert!(!p.blocked, "{p:?}");
     assert_eq!(apply(&p).status, "configured");
     let v: serde_json::Value = serde_json::from_str(&read(&pi)).unwrap();
-    assert_eq!(v["mcpServers"]["takumi-anything"]["args"][0], "mcp");
+    assert_eq!(v["mcpServers"]["takumicraft"]["args"][0], "mcp");
     std::fs::write(&pi, "").unwrap();
     assert!(plan(&fx.host, &req(&fx, &["pi"])).unwrap().blocked);
 }
@@ -172,7 +172,7 @@ fn strict_json_client_rejects_comments() {
     assert!(!p.blocked);
     assert_eq!(apply(&p).status, "configured");
     let v: serde_json::Value = serde_json::from_str(&read(&pi)).unwrap();
-    assert_eq!(v["mcpServers"]["takumi-anything"]["type"], "stdio");
+    assert_eq!(v["mcpServers"]["takumicraft"]["type"], "stdio");
 }
 
 #[test]
@@ -229,12 +229,12 @@ fn setup_and_uninstall_write_through_linked_configs() {
     assert_eq!(r.status, "configured", "{r:?}");
     for (link, target) in &links {
         assert!(is_link(link), "{}", link.display());
-        assert!(read(target).contains("takumi-anything"), "{}", target.display());
+        assert!(read(target).contains("takumicraft"), "{}", target.display());
     }
     uninstall(&fx.host);
     for (link, target) in &links {
         assert!(is_link(link), "{}", link.display());
-        assert!(!read(target).contains("takumi-anything-cli"), "{}", target.display());
+        assert!(!read(target).contains("takumicraft-cli"), "{}", target.display());
     }
 }
 
@@ -271,8 +271,8 @@ fn two_apps_linked_to_one_config_are_both_set_up() {
     let r = apply(&plan(&fx.host, &req(&fx, &["gemini_cli", "cursor"])).unwrap());
     assert_eq!(r.status, "configured", "{r:?}");
     assert!(is_link(&first) && is_link(&second));
-    assert!(read(&shared).contains("takumi-anything-cli"));
-    assert_eq!(read(h.join(".cursor/mcp.json.takumi-anything.backup")), GEMINI);
+    assert!(read(&shared).contains("takumicraft-cli"));
+    assert_eq!(read(h.join(".cursor/mcp.json.takumicraft.backup")), GEMINI);
 }
 
 #[test]
@@ -302,7 +302,7 @@ fn unknown_client_and_manual_client() {
 fn foreign_entry_with_our_name_is_replaced_but_not_uninstalled() {
     let fx = fixture();
     let cursor = fx.host.home.join(".cursor/mcp.json");
-    std::fs::write(&cursor, "{\"mcpServers\": {\"takumi-anything\": {\"command\": \"npx\", \"args\": [\"something\"]}}}").unwrap();
+    std::fs::write(&cursor, "{\"mcpServers\": {\"takumicraft\": {\"command\": \"npx\", \"args\": [\"something\"]}}}").unwrap();
     assert_eq!(uninstall(&fx.host).status, "nothing_to_remove");
     let p = plan(&fx.host, &req(&fx, &["cursor"])).unwrap();
     assert!(p.actions[0].reason.as_deref().unwrap_or_default().contains("replaced"));
@@ -319,7 +319,7 @@ fn setup_and_doctor_keep_the_arguments_added_after_mcp() {
     let ours: Vec<Client> = clients(&fx.host).into_iter().filter(|c| ids.contains(&c.id)).collect();
     assert_eq!(ours.len(), ids.len());
     let added = ["mcp", "--restricted", "--inbox", "/in box"].map(String::from);
-    let old: Vec<String> = [vec!["/old/takumi-anything-cli".to_string()], added.to_vec()].concat();
+    let old: Vec<String> = [vec!["/old/takumicraft-cli".to_string()], added.to_vec()].concat();
     for c in &ours {
         let text = std::fs::read_to_string(&c.config).unwrap_or_default();
         std::fs::write(&c.config, config::set_entry(c, &text, &c.desired_entry(&old)).unwrap()).unwrap();
@@ -349,14 +349,14 @@ fn setup_and_doctor_keep_the_arguments_added_after_mcp() {
 /// there, as they wrote it: losing `env` can turn restricted mode off.
 #[test]
 fn setup_keeps_the_settings_a_person_added_to_our_entry() {
-    let gemini = r#"{"mcpServers": {"takumi-anything": {
-  "command": "/old/takumi-anything-cli", // moved
+    let gemini = r#"{"mcpServers": {"takumicraft": {
+  "command": "/old/takumicraft-cli", // moved
   "args": ["mcp"],
   "env": {"CRAFT_ANYTHING_MCP_RESTRICTED": "1"} /* mine */
 }}}
 "#;
-    let grok = "[mcp_servers.takumi-anything]\ncommand = \"/old/takumi-anything-cli\" # moved\nargs = [\"mcp\"]\nstartup_timeout_sec = 30\n\n[mcp_servers.takumi-anything.env] # mine\nCRAFT_ANYTHING_MCP_RESTRICTED = \"1\"\n";
-    let hermes = "mcp_servers:\n  takumi-anything: # ours\n    command: /old/takumi-anything-cli # moved\n    args:\n    - mcp\n    resources: no\n    env: # mine\n      CRAFT_ANYTHING_MCP_RESTRICTED: '1'\n    enabled: true\n  other:\n    command: other-server\n";
+    let grok = "[mcp_servers.takumicraft]\ncommand = \"/old/takumicraft-cli\" # moved\nargs = [\"mcp\"]\nstartup_timeout_sec = 30\n\n[mcp_servers.takumicraft.env] # mine\nCRAFT_ANYTHING_MCP_RESTRICTED = \"1\"\n";
+    let hermes = "mcp_servers:\n  takumicraft: # ours\n    command: /old/takumicraft-cli # moved\n    args:\n    - mcp\n    resources: no\n    env: # mine\n      CRAFT_ANYTHING_MCP_RESTRICTED: '1'\n    enabled: true\n  other:\n    command: other-server\n";
     let ids = ["gemini_cli", "grok_build", "hermes"];
     for eol in ["\n", "\r\n"] {
         let fx = fixture();
@@ -370,7 +370,7 @@ fn setup_keeps_the_settings_a_person_added_to_our_entry() {
         // Only the path changes, however each format writes it.
         for ((id, config), text) in ids.iter().zip(&configs).zip([gemini, grok, hermes]) {
             let (new, text) = (read(config), text.replace('\n', eol));
-            let (before, after) = text.split_once("/old/takumi-anything-cli").unwrap();
+            let (before, after) = text.split_once("/old/takumicraft-cli").unwrap();
             assert!(new.starts_with(before.trim_end_matches('"')) && new.ends_with(after.trim_start_matches('"')), "{id}: {new:?}");
             let client = clients(&fx.host).into_iter().find(|c| c.id == *id).unwrap();
             assert_eq!(config::read_entry(&client, &new).unwrap().unwrap()["command"], fx.cli.display().to_string(), "{id}");
@@ -397,10 +397,10 @@ fn setup_keeps_the_settings_a_person_added_to_our_entry() {
 /// it is somewhere else in the file.
 #[test]
 fn setup_keeps_the_settings_in_a_one_line_yaml_entry() {
-    let old = "keys: &keys {K: v}\nmcp_servers:\n  takumi-anything: {env: {K: 'a, b', \"1\": no, command: x}, headers: *keys, command: /old/takumi-anything-cli, args: [mcp]} # mine\n";
-    let entry = serde_json::json!({"command": "/b/takumi-anything-cli", "args": ["mcp"], "enabled": true});
+    let old = "keys: &keys {K: v}\nmcp_servers:\n  takumicraft: {env: {K: 'a, b', \"1\": no, command: x}, headers: *keys, command: /old/takumicraft-cli, args: [mcp]} # mine\n";
+    let entry = serde_json::json!({"command": "/b/takumicraft-cli", "args": ["mcp"], "enabled": true});
     let hermes = clients(&Host::with_home("/h")).into_iter().find(|c| c.id == "hermes").unwrap();
-    let want = old.replace("{env", "{enabled: true, env").replace("/old/takumi-anything-cli", "\"/b/takumi-anything-cli\"");
+    let want = old.replace("{env", "{enabled: true, env").replace("/old/takumicraft-cli", "\"/b/takumicraft-cli\"");
     assert_eq!(config::set_entry(&hermes, old, &entry).unwrap(), want);
 }
 
@@ -415,7 +415,7 @@ fn setup_keeps_a_crlf_config_crlf_and_a_second_run_changes_nothing() {
     let after = read(&path);
     assert_eq!(after.matches('\n').count(), after.matches("\r\n").count(), "{after:?}");
     assert!(after.starts_with(&crlf), "the person's own lines are byte-identical: {after:?}");
-    assert!(after.contains("takumi-anything:\r\n"), "{after:?}");
+    assert!(after.contains("takumicraft:\r\n"), "{after:?}");
     assert_eq!(plan(&fx.host, &r).unwrap().change_count(), 0);
     // A second run leaves the file byte for byte as it was.
     apply(&plan(&fx.host, &r).unwrap());

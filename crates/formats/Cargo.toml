@@ -1,6 +1,6 @@
 [package]
 name = "craft-anything-formats"
-description = "Pure, standalone file-format parsers for Takumi Anything (no workspace dependencies)"
+description = "Pure, standalone file-format parsers for TakumiCraft (no workspace dependencies)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

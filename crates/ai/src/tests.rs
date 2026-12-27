@@ -1084,9 +1084,9 @@ fn copilot_cli_enforces_mcp_only_and_empty_tool_filters() {
     }
 
     for (access, mut expected) in [
-        (Access::Analyse, vec!["takumi-anything-core_target_triage"]),
-        (Access::Build, vec!["takumi-anything-core_target_triage"]),
-        (Access::CleanRoomBuild, vec!["takumi-anything-core_target_triage"]),
+        (Access::Analyse, vec!["takumicraft-core_target_triage"]),
+        (Access::Build, vec!["takumicraft-core_target_triage"]),
+        (Access::CleanRoomBuild, vec!["takumicraft-core_target_triage"]),
         (Access::Question, vec!["view", "grep", "glob"]),
         (Access::CleanRoomQuestion, Vec::new()),
     ] {

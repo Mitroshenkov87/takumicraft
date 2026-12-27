@@ -354,7 +354,7 @@ fn write_failure_log(dir: &std::path::Path, backend: &str, e: &ToolError) -> Opt
     let report = crate::failure_log::Report {
         what: format!("{backend}: a model turn stopped"),
         command: "the model request: no program ran".into(),
-        check: format!("takumi-anything-cli ai test {backend:?}"),
+        check: format!("takumicraft-cli ai test {backend:?}"),
         diagnosis: e.remediation.clone(),
         error: Some(logged_error(e)),
         ..Default::default()
@@ -368,7 +368,7 @@ fn write_failure_log(dir: &std::path::Path, backend: &str, e: &ToolError) -> Opt
     }
 }
 
-/// What a failure log keeps of an API error: Takumi Anything's code for it, the HTTP status, the
+/// What a failure log keeps of an API error: TakumiCraft's code for it, the HTTP status, the
 /// service's error code when it is a known one ([`crate::failure::KNOWN_PROVIDER_ERRORS`], written
 /// from that list), and the context window and request size the service gave. The service's
 /// message is left out, and so is a code that isn't known: a service, or a proxy in front of it,

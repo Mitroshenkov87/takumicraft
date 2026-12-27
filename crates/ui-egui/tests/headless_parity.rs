@@ -2,18 +2,18 @@
 //!
 //! **The rule:** a new action in the app (a `CraftApp` method that does something, a button,
 //! a setting) gets a row in [`ACTIONS`] naming its headless counterpart: a tool id (MCP and
-//! `takumi-anything-cli <tool-id-in-kebab-case>`) or a built-in CLI command (`rebuild …`). An
+//! `takumicraft-cli <tool-id-in-kebab-case>`) or a built-in CLI command (`rebuild …`). An
 //! action with no counterpart yet is `Pending`, naming the tool it waits for and the roadmap item;
 //! a pure view action (theme, panels, the palette) is `UiOnly` with the reason.
 //!
 //! The tests check that:
 //! - every tool named here is registered and reachable by its CLI spelling;
-//! - every CLI command and flag named here exists in `apps/takumi-anything-cli/src`;
+//! - every CLI command and flag named here exists in `apps/takumicraft-cli/src`;
 //! - a pending tool that now exists fails the test, so its row is moved to `Tool`;
 //! - every `&mut self` method on `CraftApp` is either a row here or in [`PLUMBING`], so a new
 //!   method can't slip in without a decision.
 //!
-//! **RFC-0052.** This table is Takumi Anything's parity report for
+//! **RFC-0052.** This table is TakumiCraft's parity report for
 //! [RFC-0052](https://github.com/storytold/craft-contrib/blob/main/rfcs/0052-headless-reach.md)'s
 //! `headless:` column, which it already carries in another shape. The mapping ([`rfc0052`]):
 //! `Tool` is `yes` (a registered tool, so the CLI and the MCP server both reach it), and so is a
@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 
 /// How a person does the same thing without the app.
 enum Headless {
-    /// Tool ids (MCP, and the CLI as `takumi-anything-cli <id-in-kebab-case>`).
+    /// Tool ids (MCP, and the CLI as `takumicraft-cli <id-in-kebab-case>`).
     Tool(&'static [&'static str]),
     /// A built-in CLI command; `<…>` are arguments, `--flags` must exist.
     Cli(&'static str),
@@ -164,7 +164,7 @@ const ACTIONS: &[Action] = &[
     a("pick_model_options",  "discover context and reasoning for a model",     Tool(&["ai_model_options_show"])),
     a("set_model_options",   "save a model's context and reasoning choices",   Tool(&["ai_model_options_set"])),
     a("Make › Devices",      "start from Android app, Look inside, Root and flash plan or Phone utilities", Cli("rebuild <target> <request> --device")),
-    a("Make › Clean room or Deep cards", "choose how closely Takumi Anything may look at the original", Cli("rebuild <target> <request> --deep / --clean-room")),
+    a("Make › Clean room or Deep cards", "choose how closely TakumiCraft may look at the original", Cli("rebuild <target> <request> --deep / --clean-room")),
     a("Make › Build with {AI} in a Clean room", "the switch offered when the builder can't hold a Clean room", Cli("rebuild <target> <request> --backend --clean-room")),
     a("Approval card › Changing a phone", "a phone change asks each time, says it can't be undone, never \"always\"", Cli("rebuild <target> <request> --unattended")),
     a("choose_backend",      "pick the AI brain",                              Cli("chat <question> --backend")),
@@ -332,7 +332,7 @@ fn named_tools_exist_and_are_reachable_from_the_cli() {
                 }
                 let cli = id.replace('_', "-");
                 if r.get(&cli).map(|s| s.id) != Some(*id) {
-                    missing.push(format!("{} -> {id}: `takumi-anything-cli {cli}` doesn't reach it", act.ui));
+                    missing.push(format!("{} -> {id}: `takumicraft-cli {cli}` doesn't reach it", act.ui));
                 }
             }
         }
@@ -355,7 +355,7 @@ fn pending_tools_do_not_exist_yet() {
 
 #[test]
 fn named_cli_commands_and_flags_exist() {
-    let cli_src = crate_dir().join("../../apps/takumi-anything-cli/src");
+    let cli_src = crate_dir().join("../../apps/takumicraft-cli/src");
     let text: String = rust_files(&cli_src).iter().map(|f| std::fs::read_to_string(f).unwrap()).collect::<Vec<_>>().join("\n");
     let mut missing = Vec::new();
     for act in ACTIONS {
@@ -504,7 +504,7 @@ fn device_starters_say_what_the_cli_says() {
 /// `--device` exists on `rebuild`, with every start the app has.
 #[test]
 fn the_cli_names_every_device_start() {
-    let text = std::fs::read_to_string(crate_dir().join("../../apps/takumi-anything-cli/src/rebuild_cmd.rs")).unwrap();
+    let text = std::fs::read_to_string(crate_dir().join("../../apps/takumicraft-cli/src/rebuild_cmd.rs")).unwrap();
     for s in craft_anything_ai::rebuild::devices::STARTERS {
         assert!(text.contains(&format!("\"{}\"", s.id)), "`--device {}` isn't in the CLI's value list", s.id);
     }
@@ -514,7 +514,7 @@ fn the_cli_names_every_device_start() {
 /// the same kind, and the engine drops "always" for it.
 #[test]
 fn a_phone_change_is_never_remembered_in_the_cli_either() {
-    let text = std::fs::read_to_string(crate_dir().join("../../apps/takumi-anything-cli/src/rebuild_cmd.rs")).unwrap();
+    let text = std::fs::read_to_string(crate_dir().join("../../apps/takumicraft-cli/src/rebuild_cmd.rs")).unwrap();
     assert!(text.contains("fn device_answer") && text.contains("always: false"), "the CLI's phone prompt must not offer \"always\"");
     assert!(text.contains("Some(\"device\")"), "the CLI must recognise the device approval by its kind name");
     let kind = craft_anything_engine::workspace::ActionKind::Device;
@@ -524,7 +524,7 @@ fn a_phone_change_is_never_remembered_in_the_cli_either() {
 /// The red "at your own risk" option has a CLI twin, and both show the engine's one warning.
 #[test]
 fn irreversible_phone_changes_have_the_same_switch_and_warning_in_the_cli() {
-    let cli = std::fs::read_to_string(crate_dir().join("../../apps/takumi-anything-cli/src/rebuild_cmd.rs")).unwrap();
+    let cli = std::fs::read_to_string(crate_dir().join("../../apps/takumicraft-cli/src/rebuild_cmd.rs")).unwrap();
     assert!(cli.contains("pub yes_irreversible: bool") && cli.contains("IRREVERSIBLE_DEVICE_WARNING"), "`--yes-irreversible` must exist and print the warning");
     let ui = std::fs::read_to_string(crate_dir().join("src/approvals.rs")).unwrap();
     assert!(ui.contains("IRREVERSIBLE_DEVICE_WARNING"), "the app must check its warning against the engine's");

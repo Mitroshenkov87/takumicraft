@@ -8,7 +8,7 @@ use craft_anything_evidence::{ErrorCode, ToolError};
 use craft_anything_platform::process::Cancel;
 use std::path::{Path, PathBuf};
 
-/// The REA release Takumi Anything installs.
+/// The REA release TakumiCraft installs.
 pub const VERSION: &str = "6.10.1";
 /// The Node.js release REA runs on (REA asks for ^22.23.4, ^24.22.1 or >=26.12.1).
 pub const NODE_VERSION: &str = "26.13.1";
