@@ -112,10 +112,6 @@ no tools
 Coding agents
 Many sign in with your own subscription, so no key is needed.
 An API key, billed per use, or a model server such as llama.cpp.
-Nothing can build yet: install a coding agent such as Claude Code, Codex or Gemini CLI and sign in to it once (many sign in with your own subscription, so no API key is needed), or add an API key below.
-Install a coding agent such as Claude Code, Codex or Gemini CLI and sign in to it once, then press Look again. Many sign in with your own subscription, so no API key is needed. Or add any engine that speaks the OpenAI API, such as llama.cpp, or a hosted service with its key.
-Building needs a coding agent on this computer (Claude Code, Codex or Gemini CLI: install one and sign in to it once in its own window). Many sign in with your own subscription, so no API key is needed. Or add an AI with an API key. TakumiCraft never sees your account.
-Nothing found yet. We look for coding agents (Claude Code, Codex, Gemini CLI: many need no API key once you sign in), API keys and local model servers (llama.cpp, LM Studio). One on another port or computer can be added on the Custom endpoint tab.
 Subscription sign-in
 Your own server
 The app's own sign-in
@@ -230,7 +226,6 @@ What API keys were billed isn't known: the usage record can't be read.
 {n} min
 {time}, from Settings
 Billed to API keys so far: {amount}
-If {builder} uses an API key, the spending it reports counts against this limit. It is checked between the builder's turns, so one turn may go over the limit; Claude Code also stops itself at what is left. Builds on a plan don't count.
 {builder} runs on another computer over SSH. When a build starts, Craft Anything asks it what it is billed to: if it uses an API key, its reported spending counts against this limit (checked between the builder's turns, so one turn may go over; an agent that takes a budget cap also stops itself at what is left). Builds on a plan don't count.
 {builder} runs on another computer over SSH, where Craft Anything can't ask whether it uses an API key, so this limit doesn't hold its builds.
 A build stops and asks once API keys were billed this much for it. Only builds billed to an API key count. A coding agent on an API key is checked between its turns, so one turn may go over. When a build starts, Craft Anything asks an agent over SSH what it is billed to: if it uses an API key, its reported spending counts against this limit (an agent that takes a budget cap also stops itself at what is left); where Craft Anything can't ask whether it uses an API key or can't read the answer, this limit doesn't hold its builds. Each project keeps its own once created.
@@ -259,3 +254,13 @@ Model servers on this computer, such as llama.cpp, LM Studio or Ollama, are foun
 … {n} newer
 Show {n} more
 Show fewer
+Agent folder
+Any engine that speaks an OpenAI-compatible API, such as llama.cpp, or a hosted service with its key.
+Building needs a coding agent on this computer (Gemini CLI, OpenCode or Hermes: install one and sign in to it once in its own window). Many sign in with your own subscription, so no API key is needed. Or add an AI with an API key. TakumiCraft never sees your account.
+Building needs a coding agent such as Gemini CLI, or an AI with an API key.
+If {builder} uses an API key, the spending it reports counts against this limit. It is checked between the builder's turns, so one turn may go over the limit. Builds on a plan don't count.
+Install a coding agent such as Gemini CLI or OpenCode and sign in to it once, then press Look again. Many sign in with your own subscription, so no API key is needed. Or add any engine that speaks an OpenAI-compatible API, such as llama.cpp, or a hosted service with its key.
+Nothing can build yet: install a coding agent such as Gemini CLI or OpenCode and sign in to it once (many sign in with your own subscription, so no API key is needed), or add an API key below.
+Nothing found yet. We look for coding agents (Gemini CLI, OpenCode, Hermes: many need no API key once you sign in), API keys and local model servers (llama.cpp, LM Studio). One on another port or computer can be added on the Custom endpoint tab.
+View Apache 2.0-NC License
+{name} can't be kept to only reading, so it isn't asked questions. Ask with Kimi Code CLI, or with an AI that has an API key.
